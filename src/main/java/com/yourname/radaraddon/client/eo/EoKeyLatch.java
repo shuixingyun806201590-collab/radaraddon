@@ -4,6 +4,8 @@ import java.util.HashSet;
 import java.util.Set;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.client.KeyBindings;
+import com.yourname.radaraddon.client.rcws.RcwsKeys;
 import net.minecraft.client.KeyMapping;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -32,6 +34,9 @@ public final class EoKeyLatch {
         var chute = com.yourname.radaraddon.client.KeyBindings.HUD_CHUTE;
         if (!eo.isUnbound() && eo.getKey().equals(chute.getKey())) drain(chute);
         if (!eo.isUnbound() && eo.getKey().equals(mc.options.keyChat.getKey())) drain(mc.options.keyChat);
+        if (!FlightPhotoOptics.ownsLaser()) return;
+        reserveLaser(RcwsKeys.LASER);
+        reserveLaser(KeyBindings.TEL_HOIST_DOWN);
         if (!FlightPhotoOptics.active()) return;
         // Cache mapping references only. Live Key values still follow user remaps immediately.
         if (bindings != mc.options.keyMappings) {
@@ -45,6 +50,12 @@ public final class EoKeyLatch {
         }
         for (KeyMapping other : conflicts)
             if (!other.isUnbound() && FlightPhotoOptics.ownsBinding(other)) drain(other);
+    }
+
+    private static void reserveLaser(KeyMapping other) {
+        if (other.isUnbound() || !other.getKey().equals(EoKeys.LASER.getKey())) return;
+        drain(other);
+        other.setDown(false);
     }
 
     private static void drain(KeyMapping mapping) {

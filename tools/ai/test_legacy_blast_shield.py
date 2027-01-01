@@ -296,7 +296,7 @@ LOOPS = [
 ('bread/procedures/MediumBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(hurtR)', 'scale(hurt, s)', '_setval = 100']),
 ('bread/procedures/GlideBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(10.5)', 'scale(35, s)', 'camera_shake_time = 100']),
 ('bread/procedures/FarMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(40 / 2d)', 'scale(100, s)', '_setval = 50']),
-('bread/procedures/CloseMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(36 / 2d)', 'scale(90, s)', '_setval = 60']),
+('bread/procedures/CloseMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['CloseBurstProfile.of(immediatesourceentity.getPersistentData())', 'inflate(burst.radius)', 'burst.damageAt(', 'scale(damage, s)', '_setval = burst.shakeTicks']),
 ('bread/procedures/MissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(27 / 2d)', 'scale(50, s)', '_setval = 60']),
 ('bread/procedures/Missile2explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(21 / 2d)', 'scale(40, s)', '_setval = 60']),
 ('bread/procedures/Antitankmissile1explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(17 / 2d)', 'rcws ? 48 : 35', '_setval = 60']),
@@ -385,6 +385,10 @@ def line_of(text, index):
 
 def source_contract():
     rows = []
+    profile = (SRC / 'com/yourname/radaraddon/bread/procedures/CloseBurstProfile.java').read_text(encoding='utf-8')
+    for piece in ('STANDARD(16f, 18, 90, 60)', 'PORTABLE(2.5f, 7.5, 32, 18)', 'getBoolean(ManpadsLauncherOps.NBT_MANPADS) ? PORTABLE : STANDARD'):
+        if piece not in profile:
+            raise AssertionError('burst profile lost ' + piece)
     for rel, needle, center_expr, must in LOOPS:
         path = SRC / 'com/yourname/radaraddon' / rel
         text = path.read_text(encoding='utf-8')

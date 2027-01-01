@@ -474,13 +474,14 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         Vec3 podWorld = level instanceof ServerLevel sl
                 ? VsShipCache.getBlockWorldPos(sl, worldPosition)
                 : Vec3.atCenterOf(worldPosition);
-        double distSq = user.distanceToSqr(podWorld);
+        double distSq = VsPhysics.viewerPosition(user).distanceToSqr(podWorld);
         if (distSq <= MAX_USE_DIST * MAX_USE_DIST) return true;
         if (distSq > MAX_USE_DIST_SAME_SHIP * MAX_USE_DIST_SAME_SHIP) return false;
         if (!(level instanceof ServerLevel sl)) return false;
         Object podShip = VS2ReflectionHelper.getShipManagingPos(sl, worldPosition);
         if (podShip == null) return false;
         long podId = VS2ReflectionHelper.getShipId(podShip);
+        if (com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl, VsPhysics.shipId(VsPhysics.seatedShip(user)), podId)) return true;
         Object userShip = VS2ReflectionHelper.getShipManagingPos(sl, BlockPos.containing(user.position()));
         if (userShip == null && user.getVehicle() != null) {
             userShip = VS2ReflectionHelper.getShipManagingPos(sl, BlockPos.containing(user.getVehicle().position()));

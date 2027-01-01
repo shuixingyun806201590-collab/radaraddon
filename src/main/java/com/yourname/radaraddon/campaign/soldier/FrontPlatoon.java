@@ -145,6 +145,13 @@ public final class FrontPlatoon implements SoldierGroup {
                 foe.corps=corps;
                 foe.rosterOrder=template.order;
             }
+        } else if (trench!=null) {
+            TrenchRole role=TrenchRole.at(q,member);
+            s.setKind(role.kind());
+            if (role.equipped()) s.equip(role.template(),member);
+            s.dress(member,false,false);
+            s.setCustomName(net.minecraft.network.chat.Component.literal(role.label(member)));
+            if (s instanceof SiegeSoldier foe) foe.rosterOrder=role.template().order;
         } else s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);
         s.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,yaw,0);
         if(!path.isEmpty())s.frontMarch=new FrontMarch(path,false,l.getGameTime());

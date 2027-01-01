@@ -60,15 +60,36 @@ public final class FlightPhotoOptics {
 
     static boolean ownsBinding(KeyMapping key) {
         return active() && (key.getKey().equals(EoKeys.UNTRACK.getKey())
-                || key.getKey().equals(EoKeys.LASER.getKey())
-                || FlightPhotoView.selected() && key.getKey().equals(EoKeys.TRACK.getKey()));
+                || FlightPhotoView.selected() && key.getKey().equals(EoKeys.TRACK.getKey()))
+                || ownsLaser() && key.getKey().equals(EoKeys.LASER.getKey());
+    }
+
+    static boolean ownsLaser() {
+        return active() || RackSeekerTile.shortControl();
+    }
+
+    static boolean physicalSight() {
+        return source.active() && !source.rack() && !source.integral();
     }
 
     public static boolean acceptPod(BlockPos pos) { return source.acceptPod(Minecraft.getInstance(), pos); }
     static boolean onExit(BlockPos pos) {
+        if (source.waiting() && BlockPos.ZERO.equals(pos)) {
+            // The server has already displayed the reason. Restore the sight without retrying ENTER.
+            Minecraft mc = Minecraft.getInstance();
+            boolean restore = source.valid(mc, System.nanoTime()) && FlightPhotoView.selected();
+            stop();
+            source.forgetGrant();
+            if (restore) source.resumeTurret(mc);
+            return true;
+        }
         if (!source.at(pos)) return false;
         stop();
         return true;
+    }
+
+    private static void notice(Minecraft mc, String text) {
+        if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(text), true);
     }
 
     public static void show() {
@@ -105,9 +126,9 @@ public final class FlightPhotoOptics {
             source.close(latest != null && laser.enabled(latest.laserEnabled, latest.ackSeq));
             if (owned) EoKeyLatch.clear();
             clearTracking(owned);
-            laser.reset();
             track.reset();
         }
+        laser.reset();
         searching = 0;
         scan = 0;
         marking = confirmAfterToggle = watchForRack = false;
@@ -291,7 +312,10 @@ public final class FlightPhotoOptics {
 
     static void tick(Minecraft mc) {
         // Avoid recapturing a ground aim while the flight cursor is steering the aircraft.
-        if (FlightPhotoWeapons.cannonDirect()) {
+        boolean direct = FlightPhotoWeapons.cannonDirect();
+        boolean laserTap = direct && EoKeyLatch.consume(EoKeys.LASER);
+        if (direct && !(mc.screen == null && mc.isWindowActive() && (laserTap || EoKeys.down(EoKeys.LASER) && !wasL))) {
+            wasL = EoKeys.down(EoKeys.LASER);
             if (source.active() || ground != null) stop();
             watchForRack = true;
             CannonSoftTrack.tick(mc);
@@ -300,7 +324,7 @@ public final class FlightPhotoOptics {
         CannonSoftTrack.clear();
         stabilize(mc);
         if (searching > 0) searching--;
-        if (!source.active() && !watchForRack) return;
+        if (!source.active() && !watchForRack && !ownsLaser()) return;
         boolean focused = mc.screen == null && mc.isWindowActive();
         boolean g = EoKeys.down(EoKeys.UNTRACK);
         boolean cancel = EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasG;
@@ -309,11 +333,27 @@ public final class FlightPhotoOptics {
             if (FlightPhotoView.selected() && source.ready() && !source.rack() && FlightPhotoSource.turret(mc) != null && !marking)
                 release();
             else stop();
+            syncKeys();
             return;
+        }
+        boolean l = EoKeys.down(EoKeys.LASER);
+        boolean pressed = laserTap || EoKeyLatch.consume(EoKeys.LASER) || l && !wasL;
+        wasL = l;
+        boolean f = EoKeys.down(EoKeys.TRACK);
+        boolean confirm = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasF;
+        wasF = f;
+        if (focused && pressed && FlightPhotoView.selected() && (!source.active() || source.integral())) {
+            // The integral sight has no emitter. Transfer control before sending a laser command.
+            stop();
+            source.requestLaser(mc);
+            if (!source.active()) {
+                notice(mc, "§e光电通道不可用，请检查座椅与设备连接");
+                return;
+            }
         }
         if (!source.active()) {
             // A free camera may receive its first store snapshot later. Never retry after G or timeout.
-            if (focused && FlightPhotoView.selected()
+            if (watchForRack && focused && FlightPhotoView.selected()
                     && (FlightPhotoSource.selectedRack() != null || FlightPhotoSource.turret(mc) != null)) show();
             return;
         }
@@ -323,13 +363,19 @@ public final class FlightPhotoOptics {
             show();
             return;
         }
-        if (!source.valid(mc, now)) { stop(); return; }
-        boolean f = EoKeys.down(EoKeys.TRACK), l = EoKeys.down(EoKeys.LASER);
-        boolean confirm = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasF;
-        boolean toggle = EoKeyLatch.consume(EoKeys.LASER) || l && !wasL;
-        wasF = f; wasL = l;
-        if (source.integral()) toggle = false;
-        if (!source.ready()) return;
+        if (!source.valid(mc, now)) {
+            boolean timeout = FlightPhotoView.selected() && source.timedOut(mc, now);
+            boolean restore = timeout && !source.rack() && !source.integral();
+            stop();
+            if (timeout) notice(mc, "§e光电连接超时，请检查吊舱后重试");
+            if (restore) source.resumeTurret(mc);
+            return;
+        }
+        boolean toggle = laser.toggle(pressed, source.ready(), focused);
+        if (!source.ready()) {
+            confirmAfterToggle = laser.queued() && (confirmAfterToggle || confirm);
+            return;
+        }
         EoStatePacket state = EoClientSession.state();
         if (state == null) return;
         update(mc, state);
@@ -349,7 +395,7 @@ public final class FlightPhotoOptics {
             if (track.locked() || track.pending()) release();
             EoClientSession.action(EoAction.LASER);
             marking = !marking;
-            confirmAfterToggle = marking && confirm;
+            confirmAfterToggle = marking && (confirm || confirmAfterToggle);
             laser.command(marking, EoClientSession.lastSentSequence());
             track.release(EoClientSession.lastSentSequence());
             clearTracking(true);

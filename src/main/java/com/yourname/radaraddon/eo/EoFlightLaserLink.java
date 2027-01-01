@@ -93,8 +93,9 @@ public final class EoFlightLaserLink {
                 LaserTargetingPodBlockEntity found=EoStations.flightDesignator(player.serverLevel(),player,rack,false);
                 if(found==null||!bind(player,found)){
                     rack.eo().setLaserEnabled(player,false);
-                    unavailable(player,EoStations.unavailable(player.serverLevel(),player,rack));
-                    message(player,"本机没有空闲且已加载的激光吊舱");return true;
+                    String status=EoStations.unavailable(player.serverLevel(),player,rack);
+                    unavailable(player,status);
+                    message(player,"BUSY".equals(status)?"本机激光吊舱正忙":"本机未找到已加载的激光吊舱");return true;
                 }
                 actual=designator.eo();
             }
@@ -153,7 +154,7 @@ public final class EoFlightLaserLink {
         if(!actual.laserEnabled())return false;
         OpticalLaserSpot spot=OpticalLaserSources.get(level,source,actual.laserCode());
         if(spot==null||spot.group()!=actual.laserGroup()||!owner.equals(spot.operator())||!spot.station()
-                ||spot.ownerShip()!=rack.eoOwnShipId()||!OpticalTargetRef.finite(spot.point()))return false;
+                ||spot.ownerShip()!=designator.eoOwnShipId()||!OpticalTargetRef.finite(spot.point()))return false;
         double distance=designator.eoOrigin().distanceToSqr(spot.point());
         return Double.isFinite(distance)&&distance>1e-12
                 &&distance<=LaserTargetingPodBlockEntity.MAX_LASE_RANGE*LaserTargetingPodBlockEntity.MAX_LASE_RANGE

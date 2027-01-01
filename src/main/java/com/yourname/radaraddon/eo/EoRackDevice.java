@@ -76,10 +76,12 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
     @Override public boolean eoCanUse(ServerPlayer player) {
         if (player == null || player.level() != level || !usable()) return false;
         if(level instanceof ServerLevel server && com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(server,worldPosition)) return false;
-        double distance = player.position().distanceToSqr(eoOrigin());
+        double distance = VsPhysics.viewerPosition(player).distanceToSqr(eoOrigin());
         if (distance <= MAX_USE_DIST * MAX_USE_DIST) return true;
         if (distance > MAX_USE_DIST_SAME_SHIP * MAX_USE_DIST_SAME_SHIP) return false;
         long rackShip = VsPhysics.shipId(VsPhysics.shipAt(level, worldPosition));
+        if (level instanceof ServerLevel sl && com.yourname.radaraddon.radar.OwnAirframe.isOwn(sl,
+                VsPhysics.shipId(VsPhysics.seatedShip(player)),rackShip)) return true;
         Vec3 at = player.getVehicle() == null ? player.position() : player.getVehicle().position();
         return rackShip != 0L && rackShip == VsPhysics.shipId(VsPhysics.shipAt(level, BlockPos.containing(at)));
     }

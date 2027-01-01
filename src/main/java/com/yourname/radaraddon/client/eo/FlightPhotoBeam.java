@@ -59,8 +59,8 @@ public record FlightPhotoBeam(Vec3 tip, Vec3 aim) {
 
     static void tick(Minecraft mc, EoStatePacket s, long ship, boolean delegated) {
         var rack = FlightPhotoWeapons.selected();
-        if (rack == null || !FlightPhotoWeapons.laserKind(rack.kind()) || ship == 0
-                || delegated && (s.selectedSource == null || !rack.rackPos().equals(s.pos))) {
+        if (ship <= 0 || delegated && (rack == null || !FlightPhotoWeapons.laserKind(rack.kind())
+                || s.selectedSource == null || !rack.rackPos().equals(s.pos))) {
             clear();
             return;
         }
@@ -89,7 +89,7 @@ public record FlightPhotoBeam(Vec3 tip, Vec3 aim) {
         // The emitter can be outside the bounded lookup on a large craft. Its own update identifies it.
         if (emitter == null) {
             var level = Minecraft.getInstance().level;
-            if (level == null || owner != VsPhysics.shipId(VsPhysics.shipAt(level, p.pos()))) return;
+            if (level == null) return;
             emitter = p.pos().immutable();
         }
         if (emitter.equals(p.pos())) pose = p;
@@ -111,8 +111,9 @@ public record FlightPhotoBeam(Vec3 tip, Vec3 aim) {
         boolean delegated = !emitter.equals(s.pos);
         if (delegated ? !identity.equals(s.selectedSource) || !identity.equals(pod.eo().sourceId())
                 : !identity.equals(s.session)) return null;
-        Object ship = VsPhysics.seatedShip(mc.player);
-        if (owner != VsPhysics.shipId(ship) || owner != VsPhysics.shipId(VsPhysics.shipAt(mc.level, emitter))) return null;
+        if (owner != VsPhysics.shipId(VsPhysics.seatedShip(mc.player))) return null;
+        Object ship = VsPhysics.shipAt(mc.level, emitter);
+        if (ship == null) return null;
         Vec3 aim = endpoint(s);
         if (!OpticalTargetRef.finite(aim)) return null;
         Vec3 shifted = Vec3.atCenterOf(emitter).add(pod.getShiftX() / 16., pod.getShiftY() / 16., pod.getShiftZ() / 16.);

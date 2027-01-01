@@ -13,7 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import rbasamoyai.createbigcannons.CreateBigCannons;
+import java.util.LinkedHashMap;
+import java.util.WeakHashMap;
 
 import java.util.List;
 
@@ -103,10 +104,10 @@ public class FireSpreadHandler {
 			}
 			BlockState st = peek(sl, air);
 			if (isOurFire(st)) {
-				feedAt(sl, air, FEED_TICKS);
 				BlockEntity be = sl.getBlockEntity(air);
 				if (be instanceof FireBlockEntity fire) {
 					fire.setBurnTarget(solid);
+					fire.feed(FEED_TICKS);
 				}
 				return true;
 			}
@@ -421,24 +422,22 @@ public class FireSpreadHandler {
 		return best;
 	}
 
+	// A fully enclosed impact has no adjacent fire block. Retain only recent, bounded exposure per level.
+	private static final WeakHashMap<ServerLevel, LinkedHashMap<BlockPos, FireExposure>> SEALED = new WeakHashMap<>();
+
 	private static void searSolid(ServerLevel sl, BlockPos solid) {
-		WeakFireNerf.publish(sl, solid, 0.85f);
 		BlockState st = peek(sl, solid);
-		if (!FireBlockEntity.isFuel(st)) {
-			return;
-		}
-		int added = 4;
+		if (!FireBlockEntity.isFuel(st)) return;
+		var recent = SEALED.computeIfAbsent(sl, k -> new LinkedHashMap<>(16, .75f, true));
+		var burn = recent.computeIfAbsent(solid.immutable(), k -> new FireExposure());
+		if (recent.size() > 512) recent.remove(recent.keySet().iterator().next());
+		long tick = sl.getGameTime();
+		if (burn.stale(tick)) burn.reset(.2f);
+		if (!burn.sample(sl, solid, st)) return;
+		burn.feed(tick, FEED_TICKS);
+		if (!burn.pulse(sl, solid)) return;
 		try {
-			double toughness = rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler
-					.getProperties(st)
-					.toughness(sl, st, solid, true);
-			if (Double.isFinite(toughness) && toughness > 0.0) {
-				added = Math.max(4, (int) Math.ceil(toughness));
-			}
-		} catch (Throwable ignored) {
-		}
-		try {
-			com.yourname.radaraddon.destruction.WeaponDestructionService.heatCell(sl, solid, added);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.heatCell(sl, solid, FireExposure.DOSE);
 		} catch (Throwable t) {
 			long now = System.currentTimeMillis();
 			if (now >= nextSearFailLogMs) {

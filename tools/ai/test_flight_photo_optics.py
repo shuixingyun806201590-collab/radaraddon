@@ -17,7 +17,9 @@ def main():
     def extend(name, code):
         src[name + '.java'] = src[name + '.java'].rstrip()[:-1] + code + '}'
 
-    extend('net/minecraft/client/Minecraft', '''public Object screen,level=new Object(),player=new Object();
+    stub('net/minecraft/network/chat/Component', 'public class Component { public static String literal(String text){return text;} }')
+    extend('net/minecraft/client/Minecraft', '''public Object screen,level=new Object();public Player player=new Player();
+        public static class Player{public String message;public void displayClientMessage(String text,boolean bar){message=text;}}
         public boolean isWindowActive(){return true;} public float getFrameTime(){return .5f;}''')
     extend('net/minecraft/world/phys/Vec3', 'public static Vec3 directionFromRotation(float p,float y){return new Vec3(0,0,1);}')
     extend(P+'eo/net/EoStatePacket', '''public boolean laserEnabled,laser; public net.minecraft.world.phys.Vec3 laserHold,aim;
@@ -39,7 +41,7 @@ def main():
     stub(client+'EoKeyLatch', '''import net.minecraft.client.KeyMapping; class EoKeyLatch {
         static KeyMapping press;static void clear(){press=null;}
         static boolean consume(KeyMapping k){if(k!=press)return false;clear();return true;}}''')
-    stub(client+'RackSeekerTile', 'class RackSeekerTile {static void preparePhoto(){}}')
+    stub(client+'RackSeekerTile', 'class RackSeekerTile {static void preparePhoto(){}static boolean shortControl(){return com.yourname.radaraddon.testflight.craft.client.FlightPhotoView.selected();}}')
     stub(craft+'FlightPhotoView', '''public class FlightPhotoView {
         public static boolean selected=true;public static boolean selected(){return selected;}
         public static boolean high;public static boolean highPower(){return selected&&high;}
@@ -58,26 +60,32 @@ def main():
         static void tick(Object mc,long id){scans++;visible=true;}static void clear(){visible=false;}}''')
     stub(P+'LaserPodRackScan', 'public class LaserPodRackScan {public static final byte KIND_VIKHR=47;}')
     stub(client+'FlightPhotoWeapons', '''import net.minecraft.core.BlockPos;class FlightPhotoWeapons {
-        static boolean cannonDirect(){return false;}
+        static boolean direct; static boolean cannonDirect(){return direct && !FlightPhotoOptics.physicalSight();}
         static BlockPos rack=BlockPos.ZERO;BlockPos rackPos(){return rack;}
         static byte current=47;static FlightPhotoWeapons selected(){return new FlightPhotoWeapons();}
         byte kind(){return current;}
         static boolean image;static boolean imageSelected(){return image;}}''')
     stub(client+'CannonSoftTrack', '''class CannonSoftTrack {
-        static void clear(){} static void tick(Object mc){throw new AssertionError();}
+        static void clear(){} static void tick(Object mc){if(!FlightPhotoWeapons.cannonDirect())throw new AssertionError();}
         static String code(){return null;} static double progress(){return 0;}
         static net.minecraft.world.phys.Vec3 displayPoint(){return null;}}''')
     stub(client+'FlightPhotoSource', '''import net.minecraft.core.BlockPos;import net.minecraft.client.Minecraft;
         class FlightPhotoSource {
-        static Object turret(Minecraft mc){return null;} boolean integral(){return false;}
-        static boolean device=true,valid=true,change;
+        static Object turret(Minecraft mc){return turret?BlockPos.ZERO:null;} boolean integral(){return local;}
+        static boolean device=true,valid=true,change,turret,expired;
+        boolean local,pending;
+        boolean waiting(){return pending;}
+        boolean timedOut(Minecraft m,long n){return expired;}
+        void requestLaser(Minecraft m){pending=true;local=false;EoClientSession.requestFlightEnter();}
+        void resumeTurret(Minecraft m){if(turret){local=true;EoClientSession.beginSubview(BlockPos.ZERO,true);}}
         static BlockPos selectedRack(){return device?BlockPos.ZERO:null;}
         boolean reselect(Minecraft m){boolean flag=change;change=false;return flag;}
-        void open(Minecraft m){if(device)EoClientSession.beginSubview(BlockPos.ZERO,true);}
-        boolean owns(){return active();}boolean ready(){return EoClientSession.ready();}boolean active(){return EoClientSession.sessionId()!=null;}
-        long ship(){return 1;}boolean rack(){return true;}boolean at(BlockPos p){return p.equals(EoClientSession.position());}
-        boolean acceptPod(Minecraft m,BlockPos p){return false;}boolean valid(Minecraft m,long n){return valid;}
-        void forgetGrant(){}void close(boolean l){EoClientSession.end();}}''')
+        void open(Minecraft m){if(device)EoClientSession.beginSubview(BlockPos.ZERO,true);else resumeTurret(m);}
+        boolean owns(){return EoClientSession.sessionId()!=null;}boolean ready(){return EoClientSession.ready();}boolean active(){return pending||owns();}
+        long ship(){return 1;}boolean rack(){return device;}boolean at(BlockPos p){return p.equals(EoClientSession.position());}
+        boolean acceptPod(Minecraft m,BlockPos p){if(!pending)return false;pending=false;EoClientSession.begin(p);return true;}
+        boolean valid(Minecraft m,long n){return valid&&!expired;}
+        void forgetGrant(){}void close(boolean l){pending=local=false;EoClientSession.end();}}''')
     stub(client+'FlightPhotoPick', '''import java.util.UUID;import net.minecraft.client.Minecraft;
         import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.eo.OpticalTargetRef;
         record FlightPhotoPick(long shipId,UUID entityId,int entityNumber,Vec3 point){
@@ -219,6 +227,26 @@ public class PhotoSessionProbe {
         p=old;reply("SEARCHING",-1);ok(count(EoAction.TRACK)==1,"capture after alignment");
         start(7);FlightPhotoSource.valid=false;step();ok(!active()&&!badge(),"lease lost");
         ok(count(EoAction.FIRE)==0,"no firing from gesture");
+        FlightPhotoSource.valid=FlightPhotoSource.turret=true;FlightPhotoSource.device=false;
+        EoNetwork.sent.clear();show();ok(integral(),"turret sight");
+        EoKeyLatch.press=EoKeys.LASER;step();step();
+        ok(count(EoAction.ENTER)==1 && count(EoAction.LASER)==0,"L requests a real pod first");
+        ok(acceptPod(BlockPos.ZERO),"accept server grant");step();
+        ok(count(EoAction.LASER)==0,"wait for nonce confirmation");
+        reply("SEARCHING",-1);step();ok(count(EoAction.LASER)==1,"one deferred L after confirmation");
+        stop();show();EoKeyLatch.press=EoKeys.LASER;step();
+        ok(onExit(BlockPos.ZERO) && integral(),"denied request restores turret sight");
+        reply("SEARCHING",-1);ok(count(EoAction.LASER)==1,"no toggle after refusal");
+        EoKeyLatch.press=EoKeys.LASER;step();FlightPhotoSource.expired=true;step();
+        ok(Minecraft.MC.player.message!=null && integral(),"timeout alerts and restores turret");
+        FlightPhotoSource.expired=false;stop();
+        FlightPhotoSource.turret=false;FlightPhotoWeapons.direct=true;EoNetwork.sent.clear();
+        show();step();ok(!active(),"gun sight remains direct until L");
+        EoKeyLatch.press=EoKeys.LASER;step();step();
+        ok(count(EoAction.ENTER)==1 && active(),"direct gun sight transfers L to pod");
+        ok(acceptPod(BlockPos.ZERO),"no rack pod granted");
+        reply("SEARCHING",-1);step();ok(count(EoAction.LASER)==1,"single toggle in gun sight");
+        EoKeyLatch.press=EoKeys.UNTRACK;step();ok(!active()&&FlightPhotoWeapons.cannonDirect(),"G restores direct sight");
         System.out.println("Flight optics: "+n+" passed");
     }
 }'''

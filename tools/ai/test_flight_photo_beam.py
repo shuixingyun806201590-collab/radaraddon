@@ -65,13 +65,15 @@ public class LaserTargetingPodBlockEntity {
 }""",
     "@.vs2.VsPhysics": """
 public class VsPhysics {
+    public record Carrier(long getId) {}
+    public static Carrier clientCarrier(Object player){return new Carrier(seat);}
     public static long seat=3;
     public static Object seatedShip(Object player){return seat;}
     public static long shipId(Object ship){return (long)ship;}
     public static boolean isLiveLevel(Object level){return level!=null;}
     public static Object shipAt(Object w,BlockPos pos){return pos.getX()==12?7L:3L;}
     public static AABB localBounds(Object ship){return new AABB(0,0,0,16,1,16);}
-    public static Vec3 pointToWorld(Object ship,Vec3 p,boolean render){return p.add(100,0,0);}
+    public static Vec3 pointToWorld(Object ship,Vec3 p,boolean render){return p.add(shipId(ship)==7?200:100,0,0);}
 }""",
     "@.vs2.VS2ReflectionHelper": """
 public class VS2ReflectionHelper {
@@ -110,10 +112,15 @@ public class EoStatePacket {
 public record EoPosePacket(BlockPos pos, long tick, Vec3 aim, double range, boolean laser) {}""",
     "@.client.eo.RackSeekerTile": """
 class RackSeekerTile {
+    static boolean shortControl(){return false;}
     static record Pylon(BlockPos pos,boolean loaded,byte count,byte kind){}
     static Pylon active;
     static Pylon selectedPylon(){return active;}
 }""",
+    "@.client.eo.FlightPhotoSource": "class FlightPhotoSource {static BlockPos turret(Minecraft m){return null;}}",
+    "@.bread.entity.Seat2Entity": "public class Seat2Entity {}",
+    "@.cannon.client.CannonRadarClient": """public class CannonRadarClient {
+        public static CannonRadarClient forShip(long id){return null;} public List<?> cannons(){return List.of();}}""",
     "@.client.eo.EoClientSession": """
 class EoClientSession {
     static EoStatePacket data=new EoStatePacket();
@@ -195,6 +202,14 @@ public class BeamCheck {
         s.pos=pod.pos;FlightPhotoBeam.tick(mc,s,3,false);assert read()!=null;
         s.aim=new Vec3(0,0,6000);assert read()==null;
         s.aim=aim;s.session=UUID.randomUUID();assert read()==null;
+        var child=new LaserTargetingPodBlockEntity(12);mc.entries.put(child.pos,child);
+        s.pos=child.pos;s.aim=new Vec3(213,.5,90);
+        RackSeekerTile.active=null;LaserPodClientController.slots=List.of();
+        FlightPhotoBeam.tick(mc,s,3,false);
+        assert read().tip().distanceTo(new Vec3(213,.5,2.45))<1e-5 : "child hull transform without pylon";
+        rack(0);FlightPhotoBeam.tick(mc,s,3,false);assert read()!=null : "native emitter with non-optical store";
+        VsPhysics.seat=4;assert read()==null;VsPhysics.seat=3;
+        child.removed=true;assert read()==null;
         FlightPhotoBeam.clear();assert read()==null;
         System.out.println("PASS pylon, fallback, range, selection, two real tip geometries, lease, pose and scan budget");
     }

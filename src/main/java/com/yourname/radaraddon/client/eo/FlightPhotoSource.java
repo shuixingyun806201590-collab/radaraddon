@@ -22,11 +22,12 @@ public final class FlightPhotoSource {
     private Object world, seat;
     private UUID nonce;
     private BlockPos pos;
-    private boolean rack, waiting, integral;
+    private boolean rack, waiting, integral, flightGrant, cancelledFlight;
     private long ship, started, cancelledUntil, cancelledShip;
     private java.lang.ref.WeakReference<Object> cancelledWorld;
 
     boolean active() { return waiting || nonce != null; }
+    boolean waiting() { return waiting; }
     boolean rack() { return rack; }
     boolean integral() { return integral; }
     public static BlockPos turret(Minecraft mc) {
@@ -51,17 +52,31 @@ public final class FlightPhotoSource {
     }
 
     void open(Minecraft mc) {
+        open(mc, false, false);
+    }
+
+    void requestLaser(Minecraft mc) {
+        open(mc, true, false);
+    }
+
+    void resumeTurret(Minecraft mc) {
+        open(mc, false, true);
+    }
+
+    private void open(Minecraft mc, boolean requireLaser, boolean turretOnly) {
         if (active() || !VsPhysics.isLiveLevel(mc.level) || !CraftClient.ownsView() || EoClientSession.sessionId() != null) return;
         Object carrier = VsPhysics.seatedShip(mc.player);
         long id = VsPhysics.shipId(carrier);
-        if (id == 0) return;
+        if (id <= 0) return;
         BlockPos selected = selectedRack();
+        BlockPos mount = CannonRadarClient.turret(id);
+        if (turretOnly && (mount == null || selected != null)) return;
         BlockPos radar = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos : HeadTrackRenderer.activeRadarPos;
         var feed = radar == null ? null : SensorFeedCache.getAirborne(radar);
         boolean linked = feed != null && feed.hasLinkedLaserPod && id == VsPhysics.shipId(VsPhysics.shipAt(mc.level, radar));
         if (selected != null && id != VsPhysics.shipId(VsPhysics.shipAt(mc.level, selected))) selected = null;
-        boolean physical = linked || selected == null && hasPod(mc, carrier, id);
-        BlockPos mount = CannonRadarClient.turret(id);
+        // The local search is only a hint. An explicit laser request asks the server about attached hulls too.
+        boolean physical = !turretOnly && (requireLaser || linked || selected == null && hasPod(mc, carrier, id));
         integral = useIntegral(selected != null, physical, mount != null);
         if (selected == null && !physical && !integral) return;
         world = mc.level;
@@ -74,10 +89,10 @@ public final class FlightPhotoSource {
             EoClientSession.beginSubview(pos, true);
             nonce = EoClientSession.sessionId();
         } else {
-            // ENTER grants a native pod before BEGIN. Only a positive local device check may request it.
             waiting = true;
             forgetGrant();
-            if (linked) RadarAddonNetwork.INSTANCE.sendToServer(new RequestEnterLaserPodPacket(radar));
+            flightGrant = requireLaser || mount != null;
+            if (linked && !flightGrant) RadarAddonNetwork.INSTANCE.sendToServer(new RequestEnterLaserPodPacket(radar));
             else EoClientSession.requestFlightEnter();
         }
     }
@@ -107,14 +122,16 @@ public final class FlightPhotoSource {
                 forgetGrant();
                 return false;
             }
-            if (cancelledShip != VsPhysics.shipId(VsPhysics.shipAt(mc.level, p))) return false;
+            if (!cancelledFlight && cancelledShip != VsPhysics.shipId(VsPhysics.shipAt(mc.level, p))) return false;
             forgetGrant();
             EoClientSession.releaseUnusedGrant(p);
             return true;
         }
         if (mc.level != world) { close(false); forgetGrant(); return false; }
+        // Flight ENTER is validated against the server's assembly graph. The seat and parent ship
+        // must still match the request, but the granted pod itself may be on a child hull.
         boolean accept = valid(mc, now) && FlightPhotoView.selected()
-                && ship == VsPhysics.shipId(VsPhysics.shipAt(mc.level, p));
+                && (flightGrant || ship == VsPhysics.shipId(VsPhysics.shipAt(mc.level, p)));
         waiting = false;
         forgetGrant();
         if (!accept) {
@@ -149,12 +166,18 @@ public final class FlightPhotoSource {
         return EoClientSession.ready() ? EoClientSession.silenceNanos(now) < TIMEOUT : now - started < TIMEOUT;
     }
 
-    void forgetGrant() { cancelledWorld = null; cancelledUntil = cancelledShip = 0; }
+    boolean timedOut(Minecraft mc, long now) {
+        return sameSeat(mc) && (waiting || owns()) && (ready()
+                ? EoClientSession.silenceNanos(now) : now - started) >= TIMEOUT;
+    }
+
+    void forgetGrant() { cancelledWorld = null; cancelledUntil = cancelledShip = 0; cancelledFlight = false; }
 
     void close(boolean laserOn) {
         if (waiting) {
             cancelledWorld = new java.lang.ref.WeakReference<>(world);
             cancelledShip = ship;
+            cancelledFlight = flightGrant;
             cancelledUntil = System.nanoTime() + TIMEOUT;
         }
         if (owns()) {
@@ -168,7 +191,7 @@ public final class FlightPhotoSource {
         nonce = null;
         pos = null;
         world = seat = null;
-        waiting = rack = integral = false;
+        waiting = rack = integral = flightGrant = false;
         ship = started = 0;
     }
 }

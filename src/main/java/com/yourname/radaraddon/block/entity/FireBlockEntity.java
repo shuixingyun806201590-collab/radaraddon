@@ -3,6 +3,8 @@ package com.yourname.radaraddon.block.entity;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.FireBlock;
 import com.yourname.radaraddon.fire.WeakFireNerf;
+import com.yourname.radaraddon.fire.FireExposure;
+import com.yourname.radaraddon.fire.FireSpreadHandler;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -16,21 +18,17 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraftforge.registries.ForgeRegistries;
-import rbasamoyai.createbigcannons.CreateBigCannons;
 
 import java.util.Random;
 
 /**
  * 弱火：贴着实心块。着火期间按 {@link WeakFireNerf} 降 CBC 装甲/防爆；
- * 烧透（heat=1）后走 CBC 裂纹；打满后优先拆掉，少数才先焦化再拆。
+ * 烧透后按材质间隔提交定量裂纹，硬表面脱离喷射会降温。
  */
 public class FireBlockEntity extends BlockEntity {
 
 	private static final Random RANDOM = new Random();
-	private static final float IDLE_HEAT = 0.006f;
-	private static final float FEED_HEAT = 0.012f;
-	private static final int CRACK_ADDED = 4;
-	private static final int FORCE_CHAR_TICKS = 40;
+	private final FireExposure exposure = new FireExposure();
 	private static long nextDamageFailLogMs;
 
 	private static final Block SCORCHEDSTONE;
@@ -48,12 +46,9 @@ public class FireBlockEntity extends BlockEntity {
 		};
 	}
 
-	private float heat = 0.2f;
 	private BlockPos burnTargetPos = null;
 	private BlockPos publishedPos = null;
 	private boolean charred = false;
-	private long lastFeedTick = Long.MIN_VALUE;
-	private int cookTicks = 0;
 
 	public FireBlockEntity(BlockPos pos, BlockState state) {
 		super(RadarAddonMod.FIRE_ENTITY.get(), pos, state);
@@ -65,6 +60,7 @@ public class FireBlockEntity extends BlockEntity {
 				WeakFireNerf.clear(sl, this.burnTargetPos);
 			}
 			this.publishedPos = null;
+			this.exposure.reset(.2f);
 		}
 		this.burnTargetPos = target == null ? null : target.immutable();
 		this.publishNerf();
@@ -72,21 +68,11 @@ public class FireBlockEntity extends BlockEntity {
 
 	/** 喷火持续命中加快「烧透」；同一 tick 只吃一次。 */
 	public void feed(int ticks) {
-		if (ticks <= 0) {
-			return;
-		}
-		if (this.level != null) {
-			long t = this.level.getGameTime();
-			if (this.lastFeedTick == t) {
-				return;
-			}
-			this.lastFeedTick = t;
-		}
-		this.heat = Math.min(1.0f, this.heat + ticks * FEED_HEAT);
+		if (ticks <= 0 || !(this.level instanceof ServerLevel sl)) return;
+		BlockPos fuel = resolveFuel(sl, worldPosition);
+		if (fuel == null || !exposure.sample(sl, fuel, sl.getBlockState(fuel))) return;
+		exposure.feed(sl.getGameTime(), ticks);
 		this.publishNerf();
-		if (this.heat >= 1.0f && this.level instanceof ServerLevel sl && this.burnTargetPos != null) {
-			this.crackFuel(sl, this.burnTargetPos, sl.getBlockState(this.burnTargetPos));
-		}
 		this.setChanged();
 	}
 
@@ -141,10 +127,19 @@ public class FireBlockEntity extends BlockEntity {
 			return;
 		}
 
-		entity.heat = Math.min(1.0f, entity.heat + IDLE_HEAT);
+		BlockState material = level.getBlockState(fuel);
+		if (!entity.exposure.sample(sl, fuel, material)) {
+			entity.extinguish(level, pos);
+			return;
+		}
+		boolean crack = entity.exposure.pulse(sl, fuel);
+		if (entity.exposure.heat() <= 0) {
+			entity.extinguish(level, pos);
+			return;
+		}
 		entity.publishNerf();
 
-		int stage = Math.min(3, (int) (entity.heat * 4.0f));
+		int stage = Math.min(3, (int) (entity.exposure.heat() * 4.0f));
 		if (state.hasProperty(FireBlock.STAGE) && state.getValue(FireBlock.STAGE) != stage) {
 			level.setBlock(pos, state.setValue(FireBlock.STAGE, stage), 3);
 		}
@@ -152,40 +147,13 @@ public class FireBlockEntity extends BlockEntity {
 		AiCombatMass.onSustainedHeat(
 				level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, null);
 
-		if (entity.heat >= 1.0f) {
-			entity.crackFuel(sl, fuel, level.getBlockState(fuel));
-			entity.cookTicks++;
-			if (entity.cookTicks >= FORCE_CHAR_TICKS) {
-				entity.crackFuel(sl, fuel, level.getBlockState(fuel));
-				entity.cookTicks = 0;
-			}
-		} else {
-			entity.cookTicks = 0;
-		}
-
+		if (crack) entity.crackFuel(sl, fuel, material);
 		entity.setChanged();
 	}
 
 	private void crackFuel(ServerLevel sl, BlockPos fuel, BlockState fuelState) {
-		if (!isFuel(fuelState)) {
-			return;
-		}
-		int added = CRACK_ADDED;
 		try {
-			double toughness = rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler
-					.getProperties(fuelState)
-					.toughness(sl, fuelState, fuel, true);
-			if (Double.isFinite(toughness) && toughness > 0.0) {
-				added = Math.max(CRACK_ADDED, (int) Math.ceil(toughness));
-			}
-		} catch (Throwable ignored) {
-			float hard = fuelState.getDestroySpeed(sl, fuel);
-			if (hard > 0.0f) {
-				added = Math.max(CRACK_ADDED, Math.round(hard));
-			}
-		}
-		try {
-			com.yourname.radaraddon.destruction.WeaponDestructionService.heatCell(sl, fuel, added);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.heatCell(sl, fuel, FireExposure.DOSE);
 		} catch (Throwable t) {
 			long now = System.currentTimeMillis();
 			if (now >= nextDamageFailLogMs) {
@@ -204,13 +172,13 @@ public class FireBlockEntity extends BlockEntity {
 		if (this.publishedPos != null && !this.publishedPos.equals(this.burnTargetPos)) {
 			WeakFireNerf.clear(sl, this.publishedPos);
 		}
-		WeakFireNerf.publish(sl, this.burnTargetPos, this.heat);
+		WeakFireNerf.publish(sl, this.burnTargetPos, exposure.heat());
 		this.publishedPos = this.burnTargetPos;
 	}
 
 	private BlockPos resolveFuel(Level level, BlockPos firePos) {
-		if (this.burnTargetPos != null && isFuel(level.getBlockState(this.burnTargetPos))
-				&& isAdjacentOrSelf(firePos, this.burnTargetPos)) {
+		if (this.burnTargetPos != null && isAdjacentOrSelf(firePos, this.burnTargetPos)
+				&& FireSpreadHandler.chunkReady(level, this.burnTargetPos) && isFuel(level.getBlockState(this.burnTargetPos))) {
 			if (isScorchedProduct(level.getBlockState(this.burnTargetPos))) {
 				this.charred = true;
 			}
@@ -222,9 +190,6 @@ public class FireBlockEntity extends BlockEntity {
 		}
 		this.setBurnTarget(found);
 		this.charred = isScorchedProduct(level.getBlockState(found));
-		if (this.heat < 0.2f) {
-			this.heat = 0.2f;
-		}
 		return found;
 	}
 
@@ -235,7 +200,7 @@ public class FireBlockEntity extends BlockEntity {
 		}
 		for (Direction d : Direction.values()) {
 			BlockPos p = firePos.relative(d);
-			if (isFuel(level.getBlockState(p))) {
+			if (FireSpreadHandler.chunkReady(level, p) && isFuel(level.getBlockState(p))) {
 				return p;
 			}
 		}
@@ -297,7 +262,7 @@ public class FireBlockEntity extends BlockEntity {
 	@Override
 	protected void saveAdditional(CompoundTag tag) {
 		super.saveAdditional(tag);
-		tag.putFloat("heat", this.heat);
+		tag.putFloat("heat", exposure.heat());
 		tag.putBoolean("charred", this.charred);
 		if (this.burnTargetPos != null) {
 			tag.putLong("burn_target", this.burnTargetPos.asLong());
@@ -308,10 +273,10 @@ public class FireBlockEntity extends BlockEntity {
 	public void load(CompoundTag tag) {
 		super.load(tag);
 		if (tag.contains("heat")) {
-			this.heat = tag.getFloat("heat");
+			exposure.reset(tag.getFloat("heat"));
 		} else if (tag.contains("burn_progress") && tag.contains("burn_total")) {
 			int total = Math.max(1, tag.getInt("burn_total"));
-			this.heat = Math.min(1.0f, tag.getInt("burn_progress") / (float) total);
+			exposure.reset(tag.getInt("burn_progress") / (float) total);
 		}
 		this.charred = tag.getBoolean("charred");
 		if (tag.contains("burn_target")) {

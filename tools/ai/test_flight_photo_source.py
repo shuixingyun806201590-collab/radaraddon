@@ -61,6 +61,8 @@ import net.minecraft.client.Minecraft.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 public class VsPhysics {
+    public record Carrier(long getId) {}
+    public static Carrier clientCarrier(Player p){return new Carrier(p.ship);}
     public static boolean isLiveLevel(Level level){return level!=null;}
     public static Object seatedShip(Player p){return p.ship;}
     public static long shipId(Object ship){return (Long)ship;}
@@ -82,7 +84,10 @@ public class RadarAddonNetwork {
     public RequestEnterLaserPodPacket sent;
     public void sendToServer(RequestEnterLaserPodPacket msg){sent=msg;}
 }""",
-    FLIGHT + "CraftClient": "public class CraftClient {public static boolean ownsView(){return true;}}",
+    FLIGHT + "CraftClient": "public class CraftClient {public static boolean ownsView(){return true;}public static boolean canPhoto(){return true;}}",
+    MOD + "bread.entity.Seat2Entity": "public class Seat2Entity {}",
+    MOD + "cannon.client.CannonRadarClient": """import net.minecraft.core.BlockPos;
+public class CannonRadarClient {public static BlockPos mount; public static BlockPos turret(long id){return mount;}}""",
     FLIGHT + "FlightPhotoView": "public class FlightPhotoView {public static boolean visible=true;public static boolean selected(){return visible;}}",
     EO + "FlightPhotoWeapons": """
 class FlightPhotoWeapons {
@@ -107,7 +112,7 @@ public class EoStatePacket {
     NET + "EoIntentPacket": """
 public record EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long seq,EoAction action,
         float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source,net.minecraft.world.phys.Vec3... point) {
-    public static final int BEGIN_SUBVIEW=1, BEGIN_FLIGHT_SUBVIEW=2, AIM_SLEWING=1;
+    public static final int BEGIN_SUBVIEW=1, BEGIN_FLIGHT_SUBVIEW=2, AIM_SLEWING=1, ENTER_FLIGHT_SUBVIEW=2, TRACK_TURRET=0x100;
 }""",
     NET + "EoFlightPacket": "public record EoFlightPacket(java.util.UUID missile,int mode) {}",
     NET + "EoTvIntentPacket": "public record EoTvIntentPacket(Object... fields) {}",
@@ -124,6 +129,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
+import com.yourname.radaraddon.cannon.client.CannonRadarClient;
 import com.yourname.radaraddon.eo.net.*;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
@@ -238,6 +244,25 @@ public class SourceCheck {
         s.close(false);s.forgetGrant();
         check(!s.acceptPod(mc,pod),"long press passes grant to full-screen owner");
         expect();
+        HeadTrackRenderer.activeFcrPos=null;
+        mc.player.seat=new com.yourname.radaraddon.bread.entity.Seat2Entity();
+        CannonRadarClient.mount=rack;
+        for(int kind : new int[]{0,2}) {
+            RackSeekerTile.selected=kind==0?null:new RackSeekerTile.Pylon(true,rack,kind);
+            s.open(mc);
+            check(s.integral() && s.at(rack),"unarmed sight still available without pod");
+            s.close(false);s.requestLaser(mc);
+            check(s.waiting() && valid() && !s.integral(),"L switches to flight ENTER");
+            check(sent.get(2).mode()==EoIntentPacket.ENTER_FLIGHT_SUBVIEW,"server verifies attached hulls");
+            check(s.acceptPod(mc,foreign) && s.at(foreign),"server-authorized child pod accepted");
+            confirm();s.close(true);expect(BEGIN,EXIT,ENTER,BEGIN,UNTRACK,LASER,EXIT);
+        }
+        s.requestLaser(mc);mc.player.ship=2;
+        check(s.acceptPod(mc,foreign) && !s.active(),"parent changed before grant");
+        expect(ENTER,BEGIN,EXIT);
+        mc.player.ship=1;s.requestLaser(mc);mc.player.seat=null;
+        check(s.acceptPod(mc,foreign) && !s.active(),"left seat before grant");
+        expect(ENTER,BEGIN,EXIT);
         System.out.println("PASS "+total+" flight photo source/session checks");
     }
 }

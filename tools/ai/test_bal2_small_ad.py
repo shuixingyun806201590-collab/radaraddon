@@ -25,6 +25,7 @@ FILES = {
     "hit": "munitions/AirDefenseHit.java",
     "acm": "munitions/AiCombatMass.java",
     "close": "bread/procedures/CloseMissileexplodeProcedure.java",
+    "profile": "bread/procedures/CloseBurstProfile.java",
     "far": "bread/procedures/FarMissileexplodeProcedure.java",
     "iff": "compat/taov/TaovAllyIff.java",
     "naval": "fleet/NavalWarhead.java",
@@ -192,7 +193,7 @@ def checks(src):
 
     # W wiring
     close, far, acm, hit, iff, tier = src["close"], src["far"], src["acm"], src["hit"], src["iff"], src["tier"]
-    ok("AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, 16.0F), true)" in close, "W CloseMissile main strike tiered")
+    ok("AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, com.yourname.radaraddon.bread.cannon.AirRoundMount.blockPower(immediatesourceentity, burst.power)), true)" in close, "W CloseMissile main strike tiered")
     ok("TaovHeBlast.strike(world, immediatesourceentity, x, y, z, 16.0F, true)" not in close, "W CloseMissile no raw 16 strike")
     ok("AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, 18.0F), true)" in far, "W FarMissile strike tiered")
     onb = method(acm, "public static void onBurst(LevelAccessor world, double x, double y, double z, float power,\n\t\t\t\t\t\t\t   @Nullable Entity source, long preferredShipId)")
@@ -210,8 +211,9 @@ def checks(src):
     ok("boolean air = airborne(level, ship.pos());" in ciws and "static final double AIR_CLEARANCE = 6.0;" in ciws, "W CIWS unknownSnapshot uses the same rule")
     bp = method(hit, "public static float blockPower(")
     ok(bp.count("if (!hullLike(level,") == 2 and bp.count("return airPower;") >= 5, "W any aircraft near the burst keeps the old blast")
-    # living damage / radius of the two procedures pinned to the pre-BAL-2 literals
-    for k, lits in (("close", ("scale(90, s)", "inflate(36 / 2d)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)")),
+    # Preserve the default profile while keeping the marked rounds separate.
+    for k, lits in (("profile", ("STANDARD(16f, 18, 90, 60)", "PORTABLE(2.5f, 7.5, 32, 18)", "getBoolean(ManpadsLauncherOps.NBT_MANPADS) ? PORTABLE : STANDARD")),
+                    ("close", ("CloseBurstProfile.of(immediatesourceentity.getPersistentData())", "burst.damageAt(", "scale(damage, s)", "inflate(burst.radius)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)")),
                     ("far", ("scale(100, s)", "inflate(40 / 2d)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 8)"))):
         for lit in lits:
             ok(lit in src[k], f"W {k} keeps {lit}")
@@ -222,6 +224,8 @@ def checks(src):
         ok(len(re.findall(r"\b(class|record|interface|enum)\s+\w+", code)) == 1, f"W {name} top-level only")
         ok(not re.search(r"\.discard\(|setPos\(|\.pin\(", s), f"W {name} no discard/pin/setPos")
     nav = method(src["naval"], "public static void explode(Entity source, Vec3 hit, float power)")
+    if "explodeMeasured(source,hit,power)" in nav:
+        nav = method(src["naval"], "private static void explodeMeasured(Entity source, Vec3 hit, float power)")
     ok("AiCombatMass.onPercent(level, at.x, at.y, at.z, source, aiId, AIR_KILL)" in nav, "W NavalWarhead air kill untouched")
     return res
 
@@ -234,14 +238,15 @@ MUTANTS = [
     ("aircraft near burst ignored", "hit", "if (!hullLike(level, s, id)) return airPower;", "if (!hullLike(level, s, id)) continue;"),
     ("own air rule", "hit", "CiwsVsTargeting.airborne(level, centre)", "centre.y > 80"),
     ("ciws clearance changed", "ciws", "static final double AIR_CLEARANCE = 6.0;", "static final double AIR_CLEARANCE = 4.0;"),
-    ("close living damage changed", "close", "scale(90, s)", "scale(20, s)"),
+    ("close living damage changed", "profile", "STANDARD(16f, 18, 90, 60)", "STANDARD(16f, 18, 20, 60)"),
+    ("marked damage changed", "profile", "PORTABLE(2.5f, 7.5, 32, 18)", "PORTABLE(2.5f, 7.5, 90, 18)"),
     ("fraction ignores hull flag", "tier", "if (this == NONE || !hull) return base;", "if (this == NONE) return base;"),
     ("blockPower ignores hull flag", "tier", "if (this == NONE || !hull || Float.isNaN(hullPower)) return airPower;",
      "if (this == NONE || Float.isNaN(hullPower)) return airPower;"),
     ("ARM tiered", "tier", 'if (n.startsWith("farmissile")) return MRAAM;', 'if (n.contains("rmmissile")) return MRAAM;'),
     ("harpoon tiered", "tier", 'case "rim162_essm",', 'case "rgm84_harpoon", "rim162_essm",'),
     ("onBurst old fraction", "acm", "burstFraction(sl, ship, shipId, p, source)", "fractionForPower(p)"),
-    ("close raw 16", "close", "com.yourname.radaraddon.munitions.AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, 16.0F)", "16.0F"),
+    ("close raw 16", "close", "com.yourname.radaraddon.munitions.AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, com.yourname.radaraddon.bread.cannon.AirRoundMount.blockPower(immediatesourceentity, burst.power))", "16.0F"),
     ("far raw 18", "far", "com.yourname.radaraddon.munitions.AirDefenseHit.blockPower(world, immediatesourceentity, x, y, z, 18.0F)", "18.0F"),
     ("tierOf skips fleet", "hit", "AirDefenseTier.ofFleetId(round.id)", "AirDefenseTier.NONE"),
 ]

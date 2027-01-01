@@ -93,13 +93,21 @@ public final class EoStationRuntime {
         if(laserHold!=null)return true;
         desiredWorld=direction.normalize();manualUntil=player.serverLevel().getGameTime()+4;return true;
     }
+    private boolean flightView(ServerLevel level,long ship) {
+        if (ship <= 0 || taskOwner == null) return false;
+        var user=level.getServer().getPlayerList().getPlayer(taskOwner);
+        return user!=null && user.serverLevel()==level && user.getVehicle()!=null
+                && com.yourname.radaraddon.radar.OwnAirframe.isOwn(level,
+                        com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.seatedShip(user)),ship);
+    }
+
     /** Fresh center-ray observation at accepted F, independent of old optical memory and packet.point. */
     public Vec3 captureLaserPoint(ServerLevel level){
         if(level==null||pod.getLevel()!=level)return null;
         Vec3 origin=pod.eoOrigin(),look=pod.computeLookDir(pod.getBlockState());
         if(!OpticalTargetRef.finite(origin)||!OpticalTargetRef.finite(look)||look.lengthSqr()<1e-12)return null;
         OpticalObservation measured=OpticalVisibilityService.acquire(level,origin,look,
-                LaserTargetingPodBlockEntity.MAX_LASE_RANGE,channel,pod.eoOwnShipId(),sensorSpec(),true);
+                LaserTargetingPodBlockEntity.MAX_LASE_RANGE,channel,pod.eoOwnShipId(),sensorSpec(),true,flightView(level,pod.eoOwnShipId()));
         metrics.measurements++;OpticalRayBudget.of(level).charge(1);
         long now=level.getGameTime();
         if(!OpticalTrack.usable(measured,now)||measured.tick()!=now||!OpticalTargetRef.finite(measured.position()))return null;
@@ -205,7 +213,12 @@ public final class EoStationRuntime {
                 }
             }
             case UNTRACK -> {clearLaserPoint(player);reason="";}
-            case LASER -> {if(pod.eoCanIlluminate())setLaserEnabled(player,!laseRequested);else reason="此导引头没有激光照射器";}
+            case LASER -> {
+                if(!pod.eoCanIlluminate()) reason="此导引头没有激光照射器";
+                else if(!setLaserEnabled(player,!laseRequested)) reason="无法切换照射，请确认吊舱操作权限";
+                else break;
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal(reason),true);
+            }
             case CHANNEL -> {channel=channel==OpticalChannel.TV?OpticalChannel.THERMAL:OpticalChannel.TV;pod.setChanged();seeker.clear();launch=null;weaponState="重新观测中";sight=null;reason="切换通道，重新观测";}
             case RECENTER -> {clearLaserPoint(player);desiredWorld=pod.eoDirection(0,35);pod.setChanged();}
             case ACQUIRE_WEAPON -> {seeking=true;seeker.clear();launch=null;weaponState="武器截获中";reason="武器截获中";}
@@ -279,15 +292,16 @@ public final class EoStationRuntime {
             }
             long measuredBefore=metrics.measurements;
             long own=pod.eoOwnShipId();
+            boolean flight=flightView(level,own);
             Vec3 look=pod.computeLookDir(pod.getBlockState());
             if(resumeTarget!=null && (resumeUntil<0 || now<=resumeUntil)){
                 if(resumeUntil<0)resumeUntil=now+20;
-                OpticalObservation obs=OpticalVisibilityService.observe(level,origin,resumeTarget,channel,own,sensorSpec());
+                OpticalObservation obs=OpticalVisibilityService.observe(level,origin,resumeTarget,channel,own,sensorSpec(),flight);
                 if(obs.position()!=null && !inView(origin,look,obs.position(),Math.toRadians(sensorSpec().verticalFovDegrees()*OpticalTuning.POD_VIEW_GATE)))obs=null;
                 if(track.acquire(obs,now))resumeTarget=null;
             }
             if(track.target()!=null && track.state(now)!=OpticalTrackState.LOST){
-                OpticalObservation obs=OpticalVisibilityService.observe(level,origin,track.target(),channel,own,sensorSpec());
+                OpticalObservation obs=OpticalVisibilityService.observe(level,origin,track.target(),channel,own,sensorSpec(),flight);
                 if(obs.position()!=null && !inView(origin,look,obs.position(),Math.toRadians(sensorSpec().verticalFovDegrees()*OpticalTuning.POD_VIEW_GATE)))obs=null;
                 metrics.measurements++;
                 // The tracked hull point turned away or was shot off: keep the same ship by any part still in sight.
@@ -296,7 +310,7 @@ public final class EoStationRuntime {
             }
             if(track.valid(now)&&!acquiring&&now>manualUntil) sight=track.observation();
             else if(acquiring) sight=gateAcquire(level,origin,look,own,now);
-            else {sight=OpticalVisibilityService.acquire(level,origin,look,OpticalTuning.ACQUIRE_RANGE,channel,own,sensorSpec(),laseRequested);metrics.measurements++;}
+            else {sight=OpticalVisibilityService.acquire(level,origin,look,OpticalTuning.ACQUIRE_RANGE,channel,own,sensorSpec(),laseRequested,flight);metrics.measurements++;}
             if(sight.visibility().visibility()==OpticalVisibility.UNKNOWN)metrics.unknown++;
             if(acquiring){
                 if(track.acquire(sight,now)){
@@ -324,7 +338,7 @@ public final class EoStationRuntime {
             if(visible!=null&&visible.position()!=null)pod.eoSetObservation(visible.position(),origin.distanceTo(visible.position()),track.valid(now)?track.target().shipId():0,false);
             else pod.eoSetObservation(track.estimate(now)!=null?track.estimate(now):origin.add(look.scale(OpticalTuning.ACQUIRE_RANGE)),0,0,false);
             if(laseRequested && pod.eoCanIlluminate() && OpticalTrack.usable(visible,now)){
-                OpticalObservation laser=OpticalVisibilityService.observe(level,origin,visible.target(),OpticalChannel.LASER,own);
+                OpticalObservation laser=OpticalVisibilityService.observe(level,origin,visible.target(),OpticalChannel.LASER,own,OpticalSensorSpec.DEFAULT,flight);
                 metrics.measurements++;
                 if(OpticalTrack.usable(laser,now)){
                     OpticalLaserSources.publish(level,new OpticalLaserSpot(sourceId,code,group,origin,laser.position(),laser.target(),now,taskOwner,own,true));
@@ -380,13 +394,14 @@ public final class EoStationRuntime {
                 pod.eoSetObservation(point,0,0,false);pod.eoPublishObservation();
             }else{
                 long before=metrics.measurements,own=pod.eoOwnShipId();
+                boolean flight=flightView(level,own);
                 OpticalTargetRef target=OpticalTargetRef.world(level.dimension().location(),point);
                 OpticalObservation visible=null,laser=null;
                 if(aligned){
-                    visible=OpticalVisibilityService.observe(level,origin,target,channel,own,sensorSpec());metrics.measurements++;
+                    visible=OpticalVisibilityService.observe(level,origin,target,channel,own,sensorSpec(),flight);metrics.measurements++;
                     if(visible!=null&&visible.visibility()!=null&&visible.visibility().visibility()==OpticalVisibility.UNKNOWN)metrics.unknown++;
                     if(pod.eoCanIlluminate()){
-                        laser=OpticalVisibilityService.observe(level,origin,target,OpticalChannel.LASER,own);metrics.measurements++;
+                        laser=OpticalVisibilityService.observe(level,origin,target,OpticalChannel.LASER,own,OpticalSensorSpec.DEFAULT,flight);metrics.measurements++;
                     }
                 }
                 laserObservation=OpticalTrack.usable(visible,now)&&visible.tick()==now?visible:null;
@@ -447,7 +462,7 @@ public final class EoStationRuntime {
             if(spot==null){weaponState="等待所选照射源";return;}
             Vec3 origin=pod.eoRackOrigin(rack);
             if(origin==null){weaponState="挂架位置未确认";return;}
-            OpticalObservation receiver=OpticalVisibilityService.observe(level,origin,spot.target(),OpticalChannel.LASER,own);metrics.measurements++;
+            OpticalObservation receiver=OpticalVisibilityService.observe(level,origin,spot.target(),OpticalChannel.LASER,own,OpticalSensorSpec.DEFAULT,flightView(level,own));metrics.measurements++;
             launch=new WeaponLaunchContext(taskOwner,pod.getBlockPos(),mode,spot.target(),spot.point(),Vec3.ZERO,now,selectedSource,code,1);
             Vec3 axis=pod.eoRackDirection(rack);
             if(!OpticalTrack.usable(receiver,now)||axis==null||!inView(origin,axis,spot.point(),Math.toRadians(OpticalTuning.RACK_FIELD_DEGREES))) {
@@ -511,8 +526,9 @@ public final class EoStationRuntime {
      * inside a small gate. A ship, vehicle or munition in the gate wins over the ground under the cross.
      */
     private OpticalObservation gateAcquire(ServerLevel level,Vec3 origin,Vec3 look,long own,long now){
+        boolean flight=flightView(level,own);
         OpticalSensorSpec spec=sensorSpec();
-        OpticalObservation center=OpticalVisibilityService.acquire(level,origin,look,OpticalTuning.ACQUIRE_RANGE,channel,own,spec);metrics.measurements++;
+        OpticalObservation center=OpticalVisibilityService.acquire(level,origin,look,OpticalTuning.ACQUIRE_RANGE,channel,own,spec,false,flight);metrics.measurements++;
         if(body(center,now))return center;
         Vec3 f=look.normalize();
         Vec3 r=f.cross(Math.abs(f.y)<.95?new Vec3(0,1,0):new Vec3(1,0,0)).normalize(),u=r.cross(f).normalize();
@@ -522,7 +538,7 @@ public final class EoStationRuntime {
             for(int i=0;i<GATE_SPOKES;i++){
                 double a=(i+ring*.5)*2*Math.PI/GATE_SPOKES;
                 Vec3 d=f.add(r.scale(Math.cos(a)*t)).add(u.scale(Math.sin(a)*t)).normalize();
-                OpticalObservation o=OpticalVisibilityService.acquire(level,origin,d,OpticalTuning.ACQUIRE_RANGE,channel,own,spec);metrics.measurements++;
+                OpticalObservation o=OpticalVisibilityService.acquire(level,origin,d,OpticalTuning.ACQUIRE_RANGE,channel,own,spec,false,flight);metrics.measurements++;
                 if(body(o,now))return o;
             }
         }
@@ -540,7 +556,7 @@ public final class EoStationRuntime {
         for(Vec3 p:new Vec3[]{track.estimate(now),OpticalTargets.bodyCenter(level,target)}){
             if(p==null||!inView(origin,look,p,gate))continue;
             Vec3 d=p.subtract(origin);double length=d.length();if(length<1)continue;
-            OpticalObservation o=OpticalVisibilityService.acquire(level,origin,d,length+64,channel,own,spec);metrics.measurements++;
+            OpticalObservation o=OpticalVisibilityService.acquire(level,origin,d,length+64,channel,own,spec,false,flightView(level,own));metrics.measurements++;
             if(OpticalTrack.usable(o,now)&&o.target().kind()==OpticalTargetKind.SHIP&&o.target().shipId()==target.shipId())return o;
         }
         return null;

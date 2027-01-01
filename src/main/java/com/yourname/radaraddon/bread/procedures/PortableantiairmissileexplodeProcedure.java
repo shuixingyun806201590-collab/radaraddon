@@ -5,7 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.LevelAccessor;
 
 /**
- * 舰载防空弹爆炸：与近距空空弹同一套威力/粒子/音效（不再用旧半球密铺小爆炸）。
+ * 共用近距弹终端流程，由弹体上的发射来源标记区分便携与搭载发射。
  */
 public class PortableantiairmissileexplodeProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity immediatesourceentity) {

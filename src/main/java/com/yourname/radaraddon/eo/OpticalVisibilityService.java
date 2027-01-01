@@ -39,11 +39,15 @@ public final class OpticalVisibilityService {
     }
     static OpticalObservation acquire(ServerLevel level, Vec3 origin, Vec3 direction, double range,
                                       OpticalChannel channel, long skipShipId, OpticalSensorSpec spec, boolean designation) {
+        return acquire(level,origin,direction,range,channel,skipShipId,spec,designation,false);
+    }
+    static OpticalObservation acquire(ServerLevel level, Vec3 origin, Vec3 direction, double range,
+                                      OpticalChannel channel, long skipShipId, OpticalSensorSpec spec, boolean designation, boolean flight) {
         if (!valid(level, origin) || !OpticalTargetRef.finite(direction) || direction.lengthSqr() < 1e-12
                 || !Double.isFinite(range) || range <= 0 || channel == null)
             return failed(level, null, channel, origin, OpticalVisibility.UNKNOWN, "invalid_input");
         Vec3 end = origin.add(direction.normalize().scale(Math.min(MAX_RANGE, range)));
-        OpticalRayHit hit = scene(level, origin, end, channel, skipShipId);
+        OpticalRayHit hit = scene(level, origin, end, channel, skipShipId, flight);
         // Only a pod acquisition or laser ray consults the distant OBB directory. The first
         // terrain/ship/unknown boundary limits the segment, even when a box straddles it.
         if (designation || channel == OpticalChannel.LASER) {
@@ -68,6 +72,10 @@ public final class OpticalVisibilityService {
     }
     public static OpticalObservation observe(ServerLevel level, Vec3 origin, OpticalTargetRef target,
                                               OpticalChannel channel, long skipShipId, OpticalSensorSpec spec) {
+        return observe(level,origin,target,channel,skipShipId,spec,false);
+    }
+    static OpticalObservation observe(ServerLevel level, Vec3 origin, OpticalTargetRef target,
+                                      OpticalChannel channel, long skipShipId, OpticalSensorSpec spec, boolean flight) {
         if (!valid(level, origin) || target == null || channel == null || !level.dimension().location().equals(target.dimension()))
             return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "invalid_target");
         // A helicopter round remembers only the contact id. Re-observe at the missile's
@@ -76,7 +84,7 @@ public final class OpticalVisibilityService {
             var far = HeliFarSight.current(level, target.shipId());
             if (far == null || origin.distanceToSqr(far.center) > MAX_RANGE * MAX_RANGE)
                 return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "target_missing");
-            var boundary = scene(level, origin, far.center, channel, skipShipId);
+            var boundary = scene(level, origin, far.center, channel, skipShipId, flight);
             Vec3 surface = HeliFarSight.firstSurface(level, origin, boundary.point(), far);
             if (surface == null)
                 return failed(level, target, channel, origin,
@@ -113,7 +121,7 @@ public final class OpticalVisibilityService {
                 }
             } else emptyAnchor = state.isAir();
         }
-        OpticalRayHit hit = scene(level, origin, point, channel, skipShipId);
+        OpticalRayHit hit = scene(level, origin, point, channel, skipShipId, flight);
         if (emptyAnchor) {
             // A far contact has no voxel. Revalidate it from this observer, never accept arbitrary air.
             Vec3 shell = target.kind() == OpticalTargetKind.WORLD_POINT ? FarOptics.pick(level, origin, hit.point()) : null;
@@ -200,12 +208,12 @@ public final class OpticalVisibilityService {
     public static void clearAll() { CLIMATE.clear(); OpticalEntityCandidates.clearAll(); OpticalTerrainEstimate.clearAll(); }
     public static int entityCellQueries(ServerLevel level) { return OpticalEntityCandidates.queries(level); }
 
-    private static OpticalRayHit scene(ServerLevel level, Vec3 from, Vec3 to, OpticalChannel band, long skipShip) {
+    private static OpticalRayHit scene(ServerLevel level, Vec3 from, Vec3 to, OpticalChannel band, long skipShip, boolean flight) {
         java.util.List<OpticalGlassHit> glass = new java.util.ArrayList<>();
         OpticalRayHit aircraftMask=EoWingmanStations.ownMask(level,from,to,band,glass);
         Vec3 extent=aircraftMask==null?to:aircraftMask.point();
         OpticalTerrainCache.prepare(level, from, extent);
-        OpticalRayHit best = blocks(level, from, extent, band, 0, null, level, glass, null);
+        OpticalRayHit best = blocks(level, from, extent, band, 0, null, level, glass, null, null);
         if(aircraftMask!=null&&from.distanceToSqr(aircraftMask.point())<=from.distanceToSqr(best.point())+1e-10)best=aircraftMask;
         // Ship AABBs are only broadphase; actual local voxel surface decides acquisition.
         for (Object ship : VsPhysics.rayShips(level, from, best.point())) {
@@ -232,13 +240,14 @@ public final class OpticalVisibilityService {
                 BlockState mount = new OpticalBlockView(shipLevel, false).state(start);
                 if (mount != null && mount.getBlock() instanceof com.yourname.radaraddon.block.LaserTargetingPodBlock) ignoreMount = start;
             }
-            OpticalRayHit candidate = blocks(shipLevel, entry.add(inward), exit.subtract(inward), band, id, ship, level, glass, ignoreMount);
-            OpticalVisibility surface = OpticalVisibilityRules.surface(id, skipShip, candidate.target() != null, candidate.visibility());
+            boolean own = flight && com.yourname.radaraddon.radar.OwnAirframe.isOwn(level,skipShip,id);
+            OpticalRayHit candidate = blocks(shipLevel, entry.add(inward), exit.subtract(inward), band, id, ship, level, glass, ignoreMount, own ? a : null);
+            OpticalVisibility surface = OpticalVisibilityRules.surface(id, own ? id : skipShip, candidate.target() != null, candidate.visibility());
             if (surface != candidate.visibility()) candidate = new OpticalRayHit(null, candidate.point(), surface, "own_platform");
             if (candidate.target() != null || candidate.visibility() != OpticalVisibility.CLEAR) best = nearer(from, best, candidate);
         }
         for (Entity e : OpticalEntityCandidates.along(level, from, best.point())) {
-            if (e.getBoundingBox().contains(from)) continue;
+            if (e.getBoundingBox().contains(from) || flight && EoFlightPlatform.nearTurret(level,skipShip,e,from)) continue;
             Vec3 hit = e.getBoundingBox().clip(from, best.point()).orElse(null);
             if (hit == null) continue;
             var record = MunitionRuntime.live(e);
@@ -262,7 +271,7 @@ public final class OpticalVisibilityService {
         return from.distanceToSqr(b.point()) < from.distanceToSqr(a.point()) - 1e-10 ? b : a;
     }
     private static OpticalRayHit blocks(Level level, Vec3 from, Vec3 to, OpticalChannel band, long shipId, Object ship, ServerLevel world,
-                                        java.util.List<OpticalGlassHit> glassHits, BlockPos ignoreMount) {
+                                        java.util.List<OpticalGlassHit> glassHits, BlockPos ignoreMount, Vec3 localEye) {
         OpticalBlockView view = new OpticalBlockView(level, ship == null);
         return BlockGetter.traverseBlocks(from, to, view, (scene, pos) -> {
             if (ignoreMount != null && ignoreMount.equals(pos)) return null;
@@ -278,6 +287,9 @@ public final class OpticalVisibilityService {
                 return rayHit(world, shipId, ship, at, inside(pos, at, from, to), OpticalVisibility.CLEAR, "surface_estimate");
             }
             if (state.isAir()) return null;
+            // Only the pilot's own near-field mount cells, never arbitrary plating or adjacent vehicles.
+            if (localEye != null && OpticalVisibilityRules.ignoreMount(true,
+                    EoFlightPlatform.attachedHardware(state),pos.distToCenterSqr(localEye))) return null;
             boolean glass = state.getBlock() instanceof AbstractGlassBlock || state.getBlock() instanceof StainedGlassPaneBlock || state.is(Blocks.GLASS_PANE);
             net.minecraft.world.phys.shapes.VoxelShape shape;
             try { shape = state.getShape(scene, pos, CollisionContext.empty()); }
