@@ -57,9 +57,11 @@ public final class DhGroundPlanAtlas {
         }
         if (townAt < nc) return cached;
         var rs = source.getList("roads", Tag.TAG_INT_ARRAY);
+        var nativeRoads = java.util.BitSet.valueOf(source.getLongArray("nativeRoads"));
         int nr = Math.min(DhGroundPlanLocal.MAX_ROADS, rs.size());
         for (int i = 0; roadAt < nr && i < 12; i++) {
             int[] xz = ((IntArrayTag) rs.get(roadAt++)).getAsIntArray();
+            if (nativeRoads.get(roadAt - 1)) continue;
             if (xz.length < 4 || xz.length > 2 * DhGroundPlanLocal.MAX_POINTS || (xz.length & 1) != 0) continue;
             boolean valid = true;
             for (int p : xz) if (!coordinate(p)) { valid = false; break; }

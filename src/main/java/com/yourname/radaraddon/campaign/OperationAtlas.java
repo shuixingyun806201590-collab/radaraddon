@@ -219,6 +219,7 @@ final class OperationAtlas {
         ListTag control=new ListTag();
         CompoundTag out=new CompoundTag();
         ListTag cities=new ListTag(), borders=new ListTag(), roads=new ListTag();
+        var nativeRoads = new java.util.BitSet();
         out.put("cities",cities); out.put("regions",borders); out.put("roads",roads);
         terrain(l,out);out.put("control92",control);
         int total=0, held=0;
@@ -236,8 +237,11 @@ final class OperationAtlas {
             for(int k=0;k<zone.x.length;k++){poly[2*k]=(int)Math.round(zone.x[k]); poly[2*k+1]=(int)Math.round(zone.z[k]);}
             borders.add(new IntArrayTag(poly));
             RoadGraph g=CampaignRoadData.get(l).graphs[zone.id];
-            if(g!=null) for(var e:g.edges) if(e.usable()&&e.state!=RoadEdge.FERRY&&e.points()>1&&roads.size()<256)
+            if(g!=null) for(var e:g.edges) if(e.usable()&&e.state!=RoadEdge.FERRY&&e.points()>1&&roads.size()<256) {
+                // Keep the full chart, but avoid drawing a second uniform strip over the native road.
+                if(e.id>=TrunkRoadGraph.NATIVE) nativeRoads.set(roads.size());
                 roads.add(new IntArrayTag(road(e)));
+            }
             List<int[]> points=new ArrayList<>();
             Map<Integer,int[]> districts=new LinkedHashMap<>();
             for(int i=zone.id;i<CampaignCityData.SLOTS;i+=CampaignCityData.ZONES)
@@ -264,6 +268,7 @@ final class OperationAtlas {
                 cities.add(t);
             }
         }
+        if(!nativeRoads.isEmpty()) out.putLongArray("nativeRoads",nativeRoads.toLongArray());
         if(!atlas.equals(out)) {atlas=out; version++;}
     }
     CompoundTag city(int id) {

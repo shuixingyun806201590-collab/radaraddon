@@ -7,6 +7,7 @@ import com.yourname.radaraddon.campaign.city.DhGroundPlanMaterials;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
 import com.yourname.radaraddon.campaign.road.RoadKind;
 import com.yourname.radaraddon.campaign.road.RoadParams;
+import com.yourname.radaraddon.campaign.road.TrunkRoadGraph;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -247,7 +248,7 @@ public final class DhGroundPlanLocal {
                     continue;
                 }
                 var e = graph.edges.get(edge++);
-                Road r = e.usable() && e.state != RoadEdge.FERRY ? Road.local(e,refined) : null;
+                Road r = e.id < TrunkRoadGraph.NATIVE && e.usable() && e.state != RoadEdge.FERRY ? Road.local(e,refined) : null;
                 if (r != null) {
                     int i = roads.size();
                     roads.add(i < previous.roads.size() && previous.roads.get(i).matches(r) ? previous.roads.get(i) : r);
