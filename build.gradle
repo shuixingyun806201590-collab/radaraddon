@@ -387,6 +387,7 @@ dependencies {
     }.singleFile)
     // Flywheel（Create jarjar 内嵌；Mixin 签名需要 VirtualRenderWorld）
     compileOnly fg.deobf(files('libs/flywheel-forge-1.20.1-0.6.11-13.jar'))
+    testRuntimeOnly files('libs/flywheel-forge-1.20.1-0.6.11-13.jar')
     // cbcmoreshells 已经是 deobfuscated 的，直接引用
     compileOnly files('libs/cbcmoreshells-0.2.23.jar')
 
