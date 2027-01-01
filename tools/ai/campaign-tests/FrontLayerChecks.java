@@ -87,7 +87,9 @@ public final class FrontLayerChecks {
         plan.destroyed(0,150);
         var restored=new FrontArmor();
         restored.restore(620,plan.timers());
-        check(!restored.ready(0,6149) && restored.ready(0,6150) && restored.ready(1,620));
+        check(!restored.ready(0,1349) && restored.ready(0,1350) && restored.ready(1,620));
+        restored.restore(620,new long[]{6150,810});
+        check(!restored.ready(0,1819) && restored.ready(0,1820) && restored.ready(1,810));
         int lo=1201,hi=0;
         for(long t=0;t<6000;t++){
             int cadence=FrontLayer.interval(52,t);

@@ -60,6 +60,17 @@ public final class CampaignIntel {
         var bounds=VsPhysics.worldBounds(VsPhysics.loadedShipById(l,id));
         return bounds!=null&&bounds.inflate(.25).contains(playerPos(p));
     }
+    /** A tight physical deck contact may identify a helicopter target even without a seat or claim. */
+    public static long heliTargetShip(ServerLevel l,ServerPlayer p){
+        long id=airTargetShip(l,p);
+        if(id>0 || !deckPlayer(l,p))return id;
+        id=playerShip(p);
+        if(VsPhysics.shipId(VsPhysics.entityShip(p))==id)return id;
+        Vec3 feet=playerPos(p);
+        return com.yourname.radaraddon.vs2.WorldShipRayClip.clipShipBlock(l,id,
+                feet.add(0,.25,0),feet.add(0,-.55,0))!=null?id:0;
+    }
+
     /** Keep playerShip intact for ownership, radar and seating. Only the attack target changes on an unclaimed deck. */
     public static long airTargetShip(ServerLevel l,ServerPlayer p){
         long id=playerShip(p);

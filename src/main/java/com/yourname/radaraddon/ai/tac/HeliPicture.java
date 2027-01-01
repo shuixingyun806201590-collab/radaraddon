@@ -16,6 +16,8 @@ public final class HeliPicture {
 	/** HeliPlanner.KIND_GUN / KIND_AGM / KIND_AA / KIND_RK (the blueprint's loadout). */
 	public int kind;
 	public boolean gun = true;
+	/** Live muzzle solution. Null in standalone planning, zero if no intact rack has a solution. */
+	TacV podDirection;
 	/** Ground / sea target (HeliPilot: a VS hull; rseji-rk: a player first), its size (largest span, m) and a clear line to it from us. */
 	public boolean hasTarget;
     public boolean landTarget;

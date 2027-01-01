@@ -10,8 +10,19 @@ final class HeliCombat {
     final HeliTrigger gun=new HeliTrigger(8,0),pod=new HeliTrigger(20,3),
             laser=new HeliTrigger(40,80),image=new HeliTrigger(30,1),ir=new HeliTrigger(24,1);
     final UUID source=UUID.randomUUID();
-    GaTarget tracked;
+    GaTarget tracked,masked;
     int side=1;
+    private Vec3 podLay;
+
+    TacV sightPod(ServerLevel l,Object ship,HeliPilot p){
+        podLay=null;
+        GaTarget g=p.target;
+        if(g!=null && p.los && p.air==null && rocketRange(g.dist)){
+            var rack=p.stores.next(KIND_RK,-side,p.shipId);
+            if(rack!=null)podLay=HeliWeapons.rocketLay(l,ship,p.location(),p.nose(),g,rack.side);
+        }
+        return podLay==null?TacV.ZERO:TacSense.v(podLay);
+    }
     long illuminateUntil;
     GaTarget lit;
     boolean illumination(GaTarget g,long now){return now<illuminateUntil && g.same(lit);}
@@ -19,7 +30,7 @@ final class HeliCombat {
     void reset(ServerLevel l){
         gun.reset();pod.reset();laser.reset();image.reset();ir.reset();
         if(tracked!=null)OpticalLaserSources.remove(l,source);
-        tracked=null;
+        tracked=null;masked=null;
     }
 
     private static Vec3 gunPoint(HeliPilot p, GaTarget g, long now) {
@@ -35,9 +46,7 @@ final class HeliCombat {
         if(!g.same(tracked))reset(l);
         tracked=g;
         Vec3 own=p.location(),nose=p.nose();
-        Vec3 lay=null;
-        if(p.air==null && !(p.agm>0 && g.shipId>0) && p.stores.rounds(KIND_RK)>0 && g.dist>=ROCKET_MIN)
-            lay=HeliWeapons.rocketLay(l,ship,own,nose,g,-side);
+        Vec3 lay=p.agm>0 && g.shipId>0?null:podLay;
         if(lay==null && g.dist<=GUN_HOVER && !(g.shipId>0 && (p.air!=null?p.aam>0:p.agm>0)))
             lay=GaWeapons.gunLay(ship,nose,gunPoint(p,g,l.getGameTime()),g.vel,Math.PI,GaBallistics.ROTARY);
         if(lay==null)lay=g.pos.subtract(own);
@@ -66,6 +75,7 @@ final class HeliCombat {
         if(canAgm && lr==null && tv==null)tv=s.next(KIND_KH,0,p.shipId);
         OpticalObservation spot=lr!=null || illuminating ?
                 HeliWeapons.observe(l,ship,p.shipId,g,OpticalChannel.LASER):null;
+        if(lr!=null)masked=spot==null?g:null;
         if(spot==null)OpticalLaserSources.remove(l,source);
         else OpticalLaserSources.publish(l,new OpticalLaserSpot(source,OpticalTuning.DEFAULT_LASER_CODE,1,
                 own,spot.position(),spot.target(),now,null,p.shipId,true));
@@ -84,10 +94,10 @@ final class HeliCombat {
         if(ir.track(now,aa!=null,hold) && TacWeapons.missile(l,ship,p.shipId,g.shipId,own,nose,g.pos,true)){
             ir.fired(now,1,false);s.consume(aa);p.shotsAam++;p.memory.lastAam=now/20.;
         }
-        var rocket=ground && g.dist>=ROCKET_MIN && g.dist<=ROCKET_HOVER?s.next(KIND_RK,-side,p.shipId):null;
-        Vec3 path=rocket==null?null:HeliWeapons.rocketLay(l,ship,own,nose,g,rocket.side);
-        if(pod.track(now,path!=null && nose.dot(path)>=Math.cos(ROCKET_CONE),hold)
-                && HeliWeapons.rocket(l,ship,own,nose,g,rocket.side)){
+        var rocket=ground && rocketRange(g.dist)?s.next(KIND_RK,-side,p.shipId):null;
+        // Recompute after motion only on a trigger tick. The launch still checks the actual bore angle.
+        if(pod.track(now,rocket!=null && podLay!=null && nose.dot(podLay)>=Math.cos(ROCKET_CONE),hold)
+                && HeliWeapons.rocket(l,ship,own,nose,HeliWeapons.rocketLay(l,ship,own,nose,g,rocket.side),rocket.side)){
             pod.fired(now,Math.min(s.rounds(KIND_RK),2+l.random.nextInt(3)),false);
             side=rocket.side;s.consume(rocket);p.rockets++;
         }

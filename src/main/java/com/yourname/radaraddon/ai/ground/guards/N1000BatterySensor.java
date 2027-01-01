@@ -32,7 +32,12 @@ public final class N1000BatterySensor {
 
     public static String status(ServerLevel level, Mode change){
         if(change!=null)mode=change;
-        return "N1000 · "+mode+" · 射程 "+(int)GiantArc.REACH+" 格 · 近期开火 "+recent(level).size()+" 艘";
+        return "N1000 · "+mode+" · 射程 "+(int)GiantArc.REACH+" 格 · 近期开火 "+recent(level).size()+" 个";
+    }
+
+    public static String spawnHint(){
+        return "N1000 远射模式 "+mode+"。/radar_ai n1000 status 查看接战状态。"
+                +(mode==Mode.FIRED_ONLY ? "/radar_ai n1000 engage always 开启超视距主动索敌。" : "");
     }
 
     private static Map<Long,Long> recent(ServerLevel l){
@@ -93,9 +98,7 @@ public final class N1000BatterySensor {
     }
 
     static boolean eligible(ServerLevel l,long ship){
-        if(ship<=0)return false;
-        return recentlyFired(l,ship)
-                || mode==Mode.ALWAYS && isNaval(l,VsPhysics.loadedShipById(l,ship));
+        return ship>0 && (mode==Mode.ALWAYS || recentlyFired(l,ship));
     }
 
     public static GroundIfvTarget findLongRangeTarget(ServerLevel l,long selfShipId,Vec3 selfPos,double reach){
@@ -110,12 +113,11 @@ public final class N1000BatterySensor {
             if(id<=0 || id==selfShipId || !active && mode==Mode.FIRED_ONLY)continue;
             var bounds=VsPhysics.worldBounds(ship);
             if(bounds==null || bounds.distanceToSqr(selfPos)>reach*reach)continue;
-            boolean sea=isNaval(l,ship);
-            if(!sea && !active)continue;
             var target=GroundIfvTargets.marked(l,selfShipId,selfPos,GiantArc.REACH,id,null);
             if(target==null)continue;
             double d=target.position().distanceToSqr(selfPos);
             if(d>reach*reach || d<180*180)continue;
+            boolean sea=isNaval(l,ship);
             int priority=(active?4:0)+(sea?2:0)+(Math.max(bounds.getXsize(),bounds.getZsize())>=18?1:0);
             if(priority>rank || priority==rank && d<nearest){
                 best=target;rank=priority;nearest=d;

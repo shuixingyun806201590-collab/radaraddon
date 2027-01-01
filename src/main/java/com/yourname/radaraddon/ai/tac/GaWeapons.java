@@ -34,9 +34,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 /**
  * The ground-attack AI's virtual weapons (GA-1; user 10-25 "虚空弹", rockets unlimited): racks and pods on the hull are never used.
  * AGM: the virtual laser-guided round the helicopters fire (AiHeliAgmLegacy.spawn's entity, tags and guidance, guided at the ship; that
- * class must stay a verbatim pre-10-18 copy, so the launch is repeated here). Rockets: the rocket pod's own
- * projectile (RocketpodOps.spawnRocket's entity, damage and default 8-tick fuse), spawned outside the hull beside the nose, top speed
- * raised by our own speed (the salvo never sets itself off: MunitionAirburst.sameLauncher, by the launch ship the stamp records).
+ * class must stay a verbatim pre-10-18 copy, so the launch is repeated here). Pod rockets use the regular projectile,
+ * the default eight-tick fuse, and the muzzle's world velocity.
  * Gun and flares: TacWeapons. Top-level class.
  */
 final class GaWeapons {
@@ -133,15 +132,15 @@ final class GaWeapons {
 	}
 
 	/**
-	 * JH-1: the launch direction (unit) that flies a {@code kind} round (GaBallistics) from {@code at} onto {@code strike}, the target's motion
-	 * {@code tvel} (m/s) led over its flight, with this hull's velocity at {@code at} (VsPhysics.pointVelocity: what the launch stamp adds);
-	 * the straight line when no flight reaches it.
+	 * Lead the target in blocks/second using the same muzzle velocity as the launch stamp.
+	 * Pod rockets must have a valid trajectory before release.
 	 */
 	static Vec3 laid(int kind, Object ship, Vec3 at, Vec3 strike, Vec3 tvel) {
 		if (at == null || strike == null) return null;
 		Vec3 carrier = kind == GaBallistics.GUN || kind == GaBallistics.ROTARY ? Vec3.ZERO : VsPhysics.pointVelocity(ship, at);
 		TacV d = GaBallistics.solve(kind, TacSense.v(at), TacSense.v(carrier), TacSense.v(strike), tvel == null ? TacV.ZERO : TacSense.v(tvel), null);
 		if (d != null) return new Vec3(d.x, d.y, d.z);
+		if (kind == GaBallistics.POD) return null;
 		Vec3 line = strike.subtract(at);
 		return line.lengthSqr() < 1.0e-6 ? null : line.normalize();
 	}
@@ -297,20 +296,7 @@ final class GaWeapons {
 		}
 	}
 
-	/** One pod rocket at the aim point from beside the nose (side -1 / +1 alternates the wing). */
-	static boolean rocket(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 aim, int side) {
-		if (own == null || aim == null) return false;
-		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
-		Vec3 dir = aim.subtract(own);
-		dir = dir.lengthSqr() < 1.0e-6 ? n : dir.normalize();
-		return podRocket(sl, ship, muzzle(sl, ship, own, n, side), dir, side);
-	}
-
-	/**
-	 * JH-1 (the ground-attack AI): one pod rocket laid on the strike point itself from its real muzzle (GaBallistics.POD: our velocity there,
-	 * the motor, the drag and the fall after burnout, the target's motion led). rocket() above keeps the old straight line from the hull centre
-	 * through GaPlanner.rocketLaunch for the helicopters.
-	 */
+	/** Solve from the firing side's actual muzzle. Supply the target position before lead. */
 	static boolean rocketAt(ServerLevel sl, Object ship, Vec3 own, Vec3 nose, Vec3 strike, Vec3 tvel, int side) {
 		if (own == null || strike == null) return false;
 		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? new Vec3(0, 0, 1) : nose.normalize();
@@ -320,6 +306,9 @@ final class GaWeapons {
 	}
 
 	static boolean podRocket(ServerLevel sl, Object ship, Vec3 at, Vec3 dir, int side) {
+		// Without the platform stamp the default admission path would add barrel boost.
+		BlockPos brain = TacSense.brainPos(ship);
+		if (brain == null) return false;
 		RocketstanshewuEntity r = new RocketstanshewuEntity(MianbaosModernwarfareModEntities.ROCKETSTANSHEWU.get(), sl);
 		r.setBaseDamage(16);
 		r.setKnockback(4);
@@ -329,10 +318,8 @@ final class GaWeapons {
 		r.setPos(at.x, at.y, at.z);
 		r.getPersistentData().putInt(BreadMissileVsSafety.NBT_ARM_TICKS, 8);
 		r.shoot(dir.x, dir.y, dir.z, RocketpodOps.LIGHT_SPEED, 0.5F);
-		BlockPos brain = TacSense.brainPos(ship);
-		if (brain != null) RackVsLaunch.stampShipVelocityBeforeSpawn(r, sl, brain, false);
-		// Top speed = the pod's own + the aircraft's (as MissileDynamics does for missiles): with the plain cap the stream flew at the
-		// cap whatever our speed, 3 ticks apart was ~6 m, and one rocket's blast set off the next (10-25). Also what rocketLead assumes.
+		RackVsLaunch.stampShipVelocityBeforeSpawn(r, sl, brain, false);
+		// Only read by the entity fallback when logical munitions are disabled.
 		r.getPersistentData().putFloat(RocketpodOps.NBT_MOTOR_CAP, RocketpodOps.LIGHT_MOTOR_CAP + (float) BreadMissileVsSafety.launchSpeedStackBpt(r));
 		if (!sl.addFreshEntity(r)) return false;
 		var sound = side > 0 ? ForgeRegistries.SOUND_EVENTS.getValue(ROCKET_SOUND) : null;

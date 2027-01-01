@@ -292,6 +292,12 @@ public final class GroundGuardCombat {
         }
         if (state.gun != null && !state.gun.hasSolution()) {
             state.aimBlocked++;
+            if (giant && target.shipId() == 0 && state.gun instanceof GroundGuardCannon cannon && cannon.belowDepression()) {
+                // Keep the contact for the roof guns without authorizing a shot from the main battery.
+                state.review.resetAim();
+                state.status = "目标在主炮俯角盲区（副武器接战）";
+                return;
+            }
             if (canCheckUpper(state, target)) state.upper = true;
             if (crest(state, target, origin, now, true)) return;
             failed(state, target, now, true, "主武器当前目标无可用射击解");
@@ -670,6 +676,11 @@ public final class GroundGuardCombat {
     }
     public static String status(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId); return state == null ? "地面载具攻击系统未连接" : state.describe();
+    }
+    public static boolean hasCore(ServerLevel level, long shipId) {
+        var state = get(level, shipId);
+        return state != null && !state.core.isRemoved() && state.lastTick >= level.getGameTime() - 2
+                && state.lastTick <= level.getGameTime();
     }
     public static String model(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId); return state == null ? "" : state.model;

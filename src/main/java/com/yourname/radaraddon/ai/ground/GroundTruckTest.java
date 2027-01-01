@@ -140,7 +140,7 @@ public final class GroundTruckTest {
             return 0;
         }
         double heading = Math.round(player.getYRot() / 90.0) * 90.0;
-        int gap = model.equals("s50") ? 64 : model.equals("n1000") ? 36 : 18;
+        int gap = model.equals("s50") || model.equals("n1000") ? 64 : 18;
         Vec3 ahead = player.position().add(Vec3.directionFromRotation(0, (float) heading).scale(gap));
         BlockPos cell = BlockPos.containing(ahead);
         if (!source.getLevel().hasChunk(cell.getX() >> 4, cell.getZ() >> 4)) {
@@ -177,7 +177,7 @@ public final class GroundTruckTest {
         GroundTankBuild build = friendly
                 ? GroundTankSpawner.ally(source.getLevel(),at,com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(player),model,heading)
                 : full ? GroundTankSpawner.request(source.getLevel(),model,at.add(0,-1,0),heading+180)
-                : GroundTankSpawner.request(source.getLevel(),model,at,heading);
+                : GroundTankSpawner.request(source.getLevel(),model,at,model.equals("n1000") ? heading + 180 : heading);
         if (build == null) {
             source.sendFailure(Component.literal("TAOV 测试车蓝图不可用或生成队列已满（不会回退为普通 VS 船）"));
             return 0;
@@ -240,7 +240,8 @@ public final class GroundTruckTest {
                     ? "测试车已生成（船" + GroundTankSpawner.shipId(build) + "）。先等待落地，再走到目标位置输入 /radar_ai ground goto ~ ~ ~ 4；状态 /radar_ai ground status，刹停 /radar_ai ground stop"
                         + ("ifv8".equals(GroundTankSpawner.blueprintOf(build).name)
                             ? "。八轮车默认索敌并向生存敌人开火；创造/旁观豁免。战斗状态 /radar_ai ifv8 status，测试停火 /radar_ai ifv8 combat off" : "")
-                        + (GroundGuardCombat.supports(GroundTankSpawner.blueprintOf(build).name)
+                        + ("n1000".equals(GroundTankSpawner.blueprintOf(build).name) ? "。" + N1000BatterySensor.spawnHint()
+                            : GroundGuardCombat.supports(GroundTankSpawner.blueprintOf(build).name)
                             ? "。默认攻击敌方生存玩家、载具和玩家友军步兵。/radar_ai "
                                 + GroundTankSpawner.blueprintOf(build).name + " status 查看战斗状态及装备，combat off 可停止攻击。" : "")
                     : "测试车生成失败：" + GroundTankSpawner.result(build)));

@@ -35,7 +35,7 @@ public final class FrontlineChecks {
         assert local>remote && remote>20000 && mirror<5000 && enemySweep>0;
         var armor=new FrontArmor();armor.destroyed(3,850);
         var again=new FrontArmor();again.restore(950,armor.timers());
-        assert !again.ready(3,6849) && again.ready(3,6850) && again.ready(0,1000);
+        assert !again.ready(3,2049) && again.ready(3,2050) && again.ready(0,1000);
         var r=new FrontRoster();var saved=new FrontRoster();
         for(int i=0;i<70;i++)r.watch.position(i,23*i,80+i,-i);
         assert r.alive()==70 && r.manned();

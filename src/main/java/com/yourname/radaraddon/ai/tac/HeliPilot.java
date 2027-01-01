@@ -188,7 +188,7 @@ public final class HeliPilot {
                 target=HeliContacts.refresh(l,this,own,target);
             if(ticks%SCAN_EVERY==1)strike.update(l,shipId,support!=null);
             if(!travelling && mission.focus==null && !transport() && strike.board!=null
-                    && (target==null || !HeliContacts.flying(l,target)))target=strike.choose(l,shipId,own,true,target);
+                    && (target==null || !HeliContacts.flying(l,target) && !HeliContacts.playerHull(l,target)))target=strike.choose(l,shipId,own,true,target);
                 los=HeliContacts.clear(l,own,target);
                 if(!los && mission.focus!=null && (target==null || !seekingSight(now))){
                     mission.standby(own);leg=mission.leg;target=null;
@@ -201,6 +201,7 @@ public final class HeliPilot {
             }
         }else {seen=List.of();air=null;target=null;}
         HeliPicture p = picture(l, ship, t);
+        if(!transport())p.podDirection=combat.sightPod(l,ship,this);
 		HeliMode was = memory.mode;
 		HeliCommand c = HeliPlanner.plan(p, memory);
 		if(mission.focus!=null && target!=null && los && c.mode!=HeliMode.BREAK && target.dist>(air!=null?700:agm>0?850:550))
@@ -212,6 +213,7 @@ public final class HeliPilot {
 			leg=new HeliOrder(-5,orbit,"巡逻",0,1,0,Double.NaN,HeliPlanner.PATROL_SPEED,now);
 		}
 		boolean guided=leg!=null && c.mode!=HeliMode.EVADE &&
+            !(!p.los && (c.mode==HeliMode.POPUP || c.mode==HeliMode.MASK)) &&
 			(mission.leg!=null || mission.focus!=null || !onStation || c.mode==HeliMode.PATROL || c.mode==HeliMode.FLOOR || c.mode==HeliMode.SEPARATE);
 		if(guided){
 			HeliSpace space=HeliSpace.of(l);
@@ -260,7 +262,7 @@ public final class HeliPilot {
 			p.tSpan = span;
             p.landTarget=overLand(l,target);
 		}
-		p.los = los;
+		p.los = los && (target==null || !target.same(combat.masked));
 		p.agm = agm;
 		p.aam = aam;
 		p.hasAir = air != null;

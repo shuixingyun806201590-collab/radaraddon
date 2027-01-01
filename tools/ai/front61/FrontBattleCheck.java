@@ -43,12 +43,12 @@ public class FrontBattleCheck {
         }
         assert enabled>7700 && enabled<8600 && added>23000 && home>1700 && away>1700;
         var armor=new FrontArmor();armor.destroyed(2,700);
-        assert !armor.ready(2,6699) && armor.ready(2,6700) && armor.ready(1,701);
+        assert !armor.ready(2,1899) && armor.ready(2,1900) && armor.ready(1,701);
         armor.destroyed(0,900);armor.destroyed(1,1200);
         for(int n=0;n<20;n++){
             var next=new FrontArmor();next.restore(1250+n,armor.timers());armor=next;
-            assert armor.ready(2,6700) && !armor.ready(0,6899) && !armor.ready(1,7199);
-            assert armor.ready(0,6900) && armor.ready(1,7200);
+            assert armor.ready(2,1900) && !armor.ready(0,2099) && !armor.ready(1,2399);
+            assert armor.ready(0,2100) && armor.ready(1,2400);
         }
         assert FrontArmor.side(2,2,2)==0 && FrontArmor.side(3,2,2)==1 && FrontArmor.side(3,1,2)==-1;
         var roster=new FrontRoster();

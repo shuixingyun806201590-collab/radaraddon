@@ -19,7 +19,7 @@ final class FrontObservation {
         }
         at=now;zone=sector;agl=height;
         ground=height<=50 && distance<=FrontLayer.LEAVE;
-        heli=distance<=400 && (ground || aboard && height>=10 && height<=150);
+        heli=distance<=400 && (ground || aboard && height>=0 && height<=150);
         cap=aboard && height>=200 && distance<=FrontLayer.CAS;
         cas=false;
         if(distance>FrontLayer.CAS)return;

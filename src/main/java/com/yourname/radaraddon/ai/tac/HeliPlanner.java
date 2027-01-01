@@ -20,8 +20,8 @@ package com.yourname.radaraddon.ai.tac;
  * </ol>
  * AGM ships with rounds: TRANSIT low (MASK_AGL) to the spot AGM_STAND m out, POPUP: hold it and climb while the line to the target is
  * blocked (at most POP_MAX m), nose on the target, salvo AGM_MIN..AGM_MAX m out inside AGM_CONE; then MASK: back down to MASK_AGL and slide
- * MASK_SHIFT m round the target, the side alternating, POPUP again after MASK_TIME s. Rockets (rseji-rk): GaPlanner's lead, launch
- * correction and 50 x 20 m strike area (GaPlanner.areaOffset), ROCKET_MIN..ROCKET_HOVER m in a hover, ..ROCKET_RUN m on a run.
+ * MASK_SHIFT m round the target, the side alternating, POPUP again after MASK_TIME s.
+ * Pod rockets use the flight kernel to lead the target in both hover and run.
  */
 public final class HeliPlanner {
 	private HeliPlanner() {
@@ -39,7 +39,7 @@ public final class HeliPlanner {
 	static final double BREAK_RANGE = 150, MISSED = 100 * DEG, MISS_RANGE = 500, RUN_SETTLE = 2, BREAK_CLIMB = 5, BREAK_AGL = 100, EGRESS_RANGE = 600, BREAK_MAX = 20;
 	static final double BREAK_FLARE_TIME = 3, BREAK_FLARE_GAP = 0.7, REATTACK = 90 * DEG;
 	static final double GUN_MIN = 60, GUN_HOVER = 600, GUN_RUN = 500, GUN_CONE = 10 * DEG;
-	static final double ROCKET_MIN = 150, ROCKET_HOVER = 600, ROCKET_RUN = 450, ROCKET_CONE = 4 * DEG, ROCKET_WALK = 4;
+	static final double ROCKET_MIN = 150, ROCKET_HOVER = 600, ROCKET_CONE = 4 * DEG;
 	static final double AGM_STAND = 800, AGM_MIN = 100, AGM_MAX = 900, AGM_CONE = 10 * DEG, AGM_GAP = 4, MASK_AGL = 40, POP_MAX = 60, POP_CLIMB = 5,
 			POP_TIME = 12, MASK_TIME = 8, MASK_SHIFT = 150, MASK_SPEED = 20;
 	static final double AIR_RANGE = 1200, AIR_AGL = 80, AAM_MIN = 85, AAM_MAX = 800, AAM_CONE = 18 * DEG, AAM_GAP = 4, GUN_AIR = 500;
@@ -127,7 +127,8 @@ public final class HeliPlanner {
 			m.standBearing = bearing;
 			setPhase(m, HeliMode.TRANSIT, p.t);
 		}
-		if (p.t - m.blockedSince >= 3.5 && m.phase != HeliMode.BREAK) {
+		boolean agm = p.kind == KIND_AGM && p.agm > 0;
+		if (!agm && p.t - m.blockedSince >= 3.5 && m.phase != HeliMode.BREAK) {
 			TacV axis = rh > 1 ? relH.unit() : new TacV(Math.sin(p.yaw), 0, Math.cos(p.yaw));
 			TacV v = axis.yaw(m.sideSign * 90 * DEG).scale(CIRCLE_SPEED);
 			m.standBearing = bearing;
@@ -135,7 +136,6 @@ public final class HeliPlanner {
 			return new HeliCommand(HeliMode.TRANSIT, new TacV(v.x, vHold(p, 105), v.z),
 					heading(rel, p.yaw), "绕行寻找射界");
 		}
-		boolean agm = p.kind == KIND_AGM && p.agm > 0;
 		if (agm && (m.phase == HeliMode.HOVER || m.phase == HeliMode.RUN || m.phase == HeliMode.BREAK)) setPhase(m, HeliMode.TRANSIT, p.t);
 		if (!agm && (m.phase == HeliMode.POPUP || m.phase == HeliMode.MASK)) setPhase(m, HeliMode.TRANSIT, p.t);
 		return agm ? agmSteer(p, m, nose, rel, rh, bearing) : gunSteer(p, m, nose, rel, rh, bearing);
@@ -257,7 +257,7 @@ public final class HeliPlanner {
 		TacV stand = p.tpos.add(new TacV(Math.sin(m.standBearing), 0, Math.cos(m.standBearing)).scale(AGM_STAND));
 		TacV to = stand.sub(p.pos).flat();
 		double ds = to.len();
-		if (m.phase == HeliMode.TRANSIT && ds < ARRIVE) setPhase(m, HeliMode.POPUP, p.t);
+		if (m.phase == HeliMode.TRANSIT && (ds < ARRIVE || !p.los && r <= AGM_MAX)) setPhase(m, HeliMode.POPUP, p.t);
 		if (m.phase == HeliMode.MASK && p.t - m.phaseSince >= MASK_TIME && ds < ARRIVE) setPhase(m, HeliMode.POPUP, p.t);
 		if (m.phase == HeliMode.POPUP) {
 			if (!p.los && p.t - m.phaseSince > POP_TIME) startMask(p, m);
@@ -281,16 +281,21 @@ public final class HeliPlanner {
 		return new HeliCommand(HeliMode.TRANSIT, new TacV(v.x, vHold(p, MASK_AGL), v.z), yaw, "低空接敌 " + Math.round(rh) + " m");
 	}
 
-	/** Fixed gun (and rseji-rk's rockets): nose and pitch on the aim, fire inside the cone and range. */
+	static boolean rocketRange(double range) {
+		return range >= ROCKET_MIN && range <= ROCKET_HOVER;
+	}
+
+	/** Plan from the aircraft reference point. Release recomputes from the moving muzzle. */
 	static void weapons(HeliPicture p, HeliMemory m, TacV nose, TacV rel, double r, boolean run, HeliCommand c) {
 		if (p.landTarget && !p.los) return;
 		TacV gAim = rotaryLead(p.pos, p.landTarget ? sweep(p.pos, p.tpos, p.t) : p.tpos, p.tvel), aim = gAim;
-		if (p.kind == KIND_RK) {
-			double walk = run ? (ROCKET_RUN - r) / (ROCKET_RUN - ROCKET_MIN) : 0.5 + 0.5 * Math.sin(2 * Math.PI * p.t / ROCKET_WALK);
-			TacV rAim = GaPlanner.rocketLaunch(p.pos, p.vel, GaPlanner.rocketLead(p.pos, p.vel, p.tpos, p.tvel).add(GaPlanner.areaOffset(rel.flat(), walk, p.t)));
-			c.rocketAim = rAim;
-			c.fireRockets = r >= ROCKET_MIN && r <= (run ? ROCKET_RUN : ROCKET_HOVER) && nose.angle(rAim.sub(p.pos)) < ROCKET_CONE;
-			aim = rAim;
+		if (p.kind == KIND_RK && rocketRange(r)) {
+			TacV dir = p.podDirection != null ? p.podDirection
+					: GaBallistics.solve(GaBallistics.POD, p.pos, p.vel, p.tpos, p.tvel, null);
+			if (dir != null && dir.len() > .5) {
+				aim = c.rocketAim = p.pos.add(dir.scale(r));
+				c.fireRockets = nose.dot(dir) >= Math.cos(ROCKET_CONE);
+			}
 		}
 		TacV to = aim.sub(p.pos);
 		c.yaw = heading(to, p.yaw);
