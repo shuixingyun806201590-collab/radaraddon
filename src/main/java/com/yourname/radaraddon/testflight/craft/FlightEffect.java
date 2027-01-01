@@ -17,6 +17,16 @@ public record FlightEffect(int kind,ResourceLocation dimension,Vec3 from,Vec3 to
     static final int LIGHT_SMOKE_PERIOD=4;
     static final int SMOKE_PERIOD=2;
     public static final double RANGE=5000;
+    public static final float FALL_RANGE=1800, LAUNCH_RANGE=550, IMPACT_RANGE=2800;
+    static double broadcastRange(int kind){
+        // Keep the previous visual horizon for observers beyond the audible radius.
+        return Math.max(RANGE,switch(kind){
+            case FALL -> FALL_RANGE;
+            case LAUNCH -> LAUNCH_RANGE;
+            case IMPACT -> IMPACT_RANGE;
+            default -> 0f;
+        });
+    }
     static void critical(net.minecraft.server.level.ServerPlayer pilot){
         if(CraftNetwork.canReceive(pilot))
             CraftNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->pilot),
@@ -29,10 +39,11 @@ public record FlightEffect(int kind,ResourceLocation dimension,Vec3 from,Vec3 to
     static void sendExcept(ServerLevel level,int kind,Vec3 from,Vec3 to,net.minecraft.server.level.ServerPlayer pilot){
         if(!Double.isFinite(from.lengthSqr()+to.lengthSqr()))return;
         var event=new FlightEffect(kind,level.dimension().location(),from,to);
+        double range=broadcastRange(kind);
         for(var viewer:level.players()){
             if(viewer==pilot)continue;
             Vec3 eye=VsPhysics.viewerPosition(viewer);
-            if(eye!=null && eye.distanceToSqr(to)<=RANGE*RANGE
+            if(eye!=null && eye.distanceToSqr(to)<=range*range
                     && CraftNetwork.canReceive(viewer))
                 CraftNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->viewer),event);
         }

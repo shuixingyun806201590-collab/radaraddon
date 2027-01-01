@@ -7,7 +7,7 @@ public final class FlightLawCheck {
     private static int checks;
     private static void check(boolean b){if(!b)throw new AssertionError("case "+checks);checks++;}
     private static void near(double a,double b){check(Math.abs(a-b)<1e-7);}
-    private static final CraftAxes FULL=new CraftAxes(1.35,2.10,.45);
+    private static final CraftAxes FULL=new CraftAxes(1.35,2.10,.50);
     private static double steady(double speed,int axis){
         var servo=new CraftRateServo();
         double pressure=speed*speed/6400;
@@ -29,8 +29,9 @@ public final class FlightLawCheck {
         for(boolean pitch:new boolean[]{true,false}){
             near(highSpeedAuthority(150,pitch),1);
             near(highSpeedAuthority(175,pitch),1);
-            check(highSpeedAuthority(220,pitch)<.8);
-            near(highSpeedAuthority(300,pitch),pitch?.22:.28);
+            check(highSpeedAuthority(220,pitch)<.88);
+            near(highSpeedAuthority(300,pitch),pitch?.60:.68);
+            near(highSpeedAuthority(300,pitch,true),pitch?.22:.28);
             for(int i=1;i<=5000;i++){
                 double v=i*.1;
                 double d=highSpeedAuthority(v-.1,pitch)-highSpeedAuthority(v,pitch);
@@ -45,8 +46,9 @@ public final class FlightLawCheck {
         near(lowSpeedAuthority(12),.25);near(lowSpeedAuthority(27),.625);near(lowSpeedAuthority(42),1);
         var mouse=CraftAttitude.commanded(FULL,0,1,1,1,1);
         var keys=CraftAttitude.commanded(FULL,8|32|256,1,1,1,1);
-        for(double r:new double[]{keys.pitch()/mouse.pitch(),keys.roll()/mouse.roll(),keys.yaw()/mouse.yaw()})
+        for(double r:new double[]{keys.pitch()/mouse.pitch(),keys.roll()/mouse.roll()})
             check(r>=1.10 && r<=1.15);
+        near(keys.yaw(),mouse.yaw());
         var opposite=CraftAttitude.commanded(FULL,4|16|512,1,1,1,1);
         near(opposite.pitch(),-1.5);near(opposite.roll(),-2.35);near(opposite.yaw(),-.50);
         near(CraftAttitude.commanded(FULL,0,2,1,1,1).roll(),2.20);

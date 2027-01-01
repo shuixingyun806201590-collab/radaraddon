@@ -9,12 +9,12 @@
   "ui.hitmarker_friendly_kill": {"sounds": [{"name": "radaraddon:ui.hitmarker_hit", "type": "event"}]},
   "ui.airframe_critical": {"sounds": ["radaraddon:ui/airframe_critical", "radaraddon:ui/airframe_critical_2"]},
   "aircraft.crash_fall_loop": {"sounds": [
-    {"name": "radaraddon:aircraft/crash_fall_loop", "attenuation_distance": 650},
-    {"name": "radaraddon:aircraft/crash_fall_loop_2", "attenuation_distance": 650}
+    {"name": "radaraddon:aircraft/crash_fall_loop", "attenuation_distance": 1800},
+    {"name": "radaraddon:aircraft/crash_fall_loop_2", "attenuation_distance": 1800}
   ]},
   "aircraft.eject_launch": {"sounds": [
-    {"name": "radaraddon:aircraft/eject_launch_1", "attenuation_distance": 128},
-    {"name": "radaraddon:aircraft/eject_launch_2", "attenuation_distance": 128}
+    {"name": "radaraddon:aircraft/eject_launch_1", "attenuation_distance": 550},
+    {"name": "radaraddon:aircraft/eject_launch_2", "attenuation_distance": 550}
   ]},
   "aircraft.crash_impact_near": {"sounds": [
     {"name": "radaraddon:aircraft/crash_impact_near_1", "attenuation_distance": 95},
@@ -27,9 +27,9 @@
     {"name": "radaraddon:aircraft/crash_impact_mid_3", "attenuation_distance": 280}
   ]},
   "aircraft.crash_impact_far": {"sounds": [
-    {"name": "radaraddon:aircraft/crash_impact_far_1", "attenuation_distance": 1400},
-    {"name": "radaraddon:aircraft/crash_impact_far_2", "attenuation_distance": 1400},
-    {"name": "radaraddon:aircraft/crash_impact_far_3", "attenuation_distance": 1400}
+    {"name": "radaraddon:aircraft/crash_impact_far_1", "attenuation_distance": 2800},
+    {"name": "radaraddon:aircraft/crash_impact_far_2", "attenuation_distance": 2800},
+    {"name": "radaraddon:aircraft/crash_impact_far_3", "attenuation_distance": 2800}
   ]},
   "aircraft.crash_debris": {"sounds": [
     {"name": "radaraddon:aircraft/crash_debris_1", "attenuation_distance": 220},

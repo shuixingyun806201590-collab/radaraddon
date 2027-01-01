@@ -27,6 +27,7 @@ class CraftLease {
     UUID damageOwner;
     long damageSource;
     final CraftRateServo pitchServo=new CraftRateServo(),rollServo=new CraftRateServo(),yawServo=new CraftRateServo();
+    final PropellerEngine engine=new PropellerEngine();
     double yawKey; boolean manual;
     boolean flightSeat=true,airborne,controlsLost;
     long graceUntil,smokeAfter;
@@ -81,7 +82,8 @@ class FlightEffect {
     }
 }
 class HitMarkerServer {
-    static void vehicle(Level l,UUID owner,long source,long target,boolean kill){}
+    static int kills;
+    static void vehicle(Level l,UUID owner,long source,long target,boolean kill){if(kill)kills++;}
 }
 class CrashFlight {
     static int records;
@@ -108,6 +110,10 @@ class CraftSessions {
     static double clearance(Level l,Object hull){return gap;}
     static void stop(ServerPlayer p){}
     static void park(CraftLease s){}
+    static void sync(ServerPlayer p,CraftLease s){}
+    static boolean repairReady(ServerPlayer p,CraftLease s){return p.seated && !s.controlsLost && parked(s);}
+    static final List<Integer> cues=new ArrayList<>();
+    static void repairSound(ServerPlayer p,CraftLease s,int cue){cues.add(cue);}
     @decisions@
     static int checks;
     static void check(boolean ok){if(!ok)throw new AssertionError("case "+checks);checks++;}
@@ -137,10 +143,12 @@ class CraftSessions {
             var w=new Rate(i%2==0?5:-5);
             @yaw@
             @slew@
-            check(Math.abs(s.yawKey-last)<=.1400001 && Math.abs(s.yawKey)<=.4200001);
+            if(i==0)eq(s.yawKey,.19);
+            check(Math.abs(s.yawKey-last)<=.1900001 && Math.abs(s.yawKey)<=.5000001);
             eq(s.yawServo.trim(),0); last=s.yawKey;
         }
         var p=s.plane;
+        s.damageSource=7;
         for(int i=1;i<=25;i++){
             s.origin.now=i;
             hit(s,1);
@@ -153,13 +161,13 @@ class CraftSessions {
         }
         check(FlightEffect.light==2 && FlightEffect.segments==5 && p.messages==1);
         check(FlightEffect.alerts==1 && !s.health.alertDue(50) && s.health.alertDue(200));
-        check(EjectionSystem.launches==1 && CrashFlight.records==1);
+        check(EjectionSystem.launches==1 && CrashFlight.records==1 && HitMarkerServer.kills==1);
         s=fresh();hit(s,10);s.health.damage(0,true,.18);
         s.health.sample(3,820,false);eq(s.health.hp(),.60);
         check(AirframeHealth.board(1,820)==s.health);eq(s.health.hp(),.60);
-        s.health.sample(10,865,true);eq(s.health.hp(),.70);
-        s.health.sample(11,900,false);eq(s.health.hp(),.70);
-        s.health.sample(12,500,false);eq(s.health.hp(),.70);
+        s.health.sample(10,865,true);eq(s.health.hp(),.60);
+        s.health.sample(11,900,false);eq(s.health.hp(),.60);
+        s.health.sample(12,500,false);eq(s.health.hp(),.60);
         s.health.damage(20,true,.315);check(s.health.destroyed());
         AirframeHealth.forget(1);eq(AirframeHealth.board(1,500).hp(),1);
         s=fresh();hit(s,1);VsPhysics.mass=550;check(EjectionSystem.emergency(s.plane,s));
@@ -168,12 +176,22 @@ class CraftSessions {
         hit(s,1);check(EjectionSystem.emergency(s.plane,s));check(EjectionSystem.launches==3);
         s=fresh();s.bus=s.plane;hit(s,1);check(EjectionSystem.emergency(s.plane,s));
         check(EjectionSystem.launches==4);
-        s=fresh();gap=0;hit(s,25);check(EjectionSystem.emergency(s.plane,s));
-        check(!s.plane.seated && EjectionSystem.launches==4 && CrashFlight.records==5);
+        s=fresh();gap=0;s.damageSource=7;hit(s,25);check(!EjectionSystem.emergency(s.plane,s));
+        check(HitMarkerServer.kills==1);
+        check(s.plane.seated && s.health.disabled() && !s.health.crashed() && !s.engine.on());
+        check(EjectionSystem.launches==4 && CrashFlight.records==4);
+        for(int i=1;i<250;i++){
+            s.origin.now=i;
+            check(!EjectionSystem.emergency(s.plane,s));
+            if(i<249)eq(s.health.thrustScale(),0);
+        }
+        eq(s.health.hp(),1);eq(s.health.thrustScale(),1);
+        check(cues.size()==11 && cues.get(0)==AirframeHealth.START && cues.get(10)==AirframeHealth.END);
+        check(EjectionSystem.launches==4 && CrashFlight.records==4);
         s=fresh();gap=30;check(fatal(s.plane,s,true));check(!s.plane.seated && EjectionSystem.launches==4);
         s=fresh();s.distress.damage(1,0);check(s.distress.sample(7,450));
         s=fresh();s.distress.damage(1,0);check(!s.distress.sample(9,450));
-        System.out.println("PASS flight damage "+checks+" checks, heavy=15, smoke=5, fatal=25, releases=4 air/2 ground");
+        System.out.println("PASS flight damage "+checks+" checks, heavy=15, smoke=5, fatal=25, releases=4 air/1 impact, parked=1 repaired");
     }
 }
 """
@@ -187,7 +205,7 @@ def main():
     text = text.replace("@yaw@", section("FlightDrive", "yaw=-s.yawServo", "\n        }"))
     text = text.replace("@slew@", section("FlightDrive", "double yawStep", "        s.frame=new CraftFrame"))
     assert "s.resetTrim();" in section("CraftSessions", "if(altered){", "if(rig!=null){")
-    classes = ("AirframeHealth", "DistressWindow", "CraftRateServo", "CraftMix", "CraftFrame", "CraftAxes", "FlightLaw")
+    classes = ("PropellerEngine", "AirframeHealth", "DistressWindow", "CraftRateServo", "CraftMix", "CraftFrame", "CraftAxes", "FlightLaw")
     with tempfile.TemporaryDirectory() as out:
         src = Path(out) / "CraftSessions.java"
         src.write_text(text, encoding="utf8")

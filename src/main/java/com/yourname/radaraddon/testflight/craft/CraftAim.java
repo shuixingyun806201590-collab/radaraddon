@@ -14,7 +14,7 @@ public final class CraftAim {
         double dy=Math.IEEEremainder(target.yaw-yaw,360),dp=target.pitch-pitch;
         double delta=Math.hypot(dy,dp);
         if(delta<.02){set(target.yaw,target.pitch);return true;}
-        double gain=Math.min(-Math.expm1(-12.0/20),4.5/delta);
+        double gain=Math.min(-Math.expm1(-20.0/20),8.0/delta);
         move(dy*gain,dp*gain);
         return false;
     }

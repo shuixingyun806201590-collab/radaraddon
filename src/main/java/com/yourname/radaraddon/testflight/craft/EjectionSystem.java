@@ -24,8 +24,9 @@ final class EjectionSystem {
         }
         double kg=loaded?VsPhysics.inertiaMassOrNaN(s.ship):Double.NaN;
         boolean lost=s.distress.sample(now,kg);
-        s.health.sample(now,kg,s.health.canRepair(now,kg) && CraftSessions.parked(s));
-        if(s.health.destroyed() || lost || s.distress.recent(now) && !loaded
+        int cue=s.health.sample(now,kg,loaded && s.health.canRepair(now,kg) && CraftSessions.repairReady(p,s));
+        if(cue!=0)CraftSessions.repairSound(p,s,cue);
+        if(s.health.destroyed() && !s.health.disabled() || lost || s.distress.recent(now) && !loaded
                 && VsPhysics.shipById(s.origin,s.shipId)==null)return CraftSessions.fatal(p,s,false);
         if(loaded && s.health.recent(now) && (s.controlsLost || s.bus!=null && s.bus.isRemoved()
                 && s.origin.hasChunkAt(s.bus.getBlockPos())) && CraftSessions.airborne(s))
@@ -47,7 +48,6 @@ final class EjectionSystem {
         Vec3 at=loaded && s.graceUntil==0?seatPoint(s):s.lastSeatPoint;
         if(!valid(level,at))at=s.lastSeatPoint;
         if(!valid(level,at))return false;
-        var box=loaded?VsPhysics.worldBounds(s.ship):null;
         var v=loaded?VsPhysics.linearVelocity(s.ship):Vec3.ZERO;
         if(!Double.isFinite(v.lengthSqr()))v=Vec3.ZERO;
         var chair=ParachuteRegistry.ESCAPE_SEAT.get().create(level);
@@ -88,7 +88,7 @@ final class EjectionSystem {
                 .append(Component.keybind("key.jump")).append(auto?"开伞）":"开伞")
                 .withStyle(auto?ChatFormatting.GOLD:ChatFormatting.YELLOW),true);
         FlightEffect.sendExcept(level,FlightEffect.LAUNCH,at,at,p);
-        if(loaded || s.health.destroyed())try {CrashFlight.abandon(p,s,box);}
+        if(s.health.crashed())try {CrashFlight.record(p,s);}
         catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CraftFly] could not start crash effects",ex);}
         return true;
     }

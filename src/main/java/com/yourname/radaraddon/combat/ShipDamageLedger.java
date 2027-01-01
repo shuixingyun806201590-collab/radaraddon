@@ -19,6 +19,11 @@ public final class ShipDamageLedger {
 
 	public static void note(String world, long tick, long target, long attacker, String playerId,
 			String sourceType, ShipDamageKind kind, double amount) {
+		note(world, tick, target, attacker, playerId, sourceType, kind, amount, false);
+	}
+
+	static void note(String world, long tick, long target, long attacker, String playerId,
+			String sourceType, ShipDamageKind kind, double amount, boolean airframeSettled) {
 		if (world == null || target <= 0L || kind == null || !Double.isFinite(amount) || amount < 0.0) return;
 		if (amount == 0.0 && kind != ShipDamageKind.SINK) return;
 		synchronized (LOCK) {
@@ -30,6 +35,7 @@ public final class ShipDamageLedger {
 			int slot = find(book, target, attacker, kind);
 			if (slot >= 0) {
 				book.amount[slot] += amount;
+				if (!airframeSettled) book.airframeAmount[slot] += amount;
 				if (book.player[slot].isEmpty() && playerId != null && !playerId.isEmpty()) book.player[slot] = playerId;
 				if (book.type[slot].isEmpty() && sourceType != null && !sourceType.isEmpty()) book.type[slot] = sourceType;
 				return;
@@ -42,6 +48,7 @@ public final class ShipDamageLedger {
 			book.target[i] = target;
 			book.attacker[i] = attacker;
 			book.amount[i] = amount;
+			book.airframeAmount[i] = airframeSettled ? 0 : amount;
 			book.kind[i] = kind.ordinal();
 			book.player[i] = playerId == null ? "" : playerId;
 			book.type[i] = sourceType == null ? "" : sourceType;
@@ -177,7 +184,7 @@ public final class ShipDamageLedger {
 			ShipDamageNote[] out = new ShipDamageNote[book.n];
 			for (int i = 0; i < book.n; i++) {
 				out[i] = new ShipDamageNote(book.tick, book.target[i], book.attacker[i], book.player[i],
-						book.type[i], ShipDamageKind.values()[book.kind[i]], book.amount[i]);
+						book.type[i], ShipDamageKind.values()[book.kind[i]], book.amount[i], book.airframeAmount[i]);
 			}
 			book.n = 0;
 			return out;
@@ -341,6 +348,7 @@ final class ShipDamageBook {
 	final long[] target = new long[ShipDamageLedger.MAX_POSTS];
 	final long[] attacker = new long[ShipDamageLedger.MAX_POSTS];
 	final double[] amount = new double[ShipDamageLedger.MAX_POSTS];
+	final double[] airframeAmount = new double[ShipDamageLedger.MAX_POSTS];
 	final int[] kind = new int[ShipDamageLedger.MAX_POSTS];
 	final String[] player = new String[ShipDamageLedger.MAX_POSTS];
 	final String[] type = new String[ShipDamageLedger.MAX_POSTS];

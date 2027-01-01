@@ -43,7 +43,9 @@ public class SightCheck {
         for(int i=0;i<30;i++){
             double y=command.yaw(),p=command.pitch();
             command.follow(goal);
-            ok(command.yaw()>=y && command.pitch()<=p && Math.hypot(command.yaw()-y,command.pitch()-p)<=4.50001);
+            double step=Math.hypot(command.yaw()-y,command.pitch()-p);
+            ok(command.yaw()>=y && command.pitch()<=p && step<=8.00001);
+            if(i==0)near(step,8);
         }
         near(command.yaw(),38);near(command.pitch(),-22);
         command.set(179,0);goal.set(-179,21);command.follow(goal);
@@ -105,7 +107,7 @@ def main():
     assert "RackSightClip.feed(" in flir and "FlightPhotoFrame.sightHalf(" in flir
     assert 'sightKey(layout.getBoolean("rotary"),RackSeekerTile.shortControl())' in craft
     assert "gimbal.inputYaw()" in craft and "gimbal.inputPitch()" in craft and "hold!=0?aim.pitch():pitch" in craft
-    assert craft.index("RackSeekerTile.followNose()){") < craft.index("aim.follow(sightTarget)") < craft.index("new CraftInputPacket(")
+    assert craft.index("RackSeekerTile.followNose()){") < craft.index("aim.follow(sightTarget)") < craft.index("new CraftInputPacket(state.token(),keys,steps,(float)aim.yaw(),(float)aim.pitch())")
     assert optic.index("chain.process(") < optic.index("RenderSystem.enableScissor(") < optic.index("GL30.glBlitFramebuffer(")
     with tempfile.TemporaryDirectory() as tmp:
         p = Path(tmp) / "SightCheck.java"

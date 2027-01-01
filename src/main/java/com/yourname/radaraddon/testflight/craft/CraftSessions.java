@@ -5,6 +5,7 @@ import com.yourname.radaraddon.campaign.CampaignKind;
 import com.yourname.radaraddon.combat.ShipDamageEvent;
 import com.yourname.radaraddon.combat.ShipDamageKind;
 import com.yourname.radaraddon.combat.HitMarkerServer;
+import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.testflight.TestFlightSessions;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
@@ -35,6 +36,7 @@ public final class CraftSessions {
         var s=ACTIVE.get(pilot.getUUID());
         if(s==null)s=GRACE.get(pilot.getUUID());
         if(s!=null && s.flightSeat && s.seat.equals(seat) && pilot.serverLevel()==s.origin){
+            s.departedInAir=s.health.crashed() || airborne(s);
             s.departedAt=s.origin.getGameTime();
             DEPARTING.put(s.shipId,s);
         }
@@ -134,7 +136,7 @@ public final class CraftSessions {
                 || !pilot.getUUID().equals(com.yourname.radaraddon.eventveh.EventFleet.owner(pilot.server,id))
                 || !com.yourname.radaraddon.eventplatform.EventPlatform.atBase(pilot))return false;
         var lease=ACTIVE.get(pilot.getUUID());
-        if(lease.health.destroyed() || lease.controlsLost)return false;
+        if(lease.health.crashed() || !lease.plane.usable())return false;
         eventRepair(pilot.serverLevel(),id);
         return true;
     }
@@ -143,23 +145,55 @@ public final class CraftSessions {
     public static void eventRepair(ServerLevel level,long id){
         if(level==null || id<=0 || !VsPhysics.isLiveLevel(level))return;
         for(var s:ACTIVE.values())if(s.origin==level && s.shipId==id && s.flightSeat){
-            if(s.health.destroyed() || s.controlsLost)return;
+            if(s.health.crashed() || !s.plane.usable())return;
             s.health.restore(VsPhysics.inertiaMassOrNaN(s.ship));
-            s.distress.clear();
-            s.damageOwner=null;
-            s.damageSource=0;
-            s.lastSmoke=null;
-            s.smokeAfter=0;
-            s.rebuildAt=level.getGameTime()+1;
+            repaired(s);
         }
         DEPARTING.remove(id);
         GRACE.values().removeIf(lease->lease.origin==level && lease.shipId==id);
         CrashFlight.repaired(level,id);
     }
 
+    private static void repaired(CraftLease s){
+        s.distress.clear();
+        s.controlsLost=false;
+        s.damageOwner=null;
+        s.damageSource=0;
+        s.lastSmoke=null;
+        s.smokeAfter=0;
+        s.rebuildAt=s.origin.getGameTime()+1;
+    }
+
+    static boolean repairReady(ServerPlayer p,CraftLease s){
+        return ACTIVE.get(s.player)==s && !s.controlsLost && s.plane.usable()
+                && (!s.health.destroyed() || s.health.disabled()) && parked(s)
+                && riding(p,s) && s.plane.refresh(s.origin);
+    }
+
+    static void repairSound(ServerPlayer p,CraftLease s,int cue){
+        if(cue==AirframeHealth.END){
+            repaired(s);
+            sync(p,s);
+            p.displayClientMessage(Component.literal("§a机体维修完成"),true);
+        }
+        var at=VsPhysics.worldPos(s.ship);
+        if(at==null || !Double.isFinite(at.lengthSqr()))return;
+        var sound=switch(cue){
+            case AirframeHealth.START -> ModSounds.TRACK_REPAIR_START;
+            case AirframeHealth.USE -> ModSounds.TRACK_REPAIR_USE;
+            default -> ModSounds.TRACK_REPAIR_END;
+        };
+        s.origin.playSound(null,at.x,at.y,at.z,sound.get(),net.minecraft.sounds.SoundSource.BLOCKS,2f,1f);
+    }
+
     public static void missileDamage(ServerLevel level,long id){
-        var s=flight(level,id);
-        if(s!=null) s.distress.damage(level.getGameTime(),0);
+        missileDamage(level,id,0,null,"air_intercept",1);
+    }
+
+    public static void missileDamage(ServerLevel level,long id,long source,
+                                     @javax.annotation.Nullable UUID owner,String type,double amount){
+        // Use the same physical/direct burst accounting, attribution and campaign routing.
+        cannonDamage(level,id,source,owner,type,amount);
     }
     private static void checkDepartures(MinecraftServer current){
         if(DEPARTING.isEmpty())return;
@@ -171,7 +205,9 @@ public final class CraftSessions {
                 DEPARTING.remove(s.shipId,s);
                 continue;
             }
-            if(!s.health.destroyed())continue;
+            if(!s.health.destroyed() || !s.departedInAir || s.health.disabled())continue;
+            if(s.health.recent(s.origin.getGameTime()))creditLoss(s);
+            s.health.crash();
             try {
                 if(CrashFlight.record(p,s))DEPARTING.remove(s.shipId,s);
             } catch(RuntimeException failure){
@@ -183,7 +219,7 @@ public final class CraftSessions {
                                     @javax.annotation.Nullable UUID ownerId,String weaponType,double amount){
         var s=flight(level,targetShipId);
         if(!(amount>0) || !Double.isFinite(amount)
-                || s!=null && (s.health.destroyed() || s.player.equals(ownerId)))return;
+                || s!=null && (s.health.crashed() || s.player.equals(ownerId)))return;
         var attacker=ownerId==null?null:level.getServer().getPlayerList().getPlayer(ownerId);
         if(!hostileDamage(level,targetShipId,attackerShipId,attacker))return;
         if(s==null){
@@ -193,32 +229,37 @@ public final class CraftSessions {
             return;
         }
         long now=level.getGameTime();
+        if(s.health.destroyed()){
+            s.health.cannonHit(now,amount);
+            return;
+        }
         s.distress.damage(now,0);
         s.damageOwner=ownerId;
         s.damageSource=attackerShipId;
         s.health.cannonHit(now,amount);
-        if(s.health.destroyed())creditLoss(s);
     }
     /** Physical loss and direct impacts share one burst estimate. */
     public static void damage(ShipDamageEvent event){
-        if(!(event.amount>0) || !Double.isFinite(event.amount) || event.kind==ShipDamageKind.SINK
+        if(!(event.airframeAmount>0) || !Double.isFinite(event.airframeAmount) || event.kind==ShipDamageKind.SINK
                 || !hostileDamage(event.level,event.targetShipId,event.attackerShipId,event.attackerPlayer))return;
         var s=flight(event.level,event.targetShipId);
         if(s==null){
             // CampaignEvents already consumes the public damage ledger for campaign hulls.
             if(com.yourname.radaraddon.campaign.CampaignRuntime.unit(event.level,event.targetShipId)==null)
-                AiAirframes.hit(event.level,event.targetShipId,event.gameTime,event.kind,event.amount,
+                AiAirframes.hit(event.level,event.targetShipId,event.gameTime,event.kind,event.airframeAmount,
                         event.attackerPlayer==null?null:event.attackerPlayer.getUUID(),event.attackerShipId);
             return;
         }
-        if(s.health.destroyed())return;
         boolean fraction=event.kind==ShipDamageKind.MASS_FRACTION;
-        s.distress.damage(event.gameTime,fraction?event.amount:0);
+        if(s.health.destroyed()){
+            s.health.damage(event.gameTime,fraction,event.airframeAmount);
+            return;
+        }
+        s.distress.damage(event.gameTime,fraction?event.airframeAmount:0);
         s.damageOwner=event.attackerPlayer==null?null:event.attackerPlayer.getUUID();
         s.damageSource=event.attackerShipId>0?event.attackerShipId:
                 com.yourname.radaraddon.combat.ShipDamageEvents.launchAtHit(event.level,s.shipId,event.gameTime);
-        s.health.damage(event.gameTime,fraction,event.amount);
-        if(s.health.destroyed())creditLoss(s);
+        s.health.damage(event.gameTime,fraction,event.airframeAmount);
     }
     static void changed(net.minecraftforge.event.level.BlockEvent event){
         if(!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || ACTIVE.isEmpty()
@@ -236,7 +277,7 @@ public final class CraftSessions {
                 || !CraftNetwork.canReceive(p))return;
         var l=p.serverLevel();
         long id=VsPhysics.shipId(VsPhysics.seatedShip(p));
-        if(id<=0 || !Airframe.isSeat(l,pos,id))return;
+        if(id<=0 || !Airframe.isSeat(l,pos,id) || CrashLedger.tracked(l,id))return;
         var ship=VsPhysics.loadedShipById(l,id);
         if(ship==null || VsPhysics.cruiseStepsPerSecond(ship)>=0 || VsPhysics.testFlightActive(id))return;
         if(VsPhysics.isStaticHeld(id)){pending.put(p.getUUID(),pos);return;}
@@ -269,6 +310,7 @@ public final class CraftSessions {
         boolean running=PropellerEngine.resumeFlight(vel.length(),gap);
         stop(p);
         var s=new CraftLease(p,id,ship,bus,bus==null?null:CraftController.component(bus),++serial,false,running?Math.min(speedLimit(p),vel.length()):0);
+        if(s.health.crashed())return;
         s.automaticSeat=true;
         s.airborne=gap>1.5;
         s.plane=plane;
@@ -315,9 +357,22 @@ public final class CraftSessions {
     }
     static boolean fatal(ServerPlayer pilot,CraftLease s,boolean contact){
         if(pilot.getVehicle()!=null && !s.seat.equals(pilot.getVehicle().getUUID()))return false;
+        if(!contact && !s.health.crashed() && !airborne(s)){
+            if(!s.health.disabled() || !s.health.destroyed()){
+                s.health.disable(s.origin.getGameTime());
+                s.distress.clear();
+                s.engine.start(false);
+                park(s);
+                if(pilot.getVehicle()!=null){
+                    sync(pilot,s);
+                    pilot.displayClientMessage(Component.literal("§6机体瘫痪 · 请停稳等待维修"),true);
+                }
+            }
+            return false;
+        }
         if(!contact && s.health.recent(s.origin.getGameTime()))creditLoss(s);
-        s.health.destroy();
-        boolean eject=!contact && airborne(s);
+        s.health.crash();
+        boolean eject=!contact;
         // The pilot must still own the original seat when launch transfers the passenger.
         for(var rider:s.origin.players())if(rider!=pilot && rider.getVehicle()!=null
                 && VsPhysics.shipId(VsPhysics.seatedShip(rider))==s.shipId)rider.stopRiding();
@@ -335,7 +390,7 @@ public final class CraftSessions {
         return true;
     }
     private static void smoke(ServerPlayer p,CraftLease s){
-        boolean heavy=s.health.heavy();
+        boolean heavy=s.health.heavy() || s.health.disabled() && s.health.destroyed();
         if(!heavy && !s.health.light()){
             s.lastSmoke=null;
             return;
@@ -361,6 +416,7 @@ public final class CraftSessions {
         s.resetTrim();
     }
     private static void attach(CraftLease s){
+        if(s.health.disabled())s.engine.start(false);
         if(!s.engine.on())park(s);
         GRACE.remove(s.player);
         if(s.flightSeat){
@@ -458,6 +514,7 @@ public final class CraftSessions {
         if(id<=0 || ship==null || !VsPhysics.isShipInDimension(p.level(),ship))return "没有找到座椅所属的 VS 飞机。";
         ship=VsPhysics.loadedShipById(p.serverLevel(),id);
         if(ship==null || VsPhysics.isStaticHeld(id))return "飞机未加载或已冻结，请先解除冻结。";
+        if(CrashLedger.tracked(p.serverLevel(),id))return "机体已坠毁，无法接管。";
         if(VsPhysics.cruiseStepsPerSecond(ship)>=0)return "请先解除 /radar_cruise 巡航测试。";
         for(CraftLease s:ACTIVE.values())if(s.shipId==id && !s.player.equals(p.getUUID()))return "这架飞机已被另一名玩家操纵。";
         try {
@@ -469,6 +526,7 @@ public final class CraftSessions {
             }
             stop(p);TestFlightSessions.disable(p,"",false);
             CraftLease s=new CraftLease(p,id,ship,bus,component,++serial,manual,speed);
+            if(s.health.crashed())return "机体已坠毁，无法接管。";
             s.plane=new Airframe(p,ship,p.getVehicle().blockPosition(),true);s.plane.refresh(p.serverLevel());
             double gap=clearance(p.serverLevel(),ship);
             s.airborne=gap>1.5;
@@ -478,6 +536,7 @@ public final class CraftSessions {
         }catch(Exception|LinkageError ex){RadarAddonMod.LOGGER.warn("[CraftFly] activation refused",ex);return "控制学接管失败："+ex.getMessage();}
     }
     static void ejected(ServerPlayer p,CraftLease s){
+        s.departedInAir=s.health.crashed() || airborne(s);
         s.departedAt=s.origin.getGameTime();
         DEPARTING.put(s.shipId,s);
         if(!stop(p,3))CraftNetwork.send(p,new CraftStatePacket(0,3,0,0));
@@ -535,6 +594,10 @@ public final class CraftSessions {
         s.steps+=Math.abs(wheel);
         s.lastPacketTick=tick;s.lastInput=System.nanoTime();
         if((keys&PropellerEngine.TOGGLE)!=0){
+            if(s.health.disabled() || s.health.destroyed()){
+                p.displayClientMessage(Component.literal("机体待修 · 请保持停稳"),true);
+                return;
+            }
             double speed=VsPhysics.linearVelocity(s.ship).length();
             if(!s.engine.toggle(speed,s.engine.on()?clearance(s.origin,s.ship):Double.NaN)){
                 p.displayClientMessage(Component.literal("请降落停稳后再关闭发动机"),true);

@@ -13,10 +13,17 @@ public class ShipDamageEvent extends Event {
 	public final String sourceEntityType;
 	public final ShipDamageKind kind;
 	public final double amount;
+	/** Part of amount still due on the aircraft health bar. Other listeners keep the full receipt. */
+	public final double airframeAmount;
 	public final long gameTime;
 
 	public ShipDamageEvent(ServerLevel level, long targetShipId, long attackerShipId, ServerPlayer attackerPlayer,
 			String sourceEntityType, ShipDamageKind kind, double amount, long gameTime) {
+		this(level, targetShipId, attackerShipId, attackerPlayer, sourceEntityType, kind, amount, gameTime, amount);
+	}
+
+	public ShipDamageEvent(ServerLevel level, long targetShipId, long attackerShipId, ServerPlayer attackerPlayer,
+			String sourceEntityType, ShipDamageKind kind, double amount, long gameTime, double airframeAmount) {
 		this.level = level;
 		this.targetShipId = targetShipId;
 		this.attackerShipId = attackerShipId;
@@ -24,6 +31,7 @@ public class ShipDamageEvent extends Event {
 		this.sourceEntityType = sourceEntityType == null ? "" : sourceEntityType;
 		this.kind = kind == null ? ShipDamageKind.MASS_FRACTION : kind;
 		this.amount = amount;
+		this.airframeAmount = airframeAmount;
 		this.gameTime = gameTime;
 	}
 }

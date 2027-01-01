@@ -7,17 +7,23 @@ public final class FlightLaw {
     public static double approach(double old,double demand,double up,double down) {
         return old+clamp(demand-old,-down,up);
     }
-    private static double smooth(double value){
+    static double smooth(double value){
         double t=Double.isNaN(value)?0:clamp(value,0,1);
         return t*t*(3-2*t);
     }
     public static double highSpeedAuthority(double speed,boolean pitchAxis){
+        return highSpeedAuthority(speed,pitchAxis,false);
+    }
+    static double highSpeedAuthority(double speed,boolean pitchAxis,boolean manual){
         // Ease into the final stops without a discontinuity at 280 m/s.
-        double floor=pitchAxis?.22:.28;
+        double floor=manual?(pitchAxis?.22:.28):(pitchAxis?.60:.68);
         return floor+(1-floor)*(1-smooth((speed-175)/105));
     }
     public static double lowSpeedAuthority(double speed){
         return .25+.75*smooth((speed-12)/30);
+    }
+    static double assistRate(double demand,double measured,double limit,boolean mouse){
+        return clamp(demand-measured,-limit,limit)*(mouse?.52:.24);
     }
     public static double airDensity(double y){
         return Double.isFinite(y)?Math.max(.22,Math.exp(-Math.max(0,y-64)/620)):1;

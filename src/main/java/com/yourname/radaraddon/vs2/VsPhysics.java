@@ -743,6 +743,14 @@ public final class VsPhysics {
       }
    }
 
+   /** A blast is one finite impulse, never a thrust command held over consecutive physics frames. */
+   public static void applyBlastForce(@Nullable Object ship, Vec3 force) {
+      if (ship == null || force == null || !Double.isFinite(force.lengthSqr()) || force.lengthSqr() <= 0) return;
+      long id = shipId(ship);
+      if (id <= 0 || !wake(ship) || ShipQosManager.shouldBlockForces(id) || !ShipQosManager.mayClearStatic(id)) return;
+      RadarShipForceInducer.addBlast(ship, force.x, force.y, force.z);
+   }
+
    public static void applyForceY(@Nullable Object ship, double forceY) {
       applyForce(ship, new Vec3(0.0, forceY, 0.0));
    }

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.init;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.testflight.craft.FlightEffect;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraftforge.registries.DeferredRegister;
@@ -19,11 +20,11 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> HITMARKER_FRIENDLY_HIT = register("ui.hitmarker_friendly_hit");
     public static final RegistryObject<SoundEvent> HITMARKER_FRIENDLY_KILL = register("ui.hitmarker_friendly_kill");
     public static final RegistryObject<SoundEvent> AIRFRAME_CRITICAL = register("ui.airframe_critical");
-    public static final RegistryObject<SoundEvent> CRASH_FALL_LOOP = registerFixed("aircraft.crash_fall_loop", 650f);
-    public static final RegistryObject<SoundEvent> EJECT_LAUNCH = registerFixed("aircraft.eject_launch", 128f);
+    public static final RegistryObject<SoundEvent> CRASH_FALL_LOOP = registerFixed("aircraft.crash_fall_loop", FlightEffect.FALL_RANGE);
+    public static final RegistryObject<SoundEvent> EJECT_LAUNCH = registerFixed("aircraft.eject_launch", FlightEffect.LAUNCH_RANGE);
     public static final RegistryObject<SoundEvent> CRASH_IMPACT_NEAR = registerFixed("aircraft.crash_impact_near", 95f);
     public static final RegistryObject<SoundEvent> CRASH_IMPACT_MID = registerFixed("aircraft.crash_impact_mid", 280f);
-    public static final RegistryObject<SoundEvent> CRASH_IMPACT_FAR = registerFixed("aircraft.crash_impact_far", 1400f);
+    public static final RegistryObject<SoundEvent> CRASH_IMPACT_FAR = registerFixed("aircraft.crash_impact_far", FlightEffect.IMPACT_RANGE);
     public static final RegistryObject<SoundEvent> CRASH_DEBRIS = registerFixed("aircraft.crash_debris", 220f);
     public static final RegistryObject<SoundEvent> DIVE_SIREN_NEAR_LOOP = registerFixed("dive_whistle_near_loop", 960f);
     public static final RegistryObject<SoundEvent> DIVE_SIREN_FAR_LOOP = registerFixed("dive_whistle_far_loop", 960f);

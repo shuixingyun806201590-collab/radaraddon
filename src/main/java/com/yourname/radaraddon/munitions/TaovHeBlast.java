@@ -127,8 +127,8 @@ public final class TaovHeBlast {
     public static void strike(net.minecraft.world.level.LevelAccessor world, @Nullable Entity source,
             double x,double y,double z,float power,boolean worldBlastIfNoShip) {
         if(!(world instanceof ServerLevel level)||WeaponFxGate.skipForeign(source))return;
-        AiCombatMass.onBurst(level,x,y,z,power,source);
-        com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(level,source,x,y,z,power);
+        if (com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(level,source,x,y,z,power))
+            AiCombatMass.onBurst(level,x,y,z,power,source);
     }
 
     /** AI health and impulse only. Never relocate the blast or create additional block explosions. */
@@ -136,7 +136,15 @@ public final class TaovHeBlast {
         splashNearbyShips(level,source,pos,power,impulseDir,true);
     }
     public static void splashNearbyShips(ServerLevel level,@Nullable Entity source,Vec3 pos,float power,@Nullable Vec3 impulseDir,boolean debitAi) {
-        if(level==null||pos==null||WeaponFxGate.skipForeign(source))return;
+        splashNearbyShips(level, source, pos, power, impulseDir, debitAi, 0);
+    }
+
+    /** Merge a primary impact with the same hull's splash before crossing into the physics thread. */
+    public static void splashNearbyShips(ServerLevel level, @Nullable Entity source, Vec3 pos, float power,
+                                         @Nullable Vec3 impulseDir, boolean debitAi, long primary) {
+        if(level==null||pos==null||WeaponFxGate.skipForeign(source)||!(power>0))return;
+        pos=com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level,pos);
+        if(pos==null)return;
         double radius=Math.max(12,Math.min(power*2,72));
         long launch=source==null?0:BreadMissileVsSafety.launchShipId(source);
         long primaryAi=source==null?AiCombatMass.primaryAiShip(level,pos):0;
@@ -146,10 +154,10 @@ public final class TaovHeBlast {
             Vec3 hull=closestOnAabb(box,pos);double distance=hull.distanceTo(pos);if(distance>radius)continue;
             float p=(float)(power*Mth.clamp(1-distance/radius,.35,1));
             if(debitAi&&id!=primaryAi)AiCombatMass.onBurst(level,pos.x,pos.y,pos.z,p,source,id);
-            Vec3 direction=hull.subtract(pos);if(direction.lengthSqr()<1e-8)continue;
-            punchShip(level,id,direction,source instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
-                    ? LMUR_IMPULSE * (p / power)
-                    : p>=28?PENETRATOR_IMPULSE:p>=15?VLS_IMPULSE:p>=13?AGM2_IMPULSE:AGM1_IMPULSE);
+            Vec3 force=hull.subtract(pos).normalize().scale(forceFor(source,p,power));
+            if(id==primary && impulseDir!=null)
+                force=force.add(impulseDir.normalize().scale(forceFor(source,power,power)));
+            if(force.lengthSqr()>0) VsPhysics.applyBlastForce(VsPhysics.loadedShipById(level,id),force);
         }
     }
 
@@ -173,11 +181,14 @@ public final class TaovHeBlast {
 
 	public static void punchShip(ServerLevel level, long shipId, Vec3 dir, float impulse) {
 		if (level == null || shipId == 0L || dir == null || dir.lengthSqr() < 1.0e-8) return;
-		try {
-			Object ship = VS2ReflectionHelper.getShipById(level, shipId);
-			if (ship != null) VsPhysics.applyForce(ship, dir.normalize().scale(impulse));
-		} catch (Throwable ignored) {}
+		VsPhysics.applyBlastForce(VsPhysics.loadedShipById(level,shipId), dir.normalize().scale(impulse));
 	}
+
+    private static double forceFor(@Nullable Entity source, float p, float power) {
+        if (source instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)
+            return LMUR_IMPULSE * (p / power);
+        return p>=28?PENETRATOR_IMPULSE:p>=15?VLS_IMPULSE:p>=13?AGM2_IMPULSE:AGM1_IMPULSE;
+    }
 
     private static void explodeAt(ServerLevel level,Entity source,Vec3 pos,float power) {
         if(pos!=null)com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(level,source,pos.x,pos.y,pos.z,power);

@@ -74,6 +74,15 @@ public final class DestructionJob {
     double boredReach;
     // Single-cell heat/kinetic job; later contacts on the same cell add dose here instead of queueing.
     boolean contact,missileSource;
+    // Exact per-burst receipts survive deferred block commits and reload, even after the round despawns.
+    private Set<Long> missileHits;
+    boolean recordMissileHit(long id) {
+        if (missileHits == null) missileHits = new HashSet<>();
+        return missileHits.add(id);
+    }
+    boolean airframeSettled(long id) {
+        return missileHits != null && missileHits.contains(id);
+    }
     // Physical weapon hits only. Negative excludes environmental heat and cook-off jobs.
     long weaponShip=-1;
     int weaponIff;
@@ -753,6 +762,7 @@ public final class DestructionJob {
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
         if(customFeedback)n.putBoolean("customFeedback",true);
         if(missileSource)n.putBoolean("missileSource",true);
+        if(missileHits!=null)n.putLongArray("missileHits",missileHits.stream().mapToLong(Long::longValue).toArray());
         if(weaponShip>=0)n.putLong("weaponShip",weaponShip);
         if(weaponIff!=0)n.putInt("weaponIff",weaponIff);
         if(!weaponType.isEmpty())n.putString("weaponType",weaponType);
@@ -851,6 +861,7 @@ public final class DestructionJob {
         job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
         job.customFeedback=n.getBoolean("customFeedback");
         job.missileSource=n.getBoolean("missileSource");
+        for(long ship:n.getLongArray("missileHits"))job.recordMissileHit(ship);
         if(n.contains("weaponShip"))job.weaponShip=n.getLong("weaponShip");
         else if(job.missileSource)job.weaponShip=0;
         job.weaponIff=n.getInt("weaponIff");

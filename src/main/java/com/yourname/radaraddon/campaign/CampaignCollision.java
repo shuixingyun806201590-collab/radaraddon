@@ -91,7 +91,7 @@ public final class CampaignCollision {
         if(!u.kind.mobile()||u.shipId<=0||com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(u.shipId))return;
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipById(l,u.shipId);AABB box=ship==null?null:com.yourname.radaraddon.vs2.VsPhysics.worldBounds(ship);if(box==null)return;
         double r=Math.max(4,power*.75),dist=new Vec3(Math.max(box.minX,Math.min(at.x,box.maxX)),Math.max(box.minY,Math.min(at.y,box.maxY)),Math.max(box.minZ,Math.min(at.z,box.maxZ))).distanceTo(at);
-        if(dist>r)return;
+        if(dist>r || com.yourname.radaraddon.destruction.WeaponDestructionService.airframeSettled(l,event,u.shipId))return;
         UUID receipt=UUID.nameUUIDFromBytes((event+":campaign:"+u.id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         if(d.impacts.putIfAbsent(receipt,d.clock)!=null)return;
         if(UNTRACKED.add(u.shipId))com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} ship {} is not a TAOV AI hull: blast damage charged by the campaign",u.blueprint,u.shipId);

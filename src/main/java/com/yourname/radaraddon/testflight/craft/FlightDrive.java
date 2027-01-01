@@ -48,8 +48,8 @@ final class FlightDrive {
         s.gStrain=(float)strain(s.gStrain,s.gLoad);
         double pilot=pilotAuthority(s.gStrain);
         double low=lowSpeedAuthority(speed);
-        double pitchLimit=low*highSpeedAuthority(speed,true);
-        double sideLimit=low*highSpeedAuthority(speed,false);
+        double pitchLimit=low*highSpeedAuthority(speed,true,s.manual);
+        double sideLimit=low*highSpeedAuthority(speed,false,s.manual);
         double level=a.cfg.contains("level")?a.cfg.getInt("level")*.5:1;
         var demand=CraftAttitude.commanded(rates,k,level,pitchLimit,sideLimit,pilot);
         double authority=CraftRateServo.feedbackScale(speed);
@@ -67,13 +67,15 @@ final class FlightDrive {
             roll=s.rollServo.maneuver(demand.roll(),w.z,.22,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,2)),
                     .9*sideLimit,speed,VsPhysics.craftAeroArm(s.shipId,2),12,(k&48)==0);
             yaw=-s.yawServo.maneuver(demand.yaw(),w.y,.22,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),
-                    .42*sideLimit,speed,VsPhysics.craftAeroArm(s.shipId,1),15,(k&768)==0);
+                    ((k&768)==0?.50:.42)*sideLimit,speed,VsPhysics.craftAeroArm(s.shipId,1),15,(k&768)==0);
         }
         // Limit both input methods, including the first frame after releasing a key.
-        s.pitchKey=clamp(approach(s.pitchKey,pitch,.18,.18),-pitchLimit,pitchLimit);
-        s.rollKey=clamp(approach(s.rollKey,roll,.18,.18),-sideLimit,sideLimit);
-        double yawStep=s.manual?.18:.14;
-        double yawLimit=s.manual?sideLimit:.42*sideLimit;
+        double pitchStep=s.manual || (k&12)!=0?.18:.24;
+        double rollStep=s.manual || (k&48)!=0?.18:.24;
+        s.pitchKey=clamp(approach(s.pitchKey,pitch,pitchStep,pitchStep),-pitchLimit,pitchLimit);
+        s.rollKey=clamp(approach(s.rollKey,roll,rollStep,rollStep),-sideLimit,sideLimit);
+        double yawStep=s.manual?.18:(k&768)==0?.19:.14;
+        double yawLimit=s.manual?sideLimit:((k&768)==0?.50:.42)*sideLimit;
         s.yawKey=clamp(approach(s.yawKey,yaw,yawStep,yawStep),-yawLimit,yawLimit);
         s.frame=new CraftFrame(now+1500000000L,s.manual,output,s.pitchKey,s.rollKey,look.x,look.y,look.z,s.yawKey,
                 density,pitchLimit,sideLimit);
@@ -96,14 +98,14 @@ final class FlightDrive {
             }
             recovery=stallRecovery(speed,up.z,w.x,s.stallClearance)*up.y;
         }else s.nextTerrain=0;
-        double gain=assist && !s.manual?.24*a.aid*clamp((speed-7)/45,0,1)*clamp(a.span/5,.25,1):0;
+        double gain=assist && !s.manual?a.aid*clamp((speed-7)/45,0,1)*clamp(a.span/5,.25,1):0;
         if(gain==0 && recovery==0)return;
         // Assist tracks the same limited rates as the actuators. Stall recovery adds pitch only.
         double arm=clamp(a.span,1,12);
         var correction=q.transform(new Vector3d(
-            clamp(demand.pitch()-w.x,-.75,.75)*gain*pitchLimit+recovery,
-            clamp(demand.yaw()-w.y,-.25,.25)*gain*sideLimit,
-            clamp(demand.roll()-w.z,-1,1)*gain*sideLimit));
+            assistRate(demand.pitch(),w.x,.75,(k&12)==0)*gain*pitchLimit+recovery,
+            assistRate(demand.yaw(),w.y,(k&768)==0?.35:.25,(k&768)==0)*gain*sideLimit,
+            assistRate(demand.roll(),w.z,1,(k&48)==0)*gain*sideLimit));
         if(correction.isFinite())VsPhysics.applyTorque(s.ship,new Vec3(correction.x,correction.y,correction.z).scale(mass*arm*arm));
     }
 }

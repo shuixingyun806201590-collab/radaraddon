@@ -26,14 +26,12 @@ public final class AgmVsBlastHelper {
 		long shipId = targetShipId != 0L ? targetShipId : TaovHeBlast.nearestShipId(level, center, MAX_RADIUS);
 		Vec3 impulse = impulseDir;
 		if (impulse == null || impulse.lengthSqr() < 1.0e-8) impulse = new Vec3(0, -1, 0);
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.highExplosive(
+				level, source, center.x, center.y, center.z, power)) return;
 		if (debitAi) {
 			AiCombatMass.onBurst(level, center.x, center.y, center.z, power, source, shipId);
 		}
-		TaovHeBlast.detonate(level, source, center, power);
-		TaovHeBlast.splashNearbyShips(level, source, center, power, impulse, debitAi);
-		TaovHeBlast.punchShip(level, shipId, impulse,
-				source instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
-						? TaovHeBlast.LMUR_IMPULSE : impulseFor(power));
+		TaovHeBlast.splashNearbyShips(level, source, center, power, impulse, debitAi, shipId);
 	}
 
 	public static void coneBlast(ServerLevel level, Entity source, Vec3 origin, Vec3 jetDir, double length,
@@ -43,10 +41,9 @@ public final class AgmVsBlastHelper {
 		Vec3 dir = jetDir == null || jetDir.lengthSqr() < 1.0e-8 ? new Vec3(0, -1, 0) : jetDir.normalize();
 		double len = Math.min(Math.max(length, 4.0), MAX_RADIUS);
 		long shipId = targetShipId != 0L ? targetShipId : TaovHeBlast.nearestShipId(level, origin, MAX_RADIUS);
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.directed(level, source, origin, dir, corePower)) return;
 		AiCombatMass.onBurst(level, origin.x, origin.y, origin.z, corePower, source, shipId);
-        com.yourname.radaraddon.destruction.WeaponDestruction.directed(level, source, origin, dir, corePower);
-        TaovHeBlast.splashNearbyShips(level,source,origin,corePower,dir);
-		TaovHeBlast.punchShip(level, shipId, dir, impulseFor(corePower));
+		TaovHeBlast.splashNearbyShips(level, source, origin, corePower, dir, true, shipId);
 	}
 
 	public static long targetShipId(Entity missile) {
@@ -54,13 +51,6 @@ public final class AgmVsBlastHelper {
 		long id = missile.getPersistentData().getLong("target_ship");
 		if (id == 0L) id = missile.getPersistentData().getLong("ai_target_ship");
 		return id;
-	}
-
-	private static float impulseFor(float power) {
-		if (power >= 28.0F) return TaovHeBlast.PENETRATOR_IMPULSE;
-		if (power >= 15.0F) return TaovHeBlast.VLS_IMPULSE;
-		if (power >= 13.0F) return TaovHeBlast.AGM2_IMPULSE;
-		return TaovHeBlast.AGM1_IMPULSE;
 	}
 
 	/** @deprecated use {@link #sphereBlast(ServerLevel, Entity, Vec3, float, long, Vec3)} */

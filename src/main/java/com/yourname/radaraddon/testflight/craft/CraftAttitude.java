@@ -9,8 +9,10 @@ public final class CraftAttitude {
         double dot=ux*x+uy*y+uz*z;
         double a=uy*x-ux*y,b=z-uz*dot;
         double heading=Math.hypot(a,b)<1e-5?0:Math.atan2(a,b);
-        double turn=CraftMix.clamp((Math.abs(heading)-.04)/.75,0,1);
-        double bank=-CraftMix.clamp(heading*1.35,-Math.toRadians(72),Math.toRadians(72));
+        // Keep the wings level for sight corrections. Blend both bank and pull in
+        // together so that crossing the fine-aim boundary never kicks the nose.
+        double turn=FlightLaw.smooth((Math.abs(heading)-Math.toRadians(12))/Math.toRadians(33));
+        double bank=-turn*CraftMix.clamp(heading*1.35,-Math.toRadians(72),Math.toRadians(72));
         // Do not hunt an undefined horizon in a vertical climb/dive.
         double horizon=CraftMix.clamp(Math.hypot(ux,uy)/.3,0,1);
         double rollError=bank-Math.atan2(ux,uy);
@@ -19,10 +21,11 @@ public final class CraftAttitude {
         // Pull through the bank even when the target is directly behind the aircraft.
         double established=CraftMix.clamp(1-Math.abs(rollError)/1.1,0,1);
         pitchError-=turn*established*.32*horizon;
-        double yawError=Math.atan2(x,z)*(1-.96*turn);
-        return new CraftAxes(CraftMix.clamp(dead(pitchError,.003)*2,-1.35,1.35),
-            CraftMix.clamp(dead(rollError,.007)*2*horizon,-2.10,2.10),
-            CraftMix.clamp(dead(yawError,.003)*1.8,-.45,.45));
+        // Fade the bounded rate, otherwise a target behind us saturates the rudder again.
+        double yawRate=CraftMix.clamp(dead(Math.atan2(x,z),.002)*3.8,-.50,.50);
+        return new CraftAxes(CraftMix.clamp(dead(pitchError,.002)*4,-1.35,1.35),
+            CraftMix.clamp(dead(rollError,.005)*3.8*horizon,-2.10,2.10),
+            yawRate*(1-.96*turn));
     }
     /** Keyboard overrides the commanded rate on that axis only. Positive body yaw turns left. */
     static CraftAxes commanded(CraftAxes aim,int keys,double level,double pitchAuth,double sideAuth,double pilot){

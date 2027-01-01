@@ -9,9 +9,16 @@ public final class ShipDamageNote {
 	public final String sourceType;
 	public final ShipDamageKind kind;
 	public final double amount;
+	/** Part of amount still due on the aircraft health bar. Other listeners keep the full receipt. */
+	public final double airframeAmount;
 
 	public ShipDamageNote(long tick, long targetShipId, long attackerShipId, String playerId,
 			String sourceType, ShipDamageKind kind, double amount) {
+		this(tick, targetShipId, attackerShipId, playerId, sourceType, kind, amount, amount);
+	}
+
+	public ShipDamageNote(long tick, long targetShipId, long attackerShipId, String playerId,
+			String sourceType, ShipDamageKind kind, double amount, double airframeAmount) {
 		this.tick = tick;
 		this.targetShipId = targetShipId;
 		this.attackerShipId = attackerShipId;
@@ -19,5 +26,6 @@ public final class ShipDamageNote {
 		this.sourceType = sourceType == null ? "" : sourceType;
 		this.kind = kind == null ? ShipDamageKind.MASS_FRACTION : kind;
 		this.amount = amount;
+		this.airframeAmount = airframeAmount;
 	}
 }

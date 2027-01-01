@@ -38,7 +38,12 @@ public final class ShipDamageEvents {
 
 	/** Same, with the launching ship the destruction job remembered (the round itself is gone by now). */
 	public static void blocks(ServerLevel level, long targetShipId, @Nullable Entity source, double blockCount, long launchShip) {
-		blocks(level, targetShipId, source, blockCount);
+		blocks(level, targetShipId, source, blockCount, launchShip, false);
+	}
+
+	public static void blocks(ServerLevel level, long targetShipId, @Nullable Entity source, double blockCount,
+			long launchShip, boolean airframeSettled) {
+		note(level, targetShipId, source, ShipDamageKind.BLOCKS, blockCount, airframeSettled);
 		if (launchShipOf(source) == 0L) noteLaunch(level, targetShipId, launchShip);
 	}
 
@@ -115,7 +120,7 @@ public final class ShipDamageEvents {
 			for (ShipDamageNote note : ShipDamageLedger.drainDamage(world)) {
 				try {
 					MinecraftForge.EVENT_BUS.post(new ShipDamageEvent(level, note.targetShipId, note.attackerShipId,
-							player(level, note.playerId), note.sourceType, note.kind, note.amount, note.tick));
+							player(level, note.playerId), note.sourceType, note.kind, note.amount, note.tick, note.airframeAmount));
 				} catch (Throwable t) {
 					RadarAddonMod.LOGGER.warn("船体损伤事件失败 ship={}: {}", note.targetShipId, t.toString());
 				}
@@ -151,12 +156,19 @@ public final class ShipDamageEvents {
 	}
 
 	private static void note(ServerLevel level, long targetShipId, @Nullable Entity source, ShipDamageKind kind, double amount) {
+		boolean settled = kind == ShipDamageKind.MASS_FRACTION && source != null && live(level)
+				&& com.yourname.radaraddon.destruction.WeaponDestructionService.airframeSettled(level, source, targetShipId);
+		note(level, targetShipId, source, kind, amount, settled);
+	}
+
+	private static void note(ServerLevel level, long targetShipId, @Nullable Entity source, ShipDamageKind kind,
+			double amount, boolean airframeSettled) {
 		if (!live(level) || targetShipId <= 0L) return;
 		long tick = time(level);
 		if (tick < 0L) return;
 		noteLaunch(level, targetShipId, launchShipOf(source));
 		ShipDamageLedger.note(world(level), tick, targetShipId, attackerShip(level, source), playerId(source),
-				typeOf(source), kind, amount);
+				typeOf(source), kind, amount, airframeSettled);
 	}
 
 	private static boolean live(@Nullable ServerLevel level) {

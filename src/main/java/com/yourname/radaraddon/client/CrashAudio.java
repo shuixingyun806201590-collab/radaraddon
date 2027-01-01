@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.audio.RadarAudioClient;
 import com.yourname.radaraddon.init.ModSounds;
+import com.yourname.radaraddon.testflight.craft.FlightEffect;
 import java.util.ArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -16,7 +17,7 @@ final class CrashAudio {
     private static final ArrayList<CrashFallLoop> FALLS = new ArrayList<>();
     private static final RandomSource RANDOM = RandomSource.create();
     private static final double MATCH_SQ = 40 * 40;
-    static final double FALL_RANGE = 650;
+    static final double FALL_RANGE = FlightEffect.FALL_RANGE;
 
     private CrashAudio() {}
 
@@ -77,19 +78,19 @@ final class CrashAudio {
         }
         if (index >= 0) FALLS.remove(index).fade();
         double d = distance(at);
-        if (!(d <= 1400)) return;
+        if (!(d < FlightEffect.IMPACT_RANGE)) return;
         var event = d < 95 ? ModSounds.CRASH_IMPACT_NEAR
                 : d < 280 ? ModSounds.CRASH_IMPACT_MID : ModSounds.CRASH_IMPACT_FAR;
         int ticks = delay(d);
-        play(event.get(), at, SoundSource.BLOCKS, (float)(1 / (1 + d / 300)), ticks);
+        play(event.get(), at, SoundSource.BLOCKS, gain(d, FlightEffect.IMPACT_RANGE), ticks);
         if (d < 220) play(ModSounds.CRASH_DEBRIS.get(), at, SoundSource.BLOCKS,
                 .62f * gain(d, 220), ticks + 5 + RANDOM.nextInt(6));
     }
 
     static void launch(Vec3 at, boolean pilot) {
         double d = pilot ? 0 : distance(at);
-        if (d < 128) play(ModSounds.EJECT_LAUNCH.get(), pilot ? null : at,
-                SoundSource.PLAYERS, .9f * gain(d, 128), 0);
+        if (d < FlightEffect.LAUNCH_RANGE) play(ModSounds.EJECT_LAUNCH.get(), pilot ? null : at,
+                SoundSource.PLAYERS, .9f * gain(d, FlightEffect.LAUNCH_RANGE), 0);
     }
 
     static void critical() {
@@ -102,7 +103,7 @@ final class CrashAudio {
 
     static float gain(double distance, double range) {
         double t = Math.min(1, distance / range);
-        return (float)((1-t*t) / (1+2*t));
+        return (float)((1-t*t) / (1+.8*t));
     }
 
     private static void play(SoundEvent event, Vec3 at, SoundSource category, float volume, int ticks) {

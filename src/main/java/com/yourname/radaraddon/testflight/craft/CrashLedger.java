@@ -28,12 +28,15 @@ final class CrashLedger extends SavedData {
     }
     static void clear(){OPEN.clear();POOLED.clear();}
     static void pooled(long id){POOLED.add(id);}
+    static boolean tracked(ServerLevel level,long id){
+        return id>0 && VsPhysics.isLiveLevel(level) && !POOLED.contains(id) && get(level).wrecks.containsKey(id);
+    }
     static void repaired(ServerLevel level,long id) {
         var ledger=get(level);
         if(ledger.wrecks.remove(id)!=null)ledger.setDirty();
     }
 
-    private static CrashLedger load(CompoundTag tag){
+    static CrashLedger load(CompoundTag tag){
         var data=new CrashLedger();
         var list=tag.getList("wrecks",Tag.TAG_COMPOUND);
         for(int i=0;i<list.size();i++){
@@ -42,7 +45,8 @@ final class CrashLedger extends SavedData {
             var pos=new Vec3(n.getDouble("x"),n.getDouble("y"),n.getDouble("z"));
             if(!Double.isFinite(pos.lengthSqr()))continue;
             var w=new Wreck(n.getLong("id"),n.getUUID("pilot"),BlockPos.of(n.getLong("seat")),
-                    n.getLong("start"),pos);
+                    n.getLong("start"),pos,n.getBoolean("confirmedExit"));
+            w.protectedHull=n.getBoolean("protectedHull");
             if(n.contains("impact"))w.impact=n.getLong("impact");
             data.wrecks.put(w.id,w);
         }
@@ -54,6 +58,8 @@ final class CrashLedger extends SavedData {
             var n=new CompoundTag();
             n.putLong("id",w.id);n.putUUID("pilot",w.pilot);n.putLong("seat",w.seat.asLong());
             n.putLong("start",w.start);
+            if(w.protectedHull)n.putBoolean("protectedHull",true);
+            if(w.confirmedExit)n.putBoolean("confirmedExit",true);
             n.putDouble("x",w.pos.x);n.putDouble("y",w.pos.y);n.putDouble("z",w.pos.z);
             if(w.impact>=0)n.putLong("impact",w.impact);
             list.add(n);
@@ -65,7 +71,10 @@ final class CrashLedger extends SavedData {
     static boolean record(ServerPlayer p,CraftLease lease){
         var level=lease.origin;
         long id=lease.shipId;
-        if(POOLED.contains(id) || !VsPhysics.isLiveLevel(level))return false;
+        if(!lease.health.crashed() || !lease.flightSeat || lease.plane==null || id<=0
+                || p.serverLevel()!=level || !lease.player.equals(p.getUUID())
+                || p.getVehicle()!=null && lease.seat.equals(p.getVehicle().getUUID())
+                || POOLED.contains(id) || !VsPhysics.isLiveLevel(level))return false;
         var data=get(level);
         if(data.wrecks.containsKey(id))return true;
         var at=lease.lastSeatPoint;
@@ -76,10 +85,8 @@ final class CrashLedger extends SavedData {
             if(bounds!=null)at=bounds.getCenter();
         }
         if(at==null || !Double.isFinite(at.lengthSqr()) || VsPhysics.isShipyardBlock(level,BlockPos.containing(at)))return false;
-        if(!CrashFlight.authorized(level,id,lease.player,level.getServer().isSingleplayerOwner(p.getGameProfile())))return false;
-        var loss=new Wreck(id,lease.player,lease.plane.seat.immutable(),level.getGameTime(),at);
-        // An already airborne ejection may receive its damage report after first contact.
-        loss.impact=CrashFlight.impactTime(id);
+        var loss=new Wreck(id,lease.player,lease.plane.seat.immutable(),level.getGameTime(),at,true);
+        loss.protectedHull=lease.protectedHull;
         data.wrecks.put(id,loss);
         data.setDirty();
         RadarAddonMod.LOGGER.info("[CrashRide] ship={} queued after airframe loss and pilot exit",id);
@@ -125,26 +132,44 @@ final class Wreck {
     final long id,start;
     final UUID pilot;
     final BlockPos seat;
+    final boolean confirmedExit;
+    boolean protectedHull;
     Vec3 pos;
     Vec3 contact; // optional, transient. Reload falls back to the original terrain test.
     long impact=-1,retryAt;
     int absent;
-    Wreck(long id,UUID pilot,BlockPos seat,long start,Vec3 pos){
+    Wreck(long id,UUID pilot,BlockPos seat,long start,Vec3 pos,boolean confirmedExit){
         this.id=id;this.pilot=pilot;this.seat=seat;this.start=start;this.pos=pos;
+        this.confirmedExit=confirmedExit;
     }
     private boolean authorized(ServerLevel level){
-        var p=level.getServer().getPlayerList().getPlayer(pilot);
-        return CrashFlight.authorized(level,id,pilot,p!=null && level.getServer().isSingleplayerOwner(p.getGameProfile()));
+        // Old saves did not distinguish an airborne loss from damage on the apron.
+        // Do not extend multiplayer deletion rights to these entries retroactively.
+        var p=confirmedExit?null:level.getServer().getPlayerList().getPlayer(pilot);
+        return CrashFlight.authorized(level,id,pilot,confirmedExit || p!=null && level.getServer().isSingleplayerOwner(p.getGameProfile()));
     }
     private boolean matches(ServerLevel level,Object ship){
         return VsPhysics.shipId(ship)==id && VsPhysics.isShipInDimension(level,ship)
                 && VsPhysics.inChunkClaim(ship,seat.getX()>>4,seat.getZ()>>4);
     }
+    private boolean available(ServerLevel level,Object loaded){
+        return loaded!=null && !VsPhysics.isStaticHeld(id) && !VsPhysics.testFlightActive(id)
+                && VsPhysics.cruiseStepsPerSecond(loaded)<0 && CrashFlight.vacant(level,id);
+    }
+    Vec3 impactPoint(long now,double bottom,double floor,boolean descending){
+        if(impact>=0)return null;
+        if(contact!=null && now-start<=2)return contact;
+        if(CrashRules.contact(bottom,floor,descending))return new Vec3(pos.x,floor+.6,pos.z);
+        return now-start>=400?pos:null;
+    }
     boolean step(ServerLevel level,long now){
         if(now<retryAt)return false;
+        if(impact>=0 && now-impact<54)return false; // 53 ticks of primary blast animation
         Object loaded=VsPhysics.loadedShipById(level,id);
         Object ship=loaded!=null?loaded:VsPhysics.shipById(level,id);
-        if(ship==null){
+        // A final mass loss may remove the VS object before the first tick. Keep
+        // playing from the last known position through contact or timeout.
+        if(ship==null && impact>=0){
             retryAt=now+20;
             if(VS2ShipOps.shipPresence(level.getServer(),id)==ShipPresence.ABSENT){
                 if(++absent>=3){
@@ -155,14 +180,19 @@ final class Wreck {
             return false;
         }
         absent=0;
-        if(!matches(level,ship) || VsPhysics.isStaticHeld(id) || !CrashFlight.vacant(level,id)
-                || VsPhysics.testFlightActive(id) || loaded!=null && VsPhysics.cruiseStepsPerSecond(loaded)>=0){
+        if(ship!=null && !matches(level,ship)){
             retryAt=now+10;
             return false;
         }
         if(impact>=0){
-            if(now-impact<54)return false; // 53 ticks of primary blast animation
-            if(!authorized(level)){retryAt=now+40;return false;}
+            // Core ownership can only be checked on a loaded hull. A passenger taking
+            // longer to dismount must delay deletion without silencing the effects.
+            if(protectedHull)return true;
+            if(!available(level,loaded)){
+                retryAt=now+10;
+                return false;
+            }
+            if(!authorized(level))return true;
             retryAt=now+20;
             boolean deleted=VS2ShipOps.deleteShipConfirmed(level,ship,ShipLostReason.DISCARDED);
             if(deleted && VS2ShipOps.shipPresence(level.getServer(),id)==ShipPresence.ABSENT){
@@ -172,26 +202,21 @@ final class Wreck {
             RadarAddonMod.LOGGER.warn("[CrashRide] ship={} removal unconfirmed, retrying",id);
             return false;
         }
-        if(!authorized(level)){retryAt=now+40;return false;}
-        var bounds=VsPhysics.worldBounds(ship);
+        var bounds=ship==null?null:VsPhysics.worldBounds(ship);
         var next=bounds==null?pos:bounds.getCenter();
         if(!Double.isFinite(next.lengthSqr()) || VsPhysics.isShipyardBlock(level,BlockPos.containing(next)))next=pos;
         var prev=pos;
         pos=next;
         FlightEffect.send(level,FlightEffect.FALL,prev.distanceToSqr(pos)<128*128?prev:pos,pos);
-        Vec3 at=now-start<=2 ? contact : null;
-        if(at==null){
-            double floor=CrashFlight.surface(level,pos);
-            if(!Double.isFinite(floor))floor=VsPhysics.groundAhead(level,pos.x,pos.z);
-            if(bounds!=null && CrashRules.contact(bounds.minY,floor,pos.y<=prev.y+.15))at=new Vec3(pos.x,floor+.6,pos.z);
-        }
-        if(at!=null || now-start>=400){
-            String reason=at==null?"timeout":at==contact?"contact":"terrain";
-            if(at==null)at=pos;
+        double floor=bounds==null?Double.NaN:CrashFlight.surface(level,pos);
+        if(bounds!=null && !Double.isFinite(floor))floor=VsPhysics.groundAhead(level,pos.x,pos.z);
+        Vec3 at=impactPoint(now,bounds==null?Double.NaN:bounds.minY,floor,pos.y<=prev.y+.15);
+        if(at!=null){
+            String reason=at==pos?"timeout":at==contact?"contact":"terrain";
             FlightEffect.send(level,FlightEffect.IMPACT,at,at);
             impact=now;
             RadarAddonMod.LOGGER.info("[CrashRide] ship={} impact={} age={}",id,reason,now-start);
-        }else if(loaded!=null && !VsPhysics.isStaticNow(loaded)){
+        }else if(available(level,loaded) && !VsPhysics.isStaticNow(loaded)){
             var v=VsPhysics.linearVelocity(loaded);
             double kg=VsPhysics.inertiaMassOrNaN(loaded);
             if(kg>0 && Double.isFinite(kg) && Double.isFinite(v.lengthSqr()))CrashFlight.slow(loaded,v,kg);

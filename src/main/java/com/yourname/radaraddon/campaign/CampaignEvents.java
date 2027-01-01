@@ -17,10 +17,11 @@ public final class CampaignEvents {
         CampaignUnit u=CampaignRuntime.unit(e.level,e.targetShipId);
         if(u==null||!u.alive()||!u.live())return;
         u.lastHit=CampaignSavedData.get(e.level).clock; // any native hit, even a zero-delta report, delays virtualization
+        if(e.airframeAmount<=0 && e.kind!=ShipDamageKind.SINK)return;
         if(e.kind==ShipDamageKind.BLOCKS&&u.hullBlocks<=100){Object ship=VsPhysics.shipById(e.level,u.shipId);if(ship!=null){int hb=CampaignBodies.countHull(e.level,ship)+(int)Math.round(e.amount);if(hb>100)u.hullBlocks=hb;}} // hull size not known yet: count it now (plus what this hit took off)
         double amount=switch(e.kind){
-            case MASS_FRACTION -> e.amount*u.kind.hp;
-            case BLOCKS -> e.amount*u.kind.hp/Math.max(100,u.hullBlocks);
+            case MASS_FRACTION -> e.airframeAmount*u.kind.hp;
+            case BLOCKS -> e.airframeAmount*u.kind.hp/Math.max(100,u.hullBlocks);
             case SINK -> u.hp;
         };
         settle(e.level,u,e.gameTime,e.kind,amount,e.attackerPlayer!=null?e.attackerPlayer.getUUID():

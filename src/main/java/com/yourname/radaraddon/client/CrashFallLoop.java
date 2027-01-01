@@ -32,7 +32,7 @@ final class CrashFallLoop extends AbstractTickableSoundInstance implements Frame
         if (!pcm) Minecraft.getInstance().getSoundManager().play(this);
     }
 
-    private static float pitch(Vec3 from, Vec3 to) {
+    static float pitch(Vec3 from, Vec3 to) {
         return (float)(.82 + .30 * Math.min(1, Math.max(0, (from.y - to.y) * 20 / 120)));
     }
 

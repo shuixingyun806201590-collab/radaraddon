@@ -68,7 +68,10 @@ public final class NavalWarhead {
 			double eff = 0.0;
 			// AH-1: the nearest airframe ship may be a flap / rotor sub-ship; the kill goes to its AI manager's ship.
 			long aiId = air.id == 0L ? 0L : AiCombatMass.canonical(level, air.id);
-			if (aiId != 0L && AiCombatMass.isTaovAi(aiId)) {
+			// Tracked aircraft use the same range falloff as other missiles, including misses and IFF vetoes.
+			boolean managed = aiId > 0 && (WeaponDestructionService.airframeSettled(level, source, aiId)
+					|| com.yourname.radaraddon.testflight.craft.CraftSessions.tracksDamage(level, aiId));
+			if (!managed && aiId != 0L && AiCombatMass.isTaovAi(aiId)) {
 				AiCombatMass.onPercent(level, at.x, at.y, at.z, source, aiId, AIR_KILL);
 				vs = VsPhysics.mass(air.ship);
 				eff = AiCombatMass.effectiveMass(aiId, vs);
@@ -83,7 +86,7 @@ public final class NavalWarhead {
 					}
 					if (dispatch) DispatchLoss.intercepted(level, aiId, source, at);
 				}
-			} else {
+			} else if (!managed) {
 				double reach = Math.max(12.0, blast * 2.0);
 				for (Object ship : WeaponDestructionService.shipCandidates(level, new AABB(at, at).inflate(reach))) {
 					long id = VsPhysics.shipId(ship);

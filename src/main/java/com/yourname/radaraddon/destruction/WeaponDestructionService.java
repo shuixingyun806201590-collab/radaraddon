@@ -10,6 +10,7 @@ import com.yourname.radaraddon.eventplatform.EventPlatform;
 import com.yourname.radaraddon.testflight.craft.CraftSessions;
 import com.yourname.radaraddon.vehicle.wheel.TrackShellScope;
 import com.yourname.radaraddon.munitions.WeaponFxGate;
+import com.yourname.radaraddon.munitions.MissileBlast;
 import com.yourname.radaraddon.munition.terrain.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.radionet.MiluStrikeOps;
@@ -239,7 +240,10 @@ public final class WeaponDestructionService extends SavedData {
         job.weaponShip=LAUNCH.getOrDefault(request.id(),0L);
         if(origin!=null){
             var key=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(origin.getType());
-            job.missileSource=key!=null && CraftSessions.missileSource(key.getPath());
+            job.missileSource=key!=null && (CraftSessions.missileSource(key.getPath())
+                    || CraftSessions.missileSource(origin.getClass().getSimpleName())
+                    || key.getPath().startsWith("agm")
+                    || origin instanceof com.yourname.radaraddon.bread.entity.TvguidedtansheEntity);
             job.weaponType=key==null?"":key.toString();
             job.weaponIff=LaunchIdentity.stampCode(origin);
             if(job.weaponShip==0)job.weaponShip=launcher(origin);
@@ -247,12 +251,53 @@ public final class WeaponDestructionService extends SavedData {
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
         if(!allowed()||!blocksAllowed){
             refusal(level,request,!allowed()?"CBC damageRestriction forbids explosive block damage":"no-grief / strike-zone protection at the weapon");
-            job.ray=request.profile().rays();enqueue(job);submitted++;setDirty();return true;
+            job.ray=request.profile().rays();
+        } else {
+            captureShips(level,job);
+            job.armAbsolute(DestructionMath.absoluteRadius(request.profile().power()));
         }
-        captureShips(level,job);
-        // Every weapon blast submitted here gets the absolute zone (cook-offs and contacts build their jobs elsewhere).
-        job.armAbsolute(DestructionMath.absoluteRadius(request.profile().power()));
-        enqueue(job);submitted++;setDirty();return true;
+        enqueue(job);submitted++;setDirty();
+        // Only accepted main events, after cancellation, UUID deduplication and conversion from shipyard space.
+        if(job.missileSource && origin!=null && request.id().equals(WeaponDestruction.mainBlastId(origin.getUUID())))
+            hitAircraft(level,job,origin);
+        return true;
+    }
+
+    private static void hitAircraft(ServerLevel level,DestructionJob job,Entity source) {
+        Vec3 center=job.request.center();
+        double power=job.request.profile().power();
+        UUID owner=job.request.owner();
+        if(owner==null)owner=com.yourname.radaraddon.campaign.CampaignCombat.owner(source);
+        for(Object ship:shipCandidates(level,new AABB(center,center).inflate(MissileBlast.reach(power)))) {
+            long id=VsPhysics.shipId(ship);
+            if(id<=0 || id==job.weaponShip || !CraftSessions.tracksDamage(level,id))continue;
+            AABB bounds=VsPhysics.worldBounds(ship);
+            if(bounds==null)continue;
+            double amount=MissileBlast.hullDamage(power,bounds,center);
+            if(!(amount>0) || !hostile(level,id,job) || !job.recordMissileHit(id))continue;
+            CraftSessions.missileDamage(level,id,job.weaponShip,owner,job.weaponType,amount);
+        }
+    }
+
+    /** Immediate mass receipts follow submission on the same server tick. Never coalesce separate rounds. */
+    public static boolean airframeSettled(ServerLevel level,Entity source,long shipId) {
+        return source!=null && hasReceipt(level,source.getUUID(),shipId,false);
+    }
+
+    public static boolean airframeSettled(ServerLevel level,UUID event,long shipId) {
+        return event!=null && hasReceipt(level,event,shipId,true);
+    }
+
+    private static boolean hasReceipt(ServerLevel level,UUID key,long shipId,boolean byEvent) {
+        var service=LIVE.get(level);
+        if(service==null || shipId<=0)return false;
+        long tick=level.getGameTime();
+        for(var it=service.jobs.descendingIterator();it.hasNext();) {
+            var job=it.next();
+            if(job.createdTick!=tick)break;
+            if(key.equals(byEvent?job.request.id():job.request.source()) && job.airframeSettled(shipId))return true;
+        }
+        return false;
     }
 
     /** BLAST-3: every job enters the queue here, in arrival order, and is listed in the F1 hold index. */
@@ -742,7 +787,7 @@ public final class WeaponDestructionService extends SavedData {
             AirframeLoss loss=entry.getValue();
             int broken=loss.pendingBlocks;
             loss.pendingBlocks=0;
-            if(broken<=0 || VsPhysics.loadedShipById(level,id)!=loss.hull || !hostile(level,id,job))continue;
+            if(broken<=0 || job.airframeSettled(id) || VsPhysics.loadedShipById(level,id)!=loss.hull || !hostile(level,id,job))continue;
             var owner=job.request.owner()==null?null:level.getServer().getPlayerList().getPlayer(job.request.owner());
             CraftSessions.damage(new ShipDamageEvent(level,id,job.weaponShip,owner,job.weaponType,
                     ShipDamageKind.BLOCKS,broken,level.getGameTime()));
@@ -1045,7 +1090,7 @@ public final class WeaponDestructionService extends SavedData {
         for(var entry:job.appliedBlocks.entrySet()) {
             com.yourname.radaraddon.observer.ReplayCombatHooks.blocks(level,job.request.id(),
                     launch==null?0:launch,entry.getKey(),entry.getValue(),job.request.center());
-            com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue(),launch==null?0L:launch);
+            com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue(),launch==null?0L:launch,job.airframeSettled(entry.getKey()));
             // Never replace an expired munition's identity with its owner for learning credit.
             com.yourname.radaraddon.deadlystrike.DsLearnHits.shipBlocks(level,job.request.source(),entry.getKey(),entry.getValue());
         }

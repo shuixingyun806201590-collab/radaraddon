@@ -10,16 +10,23 @@ public final class CraftRateServo {
     public double maneuver(double demand,double measured,double gain,double authority,double limit,double speed,double arm,double degrees){
         return maneuver(demand,measured,gain,authority,limit,speed,arm,degrees,true);
     }
-    public double maneuver(double demand,double measured,double gain,double authority,double limit,double speed,double arm,double degrees,boolean learn){
+    public double maneuver(double demand,double measured,double gain,double authority,double limit,double speed,double arm,double degrees,boolean mouse){
         if(!Double.isFinite(speed)||speed<0||!Double.isFinite(arm)||arm<0||!Double.isFinite(degrees)||degrees<=0)
             throw new IllegalArgumentException("invalid aerodynamic feedforward");
         double error=demand-measured;
         if(!Double.isFinite(error)||!Double.isFinite(gain)||gain<0||!Double.isFinite(authority)||authority<=0||authority>1
             ||!Double.isFinite(limit)||limit<=0)throw new IllegalArgumentException("invalid rate control input");
         double ff=CraftMix.clamp(.65*demand*arm/(Math.max(120,speed)*Math.toRadians(degrees)),-limit*.4,limit*.4);
-        double feedback=error*gain*authority;
+        double feedback=error*gain;
+        if(mouse){
+            // Increase tracking gain without adding lag. Brake the part of the measured
+            // rate that exceeds the request or still points away after a reversal.
+            double excess=measured-CraftMix.clamp(measured,Math.min(0,demand),Math.max(0,demand));
+            feedback+=.10*error-.12*excess;
+        }
+        feedback*=authority;
         double proposed=integral;
-        if(learn && Math.abs(demand)<.12 && Math.abs(measured)<.2)
+        if(mouse && Math.abs(demand)<.12 && Math.abs(measured)<.2)
             proposed=CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
         double output=ff+feedback+proposed;
         if(Math.abs(output)<limit||error*output<0)integral=proposed;

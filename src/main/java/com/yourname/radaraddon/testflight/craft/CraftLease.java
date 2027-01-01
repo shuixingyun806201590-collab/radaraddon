@@ -10,12 +10,12 @@ final class CraftLease {
     final PropellerEngine engine=new PropellerEngine();
     final DistressWindow distress=new DistressWindow();
     final net.minecraft.server.level.ServerLevel origin;
-    final boolean flightSeat;
+    final boolean flightSeat, protectedHull;
     final AirframeHealth health;
     final com.yourname.radaraddon.vehicle.wheel.AircraftLanding landing = new com.yourname.radaraddon.vehicle.wheel.AircraftLanding();
     UUID damageOwner;
     long damageSource;
-    boolean controlsLost, airborne;
+    boolean controlsLost, airborne, departedInAir;
     net.minecraft.world.phys.Vec3 lastSmoke;
     long smokeAfter;
     long departedAt;
@@ -50,6 +50,8 @@ final class CraftLease {
         lastInput=born;
         origin=p.serverLevel();
         flightSeat=p.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity;
+        // A core destroyed in combat must not turn another pilot's asset into unclaimed wreckage.
+        protectedHull=flightSeat && CrashFlight.protectedHull(origin,id,player);
         double kg=flightSeat?com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(ship):Double.NaN;
         health=flightSeat?AirframeHealth.board(id,kg):new AirframeHealth();
         if(flightSeat)distress.sample(origin.getGameTime(),kg);
