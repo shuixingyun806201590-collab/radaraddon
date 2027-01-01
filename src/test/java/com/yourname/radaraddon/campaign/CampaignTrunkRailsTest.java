@@ -3,8 +3,10 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.campaign.city.CityBlocks;
 import com.yourname.radaraddon.campaign.city.CityStation;
 import com.yourname.radaraddon.campaign.rail.RailBuild;
+import com.yourname.radaraddon.campaign.rail.RailGeom;
 import com.yourname.radaraddon.campaign.rail.TrunkRailPlanner;
 import com.yourname.radaraddon.worldgen.continent.RoadWarmupFixture;
+import com.yourname.radaraddon.worldgen.continent.ContinentTrunkNet;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -74,6 +76,61 @@ public class CampaignTrunkRailsTest {
         assertTrue(end.columns()>end.cursor);
         end.resume(end.columns());
         assertEquals(end.columns(),end.cursor);
+    }
+
+    @Test public void curveWaitsForMiddleChunksAndTheirLightUpdates() {
+        var plan=new RailBuild();
+        slope(plan,-2,0,18);
+        var index=new TrunkRailIndex(plan,RoadWarmupFixture.ramp());
+        var link=index.chunks.get(ChunkPos.asLong(-1,0)).curves.get(0);
+        boolean middle=false;
+        for(int i=0;i<6;i++) {
+            long key=link.pendingBed(index,50);
+            if(key==Long.MIN_VALUE) break;
+            middle|=key==ChunkPos.asLong(0,0);
+            var part=index.chunks.get(key);
+            assertTrue(part.cleared<part.cuts.size());
+            part.cleared=part.cuts.size();
+            part.litAt=52;
+        }
+        assertTrue(middle);
+        assertEquals(Long.MIN_VALUE,link.pendingBed(index,50));
+        assertEquals(52,link.retry);
+        assertFalse(link.done);
+    }
+
+    @Test public void everyHalfBlockOfBothGradeDirectionsClearsTheRecessedBed() {
+        int slabs=0,deep=0,samples=0;
+        var grades=new java.util.ArrayList<ContinentTrunkNet>();
+        for(int h=0;h<8;h++) for(int dy:new int[]{-4,-2,-1,1,2,4})
+            grades.add(RoadWarmupFixture.grade(h,dy));
+        grades.add(RoadWarmupFixture.crest());
+        for(var net:grades) {
+            var plan=TrunkRailPlanner.plan(net);
+            assertTrue(plan.log.toString(),plan.reached);
+            assertEquals(1,plan.ramps);
+            var index=new TrunkRailIndex(plan,net);
+            for(var c:plan.curves) {
+                var path=RailGeom.sample(c[6],c[7],c[8],c[9],c[10],c[11],c[12],c[13],c[14],c[15],.5);
+                for(var p:path) {
+                    int x=(int)Math.floor(p[0]),z=(int)Math.floor(p[2]);
+                    var line=net.nearest(x,z,6,true);
+                    var pos=new BlockPos(x,line.height(x,z),z);
+                    var part=index.chunks.get(ChunkPos.asLong(x>>4,z>>4));
+                    double top=pos.getY()+1;
+                    if(part!=null && part.cuts.contains(pos)) {
+                        top--;
+                        if(part.deep.contains(pos)) { top--; deep++; }
+                        if(part.slabs.contains(pos)) { top+=.5; slabs++; }
+                    }
+                    assertTrue(pos+" bed="+top+" rail="+p[1],top<=p[1]+1e-6);
+                    samples++;
+                }
+            }
+        }
+        assertTrue(samples>2500);
+        assertTrue(slabs>0);
+        assertTrue(deep>0);
     }
 
     @Test public void onlyAnUnoccupiedGravelLayerOnTheOriginalBrickBaseCanRecede() {
