@@ -64,6 +64,7 @@
 - `小雨看不见 雨珠过亮 周围短闪 云外远雷 VS船坞 雷暴过密`→[雨量与雷声范围](lessons/weather-rain-thunder-scope.md)
 
 ## 网络、存档与构建
+- [联机创造背包注册缺项与物品页图标保护](lessons/2027-01-01-tab-snapshot.md)
 
 - `Gradle commit=unknown GIT_CONFIG_VALUE_0`→[构建身份](lessons/windows-gradle-git-identity.md)
 - `Mixin 同名 @Unique 静态字段 radar$looked 桥接静默失效`→[混入字段串用](lessons/mixin-unique-static-clash.md)
