@@ -36,6 +36,17 @@ public final class GiantEvents {
         if (QUEUE.size() < 256) QUEUE.add(new GiantPlaceJob(level.dimension(), p.immutable(), who));
     }
 
+    /** Older ships may still have every part but have lost their assembled state during relocation. */
+    static void recoverOnPower(ServerLevel level, BlockPos pos) {
+        if (GiantForming.busy || QUEUE.size() >= 256 || !com.yourname.radaraddon.vs2.VsPhysics.isShipyardBlock(level, pos)) return;
+        for (Direction d : Direction.values()) {
+            if (com.yourname.radaraddon.world.LoadedBlocks.signal(level, pos.relative(d), d) > 0) {
+                QUEUE.add(new GiantPlaceJob(level.dimension(), pos.immutable(), null));
+                return;
+            }
+        }
+    }
+
     static boolean near(Level level, BlockPos p, BlockState placed) {
         if (GiantScan.kindOf(placed) != null) return true;                  // our parts, CBCMS barrels, ammo boxes
         for (Direction d : Direction.values()) {                            // e.g. a shaft placed behind a power input

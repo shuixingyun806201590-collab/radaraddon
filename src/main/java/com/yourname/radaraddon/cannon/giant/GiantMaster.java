@@ -53,6 +53,12 @@ public final class GiantMaster {
     }
 
     static void server(ServerLevel level, BlockPos pos, GiantCasingBlockEntity be) {
+        if (be.pendingBreak != null) {
+            BlockPos broken = be.pendingBreak;
+            be.pendingBreak = null;
+            GiantForming.unform(level, pos, broken);
+            return;
+        }
         GiantLayout lay = be.layout;
         GiantFrame f = lay.frame(pos);
         float shaft = 0;

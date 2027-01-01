@@ -140,7 +140,14 @@ public final class GiantForming {
     static void removed(Level level, BlockPos pos, BlockState state, boolean moving) {
         if (level.isClientSide || busy || moving) return;
         BlockPos master = findMaster(level, pos, state);
-        if (master != null) unform(level, master, pos);
+        if (master == null) return;
+        // Relocation clears non-entity cells one by one with moving=false. Only an unmoved
+        // master should dismantle its neighbours after the move finishes.
+        if (!state.hasBlockEntity() && level.getBlockEntity(master) instanceof GiantCasingBlockEntity be) {
+            be.pendingBreak = pos.immutable();
+            return;
+        }
+        unform(level, master, pos);
     }
 
     @Nullable

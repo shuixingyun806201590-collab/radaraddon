@@ -39,6 +39,9 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
     final ItemStack[] loaded = new ItemStack[8];
     /** -1 = poll the loader's redstone again; 0 / 1 = trigger off / on. */
     int redstone = -1;
+    /** Source position only. Never copy a pending removal to a reassembled gun. */
+    @Nullable
+    BlockPos pendingBreak;
     /** Server bookkeeping. */
     List<BlockPos> magazine = new ArrayList<>();
     int magazineAge, syncAge, shots;
@@ -99,6 +102,7 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
     }
 
     void setFormed(@Nullable BlockPos masterOffset, @Nullable GiantLayout layout) {
+        pendingBreak = null;
         this.master = masterOffset;
         this.layout = layout;
         if (layout == null) {

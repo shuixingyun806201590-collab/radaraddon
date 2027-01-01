@@ -85,7 +85,9 @@ public class GiantCasingBlock extends Block implements EntityBlock {
     @Override
     public void neighborChanged(BlockState s, Level level, BlockPos pos, Block b, BlockPos from, boolean moving) {
         super.neighborChanged(s, level, pos, b, from, moving);
-        if (level instanceof ServerLevel && s.getValue(FORMED) && ExistingBlockEntities.get(level, pos) instanceof GiantCasingBlockEntity be)
+        if (!(level instanceof ServerLevel server)) return;
+        if (!s.getValue(FORMED)) GiantEvents.recoverOnPower(server, pos);
+        else if (ExistingBlockEntities.get(level, pos) instanceof GiantCasingBlockEntity be)
             GiantMaster.redstoneDirty(level, be.masterPos());
     }
 
