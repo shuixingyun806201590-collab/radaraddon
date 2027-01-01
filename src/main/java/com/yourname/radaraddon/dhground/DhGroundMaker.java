@@ -505,8 +505,14 @@ public final class DhGroundMaker {
 	private int material(WonderMesh mesh, DhGroundTile tile, int x, int z, int i, int j, double step, int base) {
 		var guide = continent.guide();
 		var roads = guide.trunks();
-		if (roads.surfaceY(x, z) != Integer.MIN_VALUE && !roads.bridge(x, z))
-			return roads.rail(x, z) ? DhGroundMaterial.BALLAST : DhGroundMaterial.ASPHALT;
+		// surfaceY already applies the selected segment's half-width. Never paint a flyover
+		// on the ground below it, or a tunnel on the ridge above it.
+		int roadY = roads.surfaceY(x, z);
+		if (roadY != Integer.MIN_VALUE && !roads.bridge(x, z)) {
+			double gap = roadY - DhGroundColours.height(tile,(i+.5)/DhGroundColours.SUB,(j+.5)/DhGroundColours.SUB);
+			if (gap <= 8 && gap >= -12)
+				return roads.rail(x, z) ? DhGroundMaterial.BALLAST : DhGroundMaterial.ASPHALT;
+		}
 		if (mesh != null) {
 			double y = DhGroundColours.height(tile, (i + 0.5) / DhGroundColours.SUB, (j + 0.5) / DhGroundColours.SUB);
 			int rgb = mesh.colour(x, z, y, step);

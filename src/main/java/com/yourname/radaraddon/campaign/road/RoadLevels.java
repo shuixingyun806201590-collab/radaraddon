@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign.road;
 
+import com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -9,7 +10,7 @@ import java.util.Set;
  * RD-8 (user 11-03 "把路口两条路高度不同的台阶也做了"): one edge's columns as its own sections lay them ({@link RoadSection#columns},
  * lowest lateral, ties to the lower section: the answer {@link RoadSection#owners} gives inside the road), so another road can
  * tell at a junction which of the two lays a column, at what height, and whether that section is built yet. One packed long per
- * column ({@link #pack}), 256 per 16x16 chunk, only columns within hw + 3 of the road. Filled lazily: a chunk is completed (every
+ * column ({@link #pack}), 256 per 16x16 chunk, only columns within the road footprint of the road. Filled lazily: a chunk is completed (every
  * section whose footprint can reach it merged) the first time it is asked for, and only junctions ask (callers test the edge's
  * hard mask first), so memory stays with the junctions. Cached per edge in {@link RoadGraph} until invalidate().
  * Top-level (project rule: a data type the server tick path uses is a top-level class).
@@ -38,10 +39,10 @@ final class RoadLevels {
             box[t * 4] = x0; box[t * 4 + 1] = z0; box[t * 4 + 2] = x1; box[t * 4 + 3] = z1;
         }
         reach = RoadSection.columnReach(p);
-        keep = Math.max(6, p.halfWidth + p.shoulders());
+        keep = Math.max(p.v9Bridges ? TrunkBridgeSpan.ROAD_EDGE : 6, p.halfWidth + p.shoulders());
     }
 
-    /** The column's packed entry (y, lateral, kind, laying section), 0 when no section of the edge lays it within hw + 3. */
+    /** The column's packed entry (y, lateral, kind, laying section), 0 when no section of the edge lays it within the road footprint. */
     long get(int x, int z) {
         long k = RoadMask.chunkKey(x, z);
         if (!complete.contains(k)) fill(k, x >> 4, z >> 4);
@@ -95,13 +96,17 @@ final class RoadLevels {
 
     static int edge(long c) { return (int) (c >>> 32); }
 
+    static int deckEdge(byte kind, RoadParams p) {
+        return p.v9Bridges ? TrunkBridgeSpan.ROAD_EDGE : kind == RoadKind.STRAIT ? 6 : 5;
+    }
+
     /** Pavement and shoulders of a ground road; deck and rail columns of a bridge (where its sections lay the road body). */
     static boolean hard(long c, RoadParams p) {
-        return lateral(c) <= (RoadKind.elevated(kind(c)) ? (kind(c) == RoadKind.STRAIT ? 6 : 5) : p.halfWidth + p.shoulders());
+        return lateral(c) <= (RoadKind.elevated(kind(c)) ? deckEdge(kind(c), p) : p.halfWidth + p.shoulders());
     }
 
     static boolean drivable(long c, RoadParams p) {
-        return lateral(c) <= (RoadKind.elevated(kind(c)) ? (kind(c) == RoadKind.STRAIT ? 5 : 4) : p.halfWidth);
+        return lateral(c) <= (RoadKind.elevated(kind(c)) ? deckEdge(kind(c), p) - 1 : p.halfWidth);
     }
 
     /** Which road lays a column several roads' hard widths cover: a drivable column before a shoulder or rail column, then the

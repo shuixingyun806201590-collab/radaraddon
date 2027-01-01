@@ -70,6 +70,7 @@ public class ContinentBridgeKitTest {
     @Test public void decksHaveNoGapsOrDanglingGravelAndTrainsFit() {
         for (TrunkBridgeSpan s : List.of(span(H1,90),span(H2,192),span(H3,72),
                 span(R1,105),span(R2,122),span(R3,128))) {
+            assertEquals(s.rail() ? 9 : 15, 2*s.deckHalfWidth()-1);
             for (int a=0; a<=s.length(); a++) for (int lat=-s.deckHalfWidth(); lat<=s.deckHalfWidth(); lat++) {
                 BridgeMaterial deck = at(s,a,lat,128);
                 assertNotNull("deck "+s.kind()+" / "+a+" / "+lat,deck);
@@ -79,12 +80,7 @@ public class ContinentBridgeKitTest {
                     assertNotNull(kit.get(127));
                 }
                 if (!s.rail()) assertTrue(deck == WHITE || deck == ASPHALT);
-                if (s.kind()==H2 && lat==0 && a>0 && a<s.length() && a%18==0) {
-                    for(int y=129; y<132; y++) assertEquals(POST,kit.get(y));
-                    assertEquals(ROD,kit.get(132));
-                    continue;
-                }
-                for (int y=129; y<=134; y++) assertNull("clearance "+s.kind()+" / "+a+" / "+lat,kit.get(y));
+                for (int y=129; y<=(s.rail()?136:134); y++) assertNull("clearance "+s.kind()+" / "+a+" / "+lat,kit.get(y));
             }
         }
     }
@@ -100,20 +96,20 @@ public class ContinentBridgeKitTest {
         assertNull(at(h,p+11,2,124));
         assertEquals(WHITE,at(h,14,0,128));
         assertEquals(ASPHALT,at(h,17,0,128));
-        assertEquals(GUARD,at(h,12,5,129));
-        assertEquals(WARM,at(h,12,-5,130));
+        assertEquals(GUARD,at(h,12,8,129));
+        assertEquals(WARM,at(h,12,-8,130));
     }
 
     @Test public void dualTowersAreSymmetricAndLeaveSixtyClearBlocksAboveSea() {
         for (int len : new int[]{168,181,256}) {
             var s = span(H2,len);
-            assertEquals(11,2*s.deckHalfWidth()+1);
+            assertEquals(17,2*s.deckHalfWidth()+1);
             assertEquals(168,s.topY());
             int lights = 0;
             for (int a = 0; a <= len; a++) {
-                for(int lat=-9; lat<=9; lat++) if (at(s,a,lat,168)==RED) lights++;
+                for(int lat=-12; lat<=12; lat++) if (at(s,a,lat,168)==RED) lights++;
                 for(int side : new int[]{-1,1}) {
-                    assertEquals(GUARD,at(s,a,5*side,128));
+                    assertEquals(GUARD,at(s,a,8*side,128));
                     assertEquals(a%12==0 ? POLISHED : SLAB,kit.get(129));
                     assertEquals(a%12==0 ? POLISHED : null,kit.get(130));
                 }
@@ -128,15 +124,15 @@ public class ContinentBridgeKitTest {
                 }
                 assertNull(at(s,p,0,91));
                 for(int side:new int[]{-1,1}) {
-                    assertEquals(STEEL,at(s,p,side*9,62));
-                    assertNull(at(s,p+1,side*9,62));
-                    assertEquals(GUARD,at(s,p,side*6,128));
+                    assertEquals(STEEL,at(s,p,side*12,62));
+                    assertNull(at(s,p+1,side*12,62));
+                    assertEquals(GUARD,at(s,p,side*9,128));
                     assertEquals(GLASS,at(s,p,side,167));
                     assertEquals(RED,at(s,p,side,168));
                     for (int dir:new int[]{-1,1}) {
                         int anchors=0;
                         for(int step=2; step<=40; step++)
-                            if (at(s,p+dir*step,side*6,130)==ANCHOR) {
+                            if (at(s,p+dir*step,side*9,130)==ANCHOR) {
                                 assertEquals(10+5*anchors,step);
                                 anchors++;
                             }
@@ -155,7 +151,7 @@ public class ContinentBridgeKitTest {
     @Test public void openStayFansHaveOnlySolidSockets() {
         var s=span(H2,MIN_CABLE_LENGTH);
         int upper=0, lower=0;
-        for (int a=0;a<=s.length();a++) for(int lat=-9;lat<=9;lat++) {
+        for (int a=0;a<=s.length();a++) for(int lat=-12;lat<=12;lat++) {
             at(s,a,lat,128);
             for(int h=2;h<=40;h++) {
                 var m=kit.get(128+h);
@@ -185,7 +181,7 @@ public class ContinentBridgeKitTest {
             for(int tower=0;tower<2;tower++) for(int side:new int[]{-1,1}) for(int i=0;i<7;i++) {
                 int p=s.pierAlong(tower), h=20+3*i;
                 for(int dir=-1;dir<=1;dir++) {
-                    int a=p+dir*(10+i*5), lat=side*(dir==0?towerSide(h)+1:6);
+                    int a=p+dir*(10+i*5), lat=side*(dir==0?towerSide(h)+1:9);
                     int x=s.blockX(a,lat), z=s.blockZ(a,lat);
                     assertEquals(-403+Math.round((a*dx-lat*dz)/len),x);
                     assertEquals(-511+Math.round((a*dz+lat*dx)/len),z);
@@ -201,16 +197,16 @@ public class ContinentBridgeKitTest {
             var s=span(kind,96);
             for (int a=0;a<=96;a++) {
                 assertEquals(s.archY(a),s.archY(96-a));
-                assertEquals(kind==H3 ? POLISHED : CAP,at(s,a,3,s.archY(a)));
+                assertEquals(kind==H3 ? POLISHED : CAP,at(s,a,kind==H3?6:3,s.archY(a)));
                 for(int lat=-4;lat<=4;lat++) {
                     at(s,a,lat,128);
                     assertTrue(kit.lowY()>64);
                 }
             }
-            assertNotNull(at(s,12,3,122));
-            assertNull(at(s,13,3,122));
+            assertNotNull(at(s,12,kind==H3?6:3,122));
+            assertNull(at(s,13,kind==H3?6:3,122));
             assertNull(at(s,13,0,s.archY(13)));
-            assertNotNull(at(s,0,3,s.archY(0)-5));
+            assertNotNull(at(s,0,kind==H3?6:3,s.archY(0)-5));
         }
     }
 
@@ -225,7 +221,7 @@ public class ContinentBridgeKitTest {
                 }
                 int height=7-Math.round(7*(8-Math.abs(8-a%16))/8f);
                 for(int h=1;h<=7;h++)
-                    assertEquals(Math.abs(lat)==s.deckHalfWidth() && (h==7 || h==height) ? CAP : null,kit.get(128+h));
+                    assertEquals(Math.abs(lat)==s.deckHalfWidth() && (a==0 || a==s.length() || h==7 || h==height) ? CAP : null,kit.get(128+h));
             }
         }
     }
@@ -283,17 +279,20 @@ public class ContinentBridgeKitTest {
     @Test public void campaignSectionsShareOneRunAndRespectProtectedTowerCells() {
         var line=road(192);
         var p=new RoadParams();
-        boolean[] deck=new boolean[193];
+        boolean[][] deck=new boolean[193][15];
         int[] lights={0};
         for(int i=0;i<line.sections(RoadSection.SECTION);i++) {
             assertTrue(RoadSection.ops(line,i,p,water(false),0,(x,y,z,op,lat)->{
                 if(op<RoadKind.OP_BRIDGE)return;
                 BridgeMaterial material=BridgeMaterial.at(op-RoadKind.OP_BRIDGE);
-                if(x>=0&&x<=192&&z==0&&y==128) deck[x]=material==WHITE||material==ASPHALT;
+                if(x>=0 && x<=192 && Math.abs(z)<=7) {
+                    if(y==128) deck[x][z+7]=material==WHITE||material==ASPHALT;
+                    if(y>128 && y<=134)fail("campaign bridge obstructed at "+x+","+y+","+z);
+                }
                 if(y==168&&material==RED) lights[0]++;
             }));
         }
-        for(boolean complete:deck)assertTrue(complete);
+        for(boolean[] row:deck) for(boolean complete:row) assertTrue(complete);
         assertEquals(4,lights[0]);
         assertFalse(RoadSection.ops(line,3,p,water(true),0,(x,y,z,op,lat)->fail("partial section")));
     }

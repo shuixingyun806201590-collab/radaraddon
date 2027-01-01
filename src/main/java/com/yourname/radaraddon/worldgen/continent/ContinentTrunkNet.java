@@ -94,12 +94,17 @@ public final class ContinentTrunkNet {
     public TrunkSegment nearest(int x,int z,int radius,boolean rail) {
         int b=bucket(x,z);
         TrunkSegment best=null;
-        double min=(radius+.5)*(radius+.5);
+        double reach=(radius+.5)*(radius+.5),min=reach;
+        boolean covered=false;
         if(b>=0) for(int i=start[b];i<start[b+1];i++) {
             TrunkSegment s=lines.get(refs[i]);
             if(s.rail()!=rail) continue;
             double d=s.distance2(x,z);
-            if(d<min || (d==min && s.span()!=null)) { min=d; best=s; }
+            if(d>reach) continue;
+            boolean inside=d<(s.half()+.5)*(s.half()+.5);
+            if(inside!=covered ? inside : d<min || d==min && s.span()!=null) {
+                min=d; best=s; covered=inside;
+            }
         }
         return best;
     }
@@ -125,7 +130,7 @@ public final class ContinentTrunkNet {
     static boolean paved(TrunkSegment s,int x,int z) {
         return s!=null && s.distance2(x,z)<(s.half()+.5)*(s.half()+.5);
     }
-    public boolean rail(int x,int z) { return paved(nearest(x,z,5,true),x,z); }
+    public boolean rail(int x,int z) { return paved(nearest(x,z,6,true),x,z); }
     public boolean bridge(int x,int z) {
         int b=bucket(x,z);
         if(b>=0) for(int i=start[b];i<start[b+1];i++) {
@@ -136,9 +141,9 @@ public final class ContinentTrunkNet {
     }
 
     public int surfaceY(int x,int z) {
-        TrunkSegment r=nearest(x,z,5,true);
+        TrunkSegment r=nearest(x,z,6,true);
         if(paved(r,x,z)) return r.height(x,z);
-        TrunkSegment s=nearest(x,z,7,false);
+        TrunkSegment s=nearest(x,z,8,false);
         return paved(s,x,z) ? s.height(x,z) : Integer.MIN_VALUE;
     }
 
@@ -154,9 +159,7 @@ public final class ContinentTrunkNet {
 
     double bank(int x,int z,double top) {
         TrunkSegment road=nearest(x,z,32,false),rail=nearest(x,z,32,true);
-        // Keep the natural summit over covered cuts. Elevated decks still occupy the surface mesh.
-        if(paved(rail,x,z) && rail.span()==null && !covered(rail,x,z,top)) return rail.height(x,z);
-        if(paved(road,x,z) && road.span()==null && !covered(road,x,z,top)) return road.height(x,z);
+        // Pier decks and overpasses are separate geometry. Only earthworks change the ground mesh.
         return earthwork(road,rail,x,z,top);
     }
 
@@ -210,7 +213,8 @@ public final class ContinentTrunkNet {
         out.writeInt(lines.size());
         for(TrunkSegment s:lines) {
             out.writeInt(s.x0()); out.writeInt(s.z0()); out.writeInt(s.x1()); out.writeInt(s.z1());
-            out.writeShort(s.y0()); out.writeShort(s.y1()); out.writeInt(s.station());
+            out.writeShort(s.y0()); out.writeShort(s.y1()); // The upper three unused chainage bits preserve the record size and old, untiered lines.
+            out.writeInt(s.station() | s.tier()<<28);
             out.writeBoolean(s.rail());
             out.writeByte(s.span()==null?0:s.span().kind());
             if(s.span()!=null) out.writeShort(s.span().depth());
@@ -223,15 +227,15 @@ public final class ContinentTrunkNet {
         var all=new ArrayList<TrunkSegment>(n);
         for(int i=0;i<n;i++) {
             int x=in.readInt(),z=in.readInt(),u=in.readInt(),v=in.readInt();
-            int a=in.readShort(),b=in.readShort(),phase=in.readInt();
+            int a=in.readShort(),b=in.readShort(),packed=in.readInt(),tier=packed>>>28,phase=packed&0xfffffff;
             boolean rail=in.readBoolean();
             int kind=in.readUnsignedByte(),depth=kind==0?0:in.readUnsignedShort();
             if(Math.abs((long)x)>30000000 || Math.abs((long)z)>30000000 || Math.hypot((double)u-x,(double)v-z)>16384
-                    || (x==u && z==v) || a<1 || b<1 || a>300 || b>300 || phase<0 || kind>6
+                    || (x==u && z==v) || a<1 || b<1 || a>300 || b>300 || tier>4 || tier!=0 && (tier==TrunkSegment.RAIL)!=rail || kind>6
                     || kind!=0 && (a!=b || (kind>=TrunkBridgeSpan.R1)!=rail))
                 throw new IOException("invalid trunk segment "+i);
             var span=kind==0?null:new TrunkBridgeSpan(x,z,u,v,a,depth,kind);
-            all.add(new TrunkSegment(x,z,u,v,a,b,phase,rail,span));
+            all.add(new TrunkSegment(x,z,u,v,a,b,phase,rail,span,tier));
         }
         return new ContinentTrunkNet(all);
     }

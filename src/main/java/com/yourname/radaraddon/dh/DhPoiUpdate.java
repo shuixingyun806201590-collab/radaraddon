@@ -6,6 +6,7 @@ final class DhPoiUpdate {
     long revision = 1, editedAt, nextTry, submittedRevision = -1, submittedAt;
     long attemptedRevision, abandonedRevision = -1;
     int attempts;
+    boolean loadedRoad;
     DhPoiPublishHandle handle;
     DhPoiUpdate(long key, long tick) { this.key = key; editedAt = tick; nextTry = tick + DhPoiUpdates.QUIET_TICKS; }
     void changed(long tick) {

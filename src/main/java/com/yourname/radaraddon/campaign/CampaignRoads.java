@@ -146,6 +146,15 @@ public final class CampaignRoads {
         return BUILDERS[zone];
     }
 
+    /** Do not create a builder, read the journal or plan roads to answer a chunk load. */
+    static boolean builtChunk(int x, int z) {
+        for (CampaignRoadBuilder b : BUILDERS)
+            if (b != null && (b.built.chunkHasRoad(x,z) || b.chart.chunkHasRoad(x,z))) return true;
+        return false;
+    }
+
+    static boolean awaitingRoadIndex() { return preparing != null; }
+
     static CampaignRoadJournal journal(ServerLevel l, int zone) {
         if (JOURNALS[zone] == null) JOURNALS[zone] = new CampaignRoadJournal(zone);
         JOURNALS[zone].load(l);
@@ -668,7 +677,7 @@ public final class CampaignRoads {
             if (!rd.lastRun[z].isEmpty()) sb.append(" | ").append(rd.lastRun[z]);
             sb.append('\n');
         }
-        return sb.toString();
+        return sb.append(CampaignLoadedRoads.status()).append('\n').toString();
     }
 
     static CampaignRoadJob job() { return job; }

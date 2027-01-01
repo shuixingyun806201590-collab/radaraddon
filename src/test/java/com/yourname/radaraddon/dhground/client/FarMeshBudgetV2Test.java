@@ -34,22 +34,41 @@ public class FarMeshBudgetV2Test {
         fail("Missing beam from "+x+","+y+","+z+" to "+u+","+v+","+w);
     }
 
+    @Test public void projectedDeckHasTheSameOutsideEdgesAsItsBlocks() {
+        for(int kind=1;kind<=6;kind++)for(int z:new int[]{0,82}) {
+            var s=new TrunkBridgeSpan(0,0,188,z,108,65,kind);
+            int[] words=strips(s,1000);
+            int width=kind<=3?17:kind!=6 && z!=0?13:11;
+            assertEquals(width,(words[3]>>>24)-201);
+            assertEquals(2*s.deckHalfWidth()+1,width);
+        }
+    }
+
     @Test public void pairedCableTowersKeepOpenCentresAndExactStayAnchors() {
         for(int length:new int[]{164,181,607}) {
             var s=new TrunkBridgeSpan(0,0,length,0,108,65,TrunkBridgeSpan.H2);
             int[] words=strips(s,1000);
-            assertEquals(19*4,words.length);
+            assertEquals(65*4,words.length);
             for(int i=0;i<words.length;i+=4) {
                 assertFalse("no centre pier",words[i]==words[i+1] && (words[i]>>16)==0);
                 assertTrue((short)(words[i+2]>>16)<=4*148);
             }
             for(int tower=0;tower<2;tower++) {
                 int x=s.pierAlong(tower);
-                beam(words,x,134,-3,x,134,3,6,0xbbb9b2);
-                beam(words,x,145,-1,x,145,1,6,0xbbb9b2);
+                beam(words,x,134,-5,x,134,5,8,0xbbb9b2);
+                beam(words,x,145,-3,x,145,3,8,0xbbb9b2);
                 for(int side:new int[]{-1,1}) {
-                    beam(words,x,-64,3*side,x,108,6*side,12,0xbbb9b2);
-                    beam(words,x,108,6*side,x,147,side,8,0xbbb9b2);
+                    for(int dir:new int[]{-1,1})
+                        beam(words,x+dir*10,110,9*side,x+dir*40,110,9*side,6,0xbbb9b2);
+                    beam(words,x,-64,7*side,x,40,7*side,12,0xbbb9b2);
+                    beam(words,x,40,7*side,x,108,10*side,12,0xbbb9b2);
+                    beam(words,x,108,10*side,x,115,10*side,12,0xbbb9b2);
+                    for (int i=0;i<7;i++) {
+                        int h=20+3*i, last=i==0?7:h-3;
+                        beam(words,x,108+last,side*(TrunkBridgeSpan.towerSide(last)+1),
+                                x,108+h,side*(TrunkBridgeSpan.towerSide(h)+1),12,0xbbb9b2);
+                    }
+                    beam(words,x,146,2*side,x,147,side,8,0xbbb9b2);
                     beam(words,x,147,side,x,148,side,4,0xdf4239);
                 }
             }
@@ -63,27 +82,36 @@ public class FarMeshBudgetV2Test {
                 int cx=-251,cz=-143-distance;
                 int[] words=DhGroundStayBatch.build(new TrunkBridgeSpan[]{s},cx,cz).words();
                 assertEquals(60*4,words.length);
-                assertEquals(19*4,strips(s,distance).length);
+                int[] structure=strips(s,distance);
+                assertEquals(65*4,structure.length);
                 int at=0;
                 for(int tower=0;tower<2;tower++) {
                     int p=s.pierAlong(tower);
                     for(int side:new int[]{-1,1})for(int dir:new int[]{-1,1})for(int j=0;j<7;j++) {
                         int h=20+3*j,offset=side*(TrunkBridgeSpan.towerSide(h)+1);
                         int q=p+dir*(10+5*j);
+                        int prev=j==0?7:h-3,from=side*(TrunkBridgeSpan.towerSide(prev)+1);
+                        beam(structure,s.blockX(p,from),s.deckY()+prev,s.blockZ(p,from),
+                                s.blockX(p,offset),s.deckY()+h,s.blockZ(p,offset),12,0xbbb9b2);
+                        if(j==0) {
+                            int last=p+dir*40;
+                            beam(structure,s.blockX(q,9*side),92,s.blockZ(q,9*side),
+                                    s.blockX(last,9*side),92,s.blockZ(last,9*side),6,0xbbb9b2);
+                        }
                         assertEquals(s.blockX(p,offset),cx+(short)words[at]);
                         assertEquals(s.blockZ(p,offset),cz+(words[at]>>16));
-                        assertEquals(s.blockX(q,6*side),cx+(short)words[at+1]);
-                        assertEquals(s.blockZ(q,6*side),cz+(words[at+1]>>16));
+                        assertEquals(s.blockX(q,9*side),cx+(short)words[at+1]);
+                        assertEquals(s.blockZ(q,9*side),cz+(words[at+1]>>16));
                         assertEquals(90+h,(short)words[at+2]);
                         assertEquals(92,words[at+2]>>16);
                         assertEquals(j<<24|0xdbdcda,words[at+3]);
                         at+=4;
                     }
                     for (int side : new int[]{-1,1}) {
-                        assertEquals(s.blockX(p,side*7),cx+(short)words[at]);
-                        assertEquals(s.blockZ(p,side*7),cz+(words[at]>>16));
-                        assertEquals(s.blockX(p,side*4),cx+(short)words[at+1]);
-                        assertEquals(s.blockZ(p,side*4),cz+(words[at+1]>>16));
+                        assertEquals(s.blockX(p,side*10),cx+(short)words[at]);
+                        assertEquals(s.blockZ(p,side*10),cz+(words[at]>>16));
+                        assertEquals(s.blockX(p,side*7),cx+(short)words[at+1]);
+                        assertEquals(s.blockZ(p,side*7),cz+(words[at+1]>>16));
                         assertEquals(90,(short)words[at+2]);
                         assertEquals(22,words[at+2]>>16);
                         assertEquals(7,words[at+3]>>>24);
@@ -119,6 +147,11 @@ public class FarMeshBudgetV2Test {
             var s=new TrunkBridgeSpan(0,0,-90,120,100,45,type);
             int[] words=strips(s,1000);
             int r=s.deckHalfWidth();
+            assertEquals(6,r);
+            for(int q:new int[]{0,s.length()})for(int side:new int[]{-1,1}) {
+                int x=s.blockX(q,r*side),z=s.blockZ(q,r*side);
+                beam(words,x,-64,z,x,107,z,6,0x525960);
+            }
             beam(words,s.blockX(0,r),107,s.blockZ(0,r),s.blockX(12,r),100,s.blockZ(12,r),4,0x525960);
             beam(words,s.blockX(12,r),100,s.blockZ(12,r),s.blockX(24,r),107,s.blockZ(24,r),4,0x525960);
             int p=s.pierAlong(0);
@@ -137,6 +170,8 @@ public class FarMeshBudgetV2Test {
                 }
                 for(int side:new int[]{-1,1}) {
                     int z=side*s.deckHalfWidth();
+                    assertEquals(5,Math.abs(z));
+                    for(int q:new int[]{0,length})beam(words,q,-64,z,q,107,z,6,0x525960);
                     beam(words,0,107,z,length,107,z,4,0x525960);
                     for(int a=0;a<length;a+=8) {
                         int b=Math.min(length,a+8);

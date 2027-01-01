@@ -5,31 +5,18 @@ import static java.lang.Math.*;
 
 /** Temporary station data owned by one guide build. Adjacent alignments share abutments and grade limits. */
 final class TrunkRoute {
-    private final int a,b,last;
-    private final int[] x,z,y,end,depth;
+    final int last,tier;
+    final int[] x,z,y,end,hub;
+    private final int[] depth;
     private final boolean[] water;
-    private static final int PARALLEL = 18, CABLE_OFFSET = 36, TAPER = 4;
-    private final double nx,nz;
-    private final int[] tx,tz;
+    private final java.util.BitSet cables=new java.util.BitSet();
 
-    TrunkRoute(int a,int b,int[] x,int[] z,int[] y,double nx,double nz) {
-        this.a=a; this.b=b; this.x=x; this.z=z; this.y=y;
-        this.nx=nx; this.nz=nz;
+    TrunkRoute(int tier,int[] x,int[] z,int[] y) {
+        this.tier=tier; this.x=x; this.z=z; this.y=y;
         last=x.length-1;
         end=new int[last]; depth=new int[last]; water=new boolean[last];
-        tx=x.clone(); tz=z.clone();
-        ordinaryOffset();
+        hub=new int[last+1];
     }
-
-    private void ordinaryOffset() {
-        for(int i=1;i<last;i++) {
-            tx[i]=x[i]+(int)round(nx*PARALLEL);
-            tz[i]=z[i]+(int)round(nz*PARALLEL);
-        }
-    }
-
-    int railX(int i) {return tx[i];}
-    int railZ(int i) {return tz[i];}
 
     int farBank(int[] wet,int i) {
         int j=i+1;
@@ -37,44 +24,24 @@ final class TrunkRoute {
         return j;
     }
 
-    /** Translate the actual chord, including diagonal bridges. Four 32 m stations ease each
-     * approach back to the ordinary rail offset. Adjacent bridge ramps share their transition. */
-    boolean separate(int[] wet) {
-        ordinaryOffset();
-        int prior=0;
-        double ux=nx*PARALLEL,uz=nz*PARALLEL;
-        for(int i=1;i<last;) {
-            if(wet[i]==0) {i++;continue;}
-            int j=farBank(wet,i);
-            double dx=x[j]-x[i],dz=z[j]-z[i],len=hypot(dx,dz);
-            // Even a shorter diagonal crossing must keep both rail bearings outside
-            // the lower road's flyover zone. A route-wide translation loses width on a bend.
-            boolean cable=round(len)>=TrunkBridgeSpan.MIN_CABLE_LENGTH;
-            if(j<last && (cable || (dx*nz-dz*nx)*PARALLEL<len*17.5)) {
-                int offset=cable?CABLE_OFFSET:PARALLEL;
-                double vx=-dz*offset/len,vz=dx*offset/len;
-                // If two tapers overlap, interpolate directly between the two spans.
-                boolean overlap=prior>0 && i-prior<2*TAPER;
-                int start=overlap?prior:max(i-TAPER,0);
-                for(int k=max(1,start);k<i;k++) {
-                    double t=ContinentShaping.smoothstep(start,i,k);
-                    tx[k]=x[k]+(int)round(vx*t+(1-t)*(overlap?ux:nx*PARALLEL));
-                    tz[k]=z[k]+(int)round(vz*t+(1-t)*(overlap?uz:nz*PARALLEL));
-                }
-                for(int k=i;k<=j;k++) {
-                    tx[k]=x[k]+(int)round(vx);
-                    tz[k]=z[k]+(int)round(vz);
-                }
-                ux=vx;uz=vz;prior=j;
-                for(int k=j+1;k<min(j+TAPER,last);k++) {
-                    double t=ContinentShaping.smoothstep(j,min(j+TAPER,last),k);
-                    tx[k]=x[k]+(int)round(vx*(1-t)+nx*PARALLEL*t);
-                    tz[k]=z[k]+(int)round(vz*(1-t)+nz*PARALLEL*t);
-                }
-            }
-            i=j;
+    int next(int i) { return end[i]==0?i+1:end[i]; }
+
+    // Test the final chord angles after replacing water crossings by straight bridges.
+    boolean smoothRail() {
+        for(int a=0,b=next(0);b<last;a=b,b=next(b)) {
+            int c=next(b);
+            double dx=x[b]-x[a],dz=z[b]-z[a],ux=x[c]-x[b],uz=z[c]-z[b];
+            double one=hypot(dx,dz),two=hypot(ux,uz);
+            if(min(one,two)<1 || (dx*ux+dz*uz)/(one*two)<cos(min(.40,min(one,two)/90))) return false;
         }
-        return prior!=0;
+        return true;
+    }
+
+    void raiseShippingDeck(int i,int level) {
+        cables.set(i);
+        int deck=max(y[i],level+65);
+        depth[i]+=deck-y[i];
+        for(int k=i;k<=end[i];k++) y[k]=deck;
     }
 
     boolean crossings(int[] wet,int[] bottom,boolean[] openWater,WonderLayout wonders) {
@@ -93,9 +60,8 @@ final class TrunkRoute {
             int relief=min(y[i],y[j])-level;
             boolean gorge=relief>=24 && span>=60 && span<=120;
             for(int k=i;k<j;k++) if(openWater[k]) gorge=false;
-            // Only the navigable main span needs shipping clearance. A short rail truss
-            // over a stream shares its road alignment, not a deep-water approach ramp.
-            int clearance=!gorge && span>=TrunkBridgeSpan.MIN_CABLE_LENGTH?65:10;
+            // Only the two globally selected navigation channels receive high approaches.
+            int clearance=tier==TrunkSegment.RURAL?5:10;
             int deck=max(max(y[i],y[j]),level+clearance);
             if(deck>245) return false;
             for(int k=i;k<=j;k++) y[k]=deck;
@@ -107,7 +73,7 @@ final class TrunkRoute {
             if(end[i]!=0 || end[i-1]!=0 || end[i+1]!=0 || end[i+2]!=0
                     || wet[i-1]!=0 || wet[i]!=0 || wet[i+1]!=0 || wet[i+2]!=0) continue;
             int low=min(y[i+1],y[i+2]),h=min(y[i],y[i+3]);
-            if(h-low<24 || hypot(x[i+3]-x[i],z[i+3]-z[i])>120) continue;
+            if(!dryChord(i,wet) || h-low<24 || hypot(x[i+3]-x[i],z[i+3]-z[i])>120) continue;
             end[i]=i+3; depth[i]=h-low;
             h=max(y[i],y[i+3]);
             for(int k=i;k<=i+3;k++)y[k]=h;
@@ -149,7 +115,7 @@ final class TrunkRoute {
     }
 
     boolean dryChord(int i,int[] wet) {
-        for(int k=i-1;k<=i+3;k++) if((wet!=null && wet[k]!=0) || end[k]!=0) return false;
+        for(int k=i-1;k<=i+3;k++) if((wet!=null && wet[k]!=0) || end[k]!=0 || hub[k]!=0) return false;
         for(int k=1;k<=2;k++)
             if(hypot(x[i+k]-x[i]-(x[i+3]-x[i])*k/3.,z[i+k]-z[i]-(z[i+3]-z[i])*k/3.)>2) return false;
         return true;
@@ -160,12 +126,19 @@ final class TrunkRoute {
     }
 
     boolean surveyArch(int i,int[] road,ContinentGuideBuilder.Ground survey) {
-        int[] rail=new int[4];
-        for(int k=0;k<4;k++) rail[k]=survey.top(tx[i+k],tz[i+k]);
-        int drop=min(relief(road,i),relief(rail,0));
-        int deck=max(max(road[i],road[i+3]),max(rail[0],rail[3]));
-        int low=min(min(road[i],road[i+3]),min(rail[0],rail[3]));
+        double len=max(1,hypot(x[i+3]-x[i],z[i+3]-z[i]));
+        int[] shoulder=new int[4];
+        for(int k=0;k<4;k++) shoulder[k]=survey.top(x[i+k]+(int)round((z[i]-z[i+3])*9/len),z[i+k]+(int)round((x[i+3]-x[i])*9/len));
+        int drop=min(relief(road,i),relief(shoulder,0));
+        int deck=max(max(road[i],road[i+3]),max(shoulder[0],shoulder[3]));
+        int low=min(min(road[i],road[i+3]),min(shoulder[0],shoulder[3]));
         if(drop<24 || deck>245 || deck-low>14) return false;
+        if(tier==TrunkSegment.RAIL) {
+            end[i]=i+3;
+            boolean smooth=smoothRail();
+            end[i]=0;
+            if(!smooth) return false;
+        }
         end[i]=i+3;
         depth[i]=drop;
         for(int k=i;k<=i+3;k++) y[k]=deck;
@@ -173,59 +146,61 @@ final class TrunkRoute {
     }
 
     boolean grade(int[] hubs) {
-        y[0]=max(hubs[a],y[0]); y[last]=max(hubs[b],y[last]);
-        for(int i=0;i<last;) {
-            int j=end[i]>0 ? end[i] : i+1;
-            y[j]=max(y[j],y[i]-(end[i]>0?0:3));
-            i=j;
+        for(int i=0;i<=last;i++) if(hub[i]!=0) y[i]=max(hubs[hub[i]],y[i]);
+        gradeLine(y);
+        boolean changed=false;
+        for(int i=0;i<=last;i++) if(hub[i]!=0 && hubs[hub[i]]<y[i]) {
+            hubs[hub[i]]=y[i];
+            changed=true;
         }
-        for(int i=last-1;i>=0;i--) {
-            int j=end[i]>0 ? end[i] : i+1;
-            y[i]=max(y[i],y[j]-(end[i]>0?0:3));
-        }
-        boolean changed=hubs[a]<y[0] || hubs[b]<y[last];
-        hubs[a]=y[0];hubs[b]=y[last];
         return changed;
     }
 
-    void emit(List<TrunkSegment> out,ContinentTrunkNet roads) {
-        boolean rail=roads!=null;
-        int[] ax=x,az=z,h=y;
-        if(rail) {
-            ax=tx;az=tz;h=y.clone();
-            // Check actual projected pavement, including unrelated routes and diagonal approaches.
-            // Raise the two endpoints together. A span is one rigid edge, never two independent ramps.
-            for(int i=0;i<last;) {
-                int j=end[i]>0 ? end[i] : i+1;
-                int n=(int)ceil(hypot(ax[j]-ax[i],az[j]-az[i])/4);
-                for(int k=0;k<=n;k++) {
-                    int u=ax[i]+(ax[j]-ax[i])*k/n,v=az[i]+(az[j]-az[i])*k/n;
-                    var under=roads.nearest(u,v,13,false);
-                    if(under==null) continue;
-                    int floor=under.height(u,v)+11;
-                    h[i]=max(h[i],floor);h[j]=max(h[j],floor);
-                }
-                i=j;
-            }
-            h[0]=max(h[0],y[0]+12);h[last]=max(h[last],y[last]+12);
-            for(int i=0;i<last;) {
-                int j=end[i]>0?end[i]:i+1;
-                h[j]=max(h[j],h[i]-(end[i]>0?0:3));i=j;
-            }
-            for(int i=last-1;i>=0;i--) {
-                int j=end[i]>0?end[i]:i+1;
-                h[i]=max(h[i],h[j]-(end[i]>0?0:3));
-            }
+    private void gradeLine(int[] h) {
+        int limit=tier==TrunkSegment.RAIL?2:3;
+        for(int i=0;i<last;i=next(i)) {
+            int j=next(i);
+            h[j]=max(h[j],h[i]-(end[i]>0?0:limit));
         }
+        for(int i=last-1;i>=0;i--)
+            h[i]=max(h[i],h[next(i)]-(end[i]>0?0:limit));
+    }
+
+    void clearRoads(ContinentTrunkNet roads) {
+        // Check actual projected pavement, including unrelated routes and diagonal approaches.
+        // Raise the two endpoints together. A span is one rigid edge, never two independent ramps.
+        for(int i=0;i<last;) {
+            int j=end[i]>0 ? end[i] : i+1;
+            int n=(int)ceil(hypot(x[j]-x[i],z[j]-z[i])/4);
+            for(int k=0;k<=n;k++) {
+                int u=x[i]+(x[j]-x[i])*k/n,v=z[i]+(z[j]-z[i])*k/n;
+                var under=roads.nearest(u,v,16,false);
+                if(under==null) continue;
+                int floor=under.height(u,v)+11;
+                y[i]=max(y[i],floor);y[j]=max(y[j],floor);
+            }
+            i=j;
+        }
+    }
+
+    void emit(List<TrunkSegment> out) {
+        boolean rail=tier==TrunkSegment.RAIL;
+        int[] h=y;
         int station=0;
         for(int i=0;i<last;) {
+            if(!rail && hub[i]!=0) station=0;
             boolean bridge=end[i]>0;
             int j=bridge?end[i]:i+1;
-            int len=(int)round(hypot(ax[j]-ax[i],az[j]-az[i]));
-            TrunkBridgeSpan span=bridge ? new TrunkBridgeSpan(ax[i],az[i],ax[j],az[j],h[i],depth[i],
-                    TrunkBridgeSpan.classify(rail,len,depth[i],water[i])) : null;
-            out.add(new TrunkSegment(ax[i],az[i],ax[j],az[j],h[i],h[j],station,rail,span));
+            int len=(int)round(hypot(x[j]-x[i],z[j]-z[i]));
+            TrunkBridgeSpan span=bridge ? new TrunkBridgeSpan(x[i],z[i],x[j],z[j],h[i],depth[i],
+                    kind(i,len,rail)) : null;
+            out.add(new TrunkSegment(x[i],z[i],x[j],z[j],h[i],h[j],station,rail,span,tier));
             station+=len;i=j;
         }
+    }
+
+    private int kind(int i,int length,boolean rail) {
+        int type=TrunkBridgeSpan.classify(rail,length,depth[i],water[i]);
+        return type==TrunkBridgeSpan.H2 && !cables.get(i) ? TrunkBridgeSpan.H1 : type;
     }
 }

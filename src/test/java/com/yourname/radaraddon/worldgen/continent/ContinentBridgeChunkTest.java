@@ -75,11 +75,46 @@ public class ContinentBridgeChunkTest {
         assertTrue(TrunkSurface.place(c,g));
         for(int x=16;x<32;x++) {
             int deck=s.height(x,8);
-            assertEquals(deck,ContinentShaping.trunkTop(g,x,8,65),0);
+            assertEquals(65,ContinentShaping.trunkTop(g,x,8,65),0);
+            assertEquals(deck,g.trunks().surfaceY(x,8));
             assertFalse(c.getBlockState(p.set(x,deck,8)).isAir());
             assertFalse(c.getBlockState(p.set(x,deck-2,8)).isAir());
             assertEquals(Math.abs(x-28)>1,c.getBlockState(p.set(x,80,8)).isAir());
             assertTrue(c.getBlockState(p.set(x,80,15)).isAir());
+        }
+    }
+
+    @Test public void wetLowlandPavementRestsOnSolidFillWithNoPiersOrLampPosts() {
+        Blocks.STONE.defaultBlockState().initCache();
+        Blocks.WATER.defaultBlockState().initCache();
+        for(int tier:new int[]{TrunkSegment.HIGHWAY,TrunkSegment.NATIONAL,TrunkSegment.RURAL,TrunkSegment.RAIL}) {
+            boolean rail=tier==TrunkSegment.RAIL;
+            var s=new TrunkSegment(-28,8,36,8,71,71,0,rail,null,tier);
+            var g=TrunkNetworkTest.flat(new ContinentTrunkNet(java.util.List.of(s)));
+            var c=chunk(0,0);
+            var p=new BlockPos.MutableBlockPos();
+            for(int x=0;x<16;x++)for(int z=0;z<16;z++)for(int y=62;y<=66;y++)
+                c.setBlockState(p.set(x,y,z),(y<=63?Blocks.STONE:Blocks.WATER).defaultBlockState(),false);
+            Heightmap.primeHeightmaps(c,java.util.EnumSet.of(Heightmap.Types.OCEAN_FLOOR_WG));
+            assertTrue(TrunkSurface.place(c,g));
+            int half=switch(tier) {
+                case TrunkSegment.HIGHWAY -> 7;
+                case TrunkSegment.NATIONAL -> 5;
+                case TrunkSegment.RURAL -> 2;
+                default -> 4;
+            };
+            for(int x=0;x<16;x++) for(int side=-half;side<=half;side++) {
+                int z=8+side;
+                for(int y=63;y<71;y++) {
+                    var fill=c.getBlockState(p.set(x,y,z));
+                    assertFalse(fill.isAir() || !fill.getFluidState().isEmpty() || fill.is(Blocks.LIGHT_GRAY_CONCRETE));
+                }
+                var surface=tier==TrunkSegment.RURAL ? Blocks.POLISHED_DEEPSLATE :
+                        Math.abs(side)==half ? Blocks.POLISHED_ANDESITE : rail ? Blocks.GRAVEL :
+                        side==0 && (x+28)%12<5 ? Blocks.WHITE_CONCRETE : Blocks.DEEPSLATE_TILES;
+                assertTrue(c.getBlockState(p.set(x,71,z)).is(surface));
+                for(int y=72;y<=77;y++)assertTrue(c.getBlockState(p.set(x,y,z)).isAir());
+            }
         }
     }
 
@@ -221,7 +256,7 @@ public class ContinentBridgeChunkTest {
         for(int tower=0;tower<2;tower++) {
             int p=b.pierAlong(tower);
             for(int a=p-1;a<=p+1;a++) for(int side:new int[]{-1,1}) {
-                for(int lat=6;lat<=8;lat++) for(int h=0;h<=7;h++) solid(parts,project(b,a,lat*side,h));
+                for(int lat=9;lat<=11;lat++) for(int h=0;h<=7;h++) solid(parts,project(b,a,lat*side,h));
                 for(int h=8;h<39;h++) for(int lat=towerSide(h);lat<=towerSide(h)+2;lat++)
                     solid(parts,project(b,a,lat*side,h));
             }
@@ -241,11 +276,11 @@ public class ContinentBridgeChunkTest {
             for(int t=0;t<2;t++) for(int side:new int[]{-1,1}) for(int i=0;i<7;i++) {
                 int h=20+i*3,p=b.pierAlong(t);
                 if(i==0) {
-                    BlockPos base=project(b,p,side*7,0);
+                    BlockPos base=project(b,p,side*10,0);
                     for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) solid(parts,base.offset(x,0,z));
                 }
                 top.add(project(b,p,side*(towerSide(h)+1),h));
-                for(int dir:new int[]{-1,1})foot.add(project(b,p+dir*(10+5*i),6*side,2));
+                for(int dir:new int[]{-1,1})foot.add(project(b,p+dir*(10+5*i),9*side,2));
             }
             assertEquals(28,top.size());
             assertEquals(56,foot.size());
@@ -321,7 +356,62 @@ public class ContinentBridgeChunkTest {
         }
     }
 
-    @Test public void obliqueRailChordsAndTwelveMetreWebsConnectWithoutCornerOnlyContacts() {
+    @Test public void angledApproachAndWideFlyoverMarginCannotClipAPortal() {
+        // At (0,3) the approach is 4.978 m away, the bridge 5.0 m. Only the bridge covers the cell.
+        var b=new TrunkBridgeSpan(0,8,256,8,128,75,R2);
+        var rail=new TrunkSegment(0,8,256,8,128,128,32,true,b,TrunkSegment.RAIL);
+        var approach=new TrunkSegment(-32,5,0,8,125,128,0,true,null,TrunkSegment.RAIL);
+        var highway=new TrunkSegment(-64,-7,64,-7,81,81,0,false,null,TrunkSegment.HIGHWAY);
+        var net=new ContinentTrunkNet(java.util.List.of(highway,approach,rail));
+        assertTrue(approach.distance2(0,3)<rail.distance2(0,3));
+        assertFalse(ContinentTrunkNet.paved(approach,0,3));
+        assertSame(rail,TrunkSurface.bridgeEnd(net,approach,0,3));
+        assertTrue(ContinentTrunkNet.flyover(highway,rail,0,3));
+        assertFalse(ContinentTrunkNet.paved(highway,0,3));
+        var c=chunk(0,0);
+        var p=new BlockPos.MutableBlockPos();
+        Blocks.STONE.defaultBlockState().initCache();
+        for(int x=0;x<16;x++) for(int z=0;z<16;z++) for(int y=40;y<=46;y++)
+            c.setBlockState(p.set(x,y,z),Blocks.STONE.defaultBlockState(),false);
+        assertTrue(TrunkSurface.place(c,TrunkNetworkTest.flat(net)));
+        for(int z:new int[]{3,13}) for(int y=43;y<=135;y++) {
+            assertFalse("portal gap "+z+"/"+y,c.getBlockState(p.set(0,y,z)).isAir());
+            if(y>128) assertTrue(c.getBlockState(p).is(Blocks.POLISHED_DEEPSLATE));
+        }
+    }
+
+    @Test public void aTrueUnderpassKeepsTheUpperTrussWithoutBlockingTheRoadBelow() {
+        var b=new TrunkBridgeSpan(0,8,256,8,128,75,R2);
+        var rail=new TrunkSegment(0,8,256,8,128,128,32,true,b,TrunkSegment.RAIL);
+        var highway=new TrunkSegment(0,-64,0,64,81,81,0,false,null,TrunkSegment.HIGHWAY);
+        var net=new ContinentTrunkNet(java.util.List.of(highway,rail));
+        var c=chunk(0,0);
+        var p=new BlockPos.MutableBlockPos();
+        Blocks.STONE.defaultBlockState().initCache();
+        for(int x=0;x<16;x++) for(int z=0;z<16;z++)
+            c.setBlockState(p.set(x,81,z),Blocks.STONE.defaultBlockState(),false);
+        assertTrue(TrunkSurface.place(c,TrunkNetworkTest.flat(net)));
+        for(int z:new int[]{3,13}) {
+            for(int y=82;y<=126;y++)assertTrue(c.getBlockState(p.set(0,y,z)).isAir());
+            for(int y=128;y<=135;y++)assertTrue(c.getBlockState(p.set(0,y,z)).is(Blocks.POLISHED_DEEPSLATE));
+        }
+    }
+
+    @Test public void railEndPostsCarryTheChordToTheBedOnBothBanks() {
+        for(int kind:new int[]{R1,R2}) {
+            var b=new TrunkBridgeSpan(-16,8,kind==R1?47:107,8,128,75,kind);
+            var parts=generate(b);
+            for(int a:new int[]{0,b.length()}) for(int side:new int[]{-1,1}) {
+                var pos=project(b,a,side*5,0);
+                for(int h=seabed(pos.getX(),pos.getZ())-3;h<=135;h++) solid(parts,pos.atY(h));
+                for(int h=129;h<=135;h++)assertTrue(state(parts,pos.atY(h)).is(Blocks.POLISHED_DEEPSLATE));
+                for(int lat=0;lat<=4;lat++) for(int h=1;h<=8;h++)
+                    assertTrue(state(parts,project(b,a,side*lat,h)).isAir());
+            }
+        }
+    }
+
+    @Test public void obliqueRailChordsAndTwelveMetreWebsShareFacesAtEveryStep() {
         for(var b:new TrunkBridgeSpan[]{
                 new TrunkBridgeSpan(-29,-29,29,29,128,75,R1),
                 new TrunkBridgeSpan(-22,-39,11,31,128,75,R1),
@@ -342,6 +432,7 @@ public class ContinentBridgeChunkTest {
                 int a=(int)Math.round(((x-b.x0())*dx+(z-b.z0())*dz)/length);
                 int lat=side*(int)Math.round(((z-b.z0())*dx-(x-b.x0())*dz)/length);
                 if(a<0||a>b.length()||lat<b.deckHalfWidth()-1||lat>b.deckHalfWidth())continue;
+                boolean post=a<2 || b.length()-a<2;
                 int step=a%24;
                 int diagonal=7-Math.round(7*Math.min(step,24-step)/12f);
                 for(int h=0;h<=7;h++) {
@@ -352,6 +443,10 @@ public class ContinentBridgeChunkTest {
                     if(h==0||h==7) {
                         assertTrue("broken chord "+p,solid);
                         (h==0?bottom:top).add(p);
+                    } else if(post) {
+                        assertTrue("missing end post "+p,solid);
+                        int bed=seabed(x,z);
+                        if(h==1) for(int y=bed-3;y<=b.deckY();y++) solid(parts,p.atY(y));
                     } else if(solid && Math.abs(h-diagonal)>1)fail("closed triangular opening at "+p);
                     if(solid)actual.put(p,a);
                 }
@@ -376,7 +471,7 @@ public class ContinentBridgeChunkTest {
         while(!pending.isEmpty()) {
             var p=pending.remove();
             for(int dx=-1;dx<=1;dx++) for(int dy=-1;dy<=1;dy++) for(int dz=-1;dz<=1;dz++) {
-                if(Math.abs(dx)+Math.abs(dy)+Math.abs(dz)>2)continue;
+                if(Math.abs(dx)+Math.abs(dy)+Math.abs(dz)!=1)continue;
                 var n=p.offset(dx,dy,dz);
                 if(cells.remove(n))pending.add(n);
             }
@@ -419,9 +514,8 @@ public class ContinentBridgeChunkTest {
                     assertFalse(block.is(Blocks.BRICKS));
                     if(lat==0)cells++;
                     if((kind==R1||kind==R2)&&lat==0)assertEquals(ContinentBridgeKit.state(BridgeMaterial.CAP),block);
-                    boolean light=kind==H2 && lat==0 && along>0 && along<s.length() && along%18==0;
-                    int clearance=kind==R1||kind==R2?s.deckHalfWidth()-1:s.deckHalfWidth();
-                    if(Math.abs(lat)<clearance && !light)for(int y=129;y<=134;y++)
+                    int clearance=s.rail()?5:8;
+                    if(Math.abs(lat)<clearance)for(int y=129;y<=(s.rail()?136:134);y++)
                         assertTrue(part.getBlockState(new BlockPos(x,y,z)).isAir());
                 }
             }

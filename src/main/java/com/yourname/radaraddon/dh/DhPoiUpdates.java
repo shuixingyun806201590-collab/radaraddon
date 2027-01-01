@@ -9,6 +9,30 @@ final class DhPoiUpdates {
     private final LinkedHashMap<Long, DhPoiUpdate> edits = new LinkedHashMap<>();
     long submittedUnconfirmed, failed, dropped;
 
+    /** A late watch may see a road before a native viewer lease exists. Use the
+     * same revision/quiet period, reserving room for live construction edits. */
+    boolean road(int x, int z, long tick, boolean edited) {
+        long key = key(x, z);
+        DhPoiUpdate old = edits.get(key);
+        if (old == null) {
+            if (edits.size() >= CAPACITY * 3 / 4) return false;
+            edits.put(key, old = new DhPoiUpdate(key, tick));
+        } else if (edited && old.editedAt!=tick) old.changed(tick);
+        old.loadedRoad = true;
+        return true;
+    }
+
+    boolean hasRoads() {
+        for (DhPoiUpdate edit : edits.values()) if (edit.loadedRoad) return true;
+        return false;
+    }
+
+    void roadUnloaded(int x, int z) {
+        long key=key(x,z);
+        DhPoiUpdate edit=edits.get(key);
+        if(edit!=null && edit.loadedRoad)edits.remove(key);
+    }
+
     void changed(int x, int z, long tick) {
         long key = key(x, z);
         DhPoiUpdate old = edits.get(key);

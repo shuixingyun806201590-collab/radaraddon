@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.dhground.DhGroundColours;
+import com.yourname.radaraddon.dhground.DhGroundMaterial;
 import com.yourname.radaraddon.dhground.DhGroundTile;
 import com.yourname.radaraddon.dhground.DhGroundWater;
 import java.util.Arrays;
@@ -128,12 +129,19 @@ final class DhGroundForest {
             if (index < t.palette.length) id = t.palette[index];
             kind = DhGroundColours.kind(t.colours, p);
         }
-        if (kind != DhGroundColours.GROUND && kind != DhGroundColours.SNOW) return false;
+        // V9's second material plane distinguishes meadow, moss and woodland even
+        // where the first plane says plains. Roads, exposed rock and water stay clear.
+        boolean canopy = kind == DhGroundMaterial.LEAF || kind == DhGroundMaterial.CANOPY
+                || kind == DhGroundMaterial.NEEDLES || kind == DhGroundMaterial.AZALEA;
+        boolean meadow = kind == DhGroundMaterial.GRASS || kind == DhGroundMaterial.MOSS
+                || kind == DhGroundMaterial.BLUE_FLOWERS || kind == DhGroundMaterial.YELLOW_FLOWERS
+                || kind == DhGroundMaterial.HEATHER;
+        if (!canopy && !meadow && kind != DhGroundColours.GROUND && kind != DhGroundColours.SNOW) return false;
         DhGroundLook look = id < 0 ? null : looks.apply(id);
         if (look == null && id >= 0) missing = true;
-        if (look == null && !leaves) return false;
+        if (look == null && !leaves && !canopy && !meadow) return false;
         if (look == null) look = DhGroundLook.UNKNOWN;
-        boolean woods = look.lift > 0, snow = kind == DhGroundColours.SNOW || "SNOW".equals(look.material);
+        boolean woods = canopy || look.lift > 0, snow = kind == DhGroundColours.SNOW || "SNOW".equals(look.material);
         if (!leaves && !woods && (snow || !"GRASS".equals(look.material))) return false;
 
         int y = t.height(i, j);
@@ -148,7 +156,10 @@ final class DhGroundForest {
         boolean ridge = y > t.sea + 14 && rise > cell * 0.045 && 4 * y - w - e - n - s >= 0;
         // Share the palette's 400 m clearings and copses. Outside those, keep flat pasture open.
         double patch = DhGroundPalette.noise(x, z, 400, 16);
-        double density = leaves ? 1 : woods && patch > -0.45 ? 0.86 : bank ? 0.52 : ridge ? 0.34 : patch > 0.55 ? 0.4 : 0;
+        // A low floor gives even a flat 400 m clearing a few isolated groups. Retain
+        // broad openings and put the bulk of the crowns on the darker woodland patches.
+        double density = leaves ? 1 : woods && patch > -0.45 ? 0.86 : bank ? 0.52 : ridge ? 0.34
+                : patch > 0.55 ? 0.4 : patch > 0.18 ? 0.2 : 0.05;
         long bits = hash(x, z, 91);
         // Build out both sides of selected groups, even where the next sample
         // just misses the ridge. Leave isolated grassland candidates sparse.

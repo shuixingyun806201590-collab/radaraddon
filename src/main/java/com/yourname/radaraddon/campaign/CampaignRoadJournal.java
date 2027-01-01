@@ -320,7 +320,7 @@ final class CampaignRoadJournal {
             removeRow(k);
             dirty = true;
             if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
-            if (l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) CampaignFarPreparation.changed(l, p.getX() >> 4, p.getZ() >> 4);
+            CampaignFarPreparation.roadBlock(l, p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             wake(l, p, want);
         }
         return n;
@@ -370,7 +370,7 @@ final class CampaignRoadJournal {
             removeRow(k);
             dirty = true;
             if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) continue;   // somebody changed it since: theirs now
-            if (l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) CampaignFarPreparation.changed(l, p.getX() >> 4, p.getZ() >> 4);
+            CampaignFarPreparation.roadBlock(l, p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             wake(l, p, want);
         }
         return n;
@@ -389,7 +389,7 @@ final class CampaignRoadJournal {
         removeRow(k);
         dirty = true;
         if (CampaignVillages.owns(l, p) || mine == null || want == null || cur.getBlock() != mine.getBlock()) return false;
-        if (l.setBlock(p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) CampaignFarPreparation.changed(l, p.getX() >> 4, p.getZ() >> 4);
+        CampaignFarPreparation.roadBlock(l, p, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
         wake(l, p, want);
         return true;
     }

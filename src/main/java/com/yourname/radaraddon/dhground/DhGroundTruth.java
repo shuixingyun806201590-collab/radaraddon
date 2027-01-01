@@ -124,7 +124,7 @@ public final class DhGroundTruth {
 				if (chunk == null) continue;
 				samples++;
 				samplesTick++;
-				out[si * side + sj] = sample(level, chunk, at, x, z, sea);
+				out[si * side + sj] = sample(level, chunk, at, x, z, sea, t, si, sj);
 			}
 			if (spentTick + System.nanoTime() - t0 >= BUDGET_NS || samplesTick >= SAMPLES_TICK || c0r != 0 && cpuTick + CPU.getCurrentThreadCpuTime() - c0r >= CPU_BUDGET_NS) {
 				// (over the budget part way: what was read is kept, the rest waits; counted)
@@ -147,7 +147,7 @@ public final class DhGroundTruth {
 		return false;
 	}
 
-	private static int sample(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos at, int x, int z, int sea) {
+	private static int sample(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos at, int x, int z, int sea, DhGroundTile tile, int i, int j) {
 		int lx = x & 15, lz = z & 15;
 		// (ChunkAccess.getHeight is the top block itself, the first free one less one; truth6b: read one under the top, dirt
 		// under grass and snow, a snow layer never found)
@@ -155,6 +155,8 @@ public final class DhGroundTruth {
 		if (top < sea - 1) return 0;
 		at.set(x, top, z);
 		BlockState s = chunk.getBlockState(at);
+		if (DhGroundTruthHeights.built(s) && top > DhGroundColours.height(tile,
+				(i+.5)/DhGroundColours.SUB, (j+.5)/DhGroundColours.SUB) + 8) return 0;
 		// (open water: so marked, that a frozen sea's rule (floes) does not ice it where the world has it open)
 		if (!s.getFluidState().isEmpty()) return s.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? DhGroundTile.TRUTH_RGB | MapColor.WATER.col : 0;
 		int leavesTop = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, lx, lz);

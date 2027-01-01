@@ -1,27 +1,35 @@
 package com.yourname.radaraddon.worldgen.continent;
 
+import com.yourname.radaraddon.worldgen.continent.TrunkPathfinder.Point;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.SplittableRandom;
+import static com.yourname.radaraddon.worldgen.continent.TrunkSegment.*;
 import static java.lang.Math.*;
 
-/** One survey of the finished hydrology. Route costs use guide samples. Only shortlisted dry cuts need raw height columns. */
+/** One survey of the finished hydrology, independent of chunk order and campaign activation. */
 final class TrunkPlanner {
-    private static final int STEP=32, HUB=2048, SIDE=19, BAND=2*SIDE+1;
+    private record Tap(TrunkRoute road,int index) {
+        Point at() { return new Point(road.x[index],road.z[index]); }
+    }
+    private record Channel(TrunkRoute road,int i,int width,int level,TrunkSegment line) {}
     private final ContinentGuide g;
     private final WonderLayout wonders;
     private final double[] water=new double[6];
     private final List<TrunkRoute> routes=new ArrayList<>();
-
+    private final List<TrunkSegment> crossings=new ArrayList<>();
+    private final List<Tap> taps=new ArrayList<>();
+    private final TrunkPathfinder terrain;
     private final ContinentGuideBuilder.Ground survey;
-    private static final int MAX_COLUMNS=1024;
+    private int hubs;
+    private ContinentTrunkNet roadIndex;
 
     private TrunkPlanner(ContinentGuide guide, ContinentGuideBuilder.Ground survey) {
         g=guide;
         this.survey=survey;
-        // Select the same cores as the published guide, without caching this provisional layout
-        // or selecting lookout sites before the alignments exist.
         wonders=new WonderLayout(guide,true);
+        terrain=new TrunkPathfinder(g,wonders,survey);
     }
 
     static ContinentTrunkNet plan(ContinentGuide guide) { return plan(guide,null); }
@@ -31,60 +39,336 @@ final class TrunkPlanner {
     }
 
     private ContinentTrunkNet build() {
-        int cols=(int)ceil(g.nx*g.cell/HUB), rows=(int)ceil(g.nz*g.cell/HUB);
-        int n=cols*rows;
-        int[] x=new int[n],z=new int[n],h=new int[n],group=new int[n];
-        int count=0;
-        for(int i=0;i<n;i++) {
-            int cx=(int)g.x0+i%cols*HUB+HUB/2,cz=(int)g.z0+i/cols*HUB+HUB/2;
-            double best=Double.POSITIVE_INFINITY;
-            // One hub per occupied basin. Prefer gentle land and dry estuary approaches.
-            for(int b=-768;b<=768;b+=128) for(int a=-768;a<=768;a+=128) {
-                int u=cx+a,v=cz+b;
-                double coast=g.coast(u,v);
-                if(coast<176 || wonders.at(u,v,176)!=null || g.water(u,v,water)) continue;
-                double cost=hypot(a,b)+9*g.lift(u,v)-min(90,g.erosion(u,v)*180)
-                        +max(0,abs(coast-260)-150)*.015;
-                if(cost<best) {
-                    best=cost; x[i]=u; z[i]=v; h[i]=land(u,v);
-                }
-            }
-            if(h[i]!=0) { group[i]=i; count++; }
-        }
-        if(count<2) return ContinentTrunkNet.EMPTY;
-
-        // Connect adjacent basins first. Retain loops so one closed crossing does not isolate a coast.
-        for(int i=0;i<n;i++) if(h[i]>0) {
-            if(i%cols!=0 && h[i-1]!=0 && connect(x,z,i-1,i)) join(group,i-1,i);
-            if(i>=cols && h[i-cols]!=0 && connect(x,z,i-cols,i)) join(group,i-cols,i);
-        }
-        // A peninsula or island can leave a gap in the lattice. Join components by the shortest valid link.
-        boolean[] blocked=new boolean[n];
-        for(;;) {
-            int a=-1,b=-1;
-            double best=12000;
-            for(int i=0;i<n;i++) if(h[i]!=0 && !blocked[i])
-                for(int k=0;k<n;k++) if(h[k]!=0 && group[k]!=group[i]) {
-                    double r=hypot(x[k]-x[i],z[k]-z[i]);
-                    if(r<best) {a=i;b=k;best=r;}
-                }
-            if(a<0) break;
-            if(connect(x,z,a,b)) join(group,a,b);
-            else blocked[a]=true;
-        }
+        List<Point> ring=coast();
+        closeRing(ring);
+        int n=ring.size();
+        if(n<3) return ContinentTrunkNet.EMPTY;
+        hubs=n;
+        connector(axis(ring,n/12),axis(ring,n/3));
+        branches(ring);
+        // A port-to-port spine and shorter terminal lines, never a translated copy of every road.
+        var alignments=new ArrayList<TrunkSegment>();
+        for(TrunkRoute r:routes) r.emit(alignments);
+        roadIndex=new ContinentTrunkNet(alignments);
+        rail(ring);
         if(survey!=null) surveyCuts();
-        // Share the highest necessary approach at each junction before interpolating either mode.
+        chooseChannels();
+        int[] grades=new int[hubs+1];
         for(int pass=0;pass<=routes.size();pass++) {
             boolean raised=false;
-            for(TrunkRoute r:routes) raised|=r.grade(h);
+            for(TrunkRoute r:routes) raised|=r.grade(grades);
             if(!raised) break;
         }
         var segments=new ArrayList<TrunkSegment>();
-        for(TrunkRoute r:routes) r.emit(segments,null);
+        for(TrunkRoute r:routes) if(r.tier!=RAIL) r.emit(segments);
         ContinentTrunkNet roads=new ContinentTrunkNet(segments);
-        for(TrunkRoute r:routes) r.emit(segments,roads);
+        for(TrunkRoute r:routes) if(r.tier==RAIL) r.clearRoads(roads);
+        for(int pass=0;pass<4;pass++) for(TrunkRoute r:routes) if(r.tier==RAIL) r.grade(grades);
+        for(TrunkRoute r:routes) if(r.tier==RAIL) r.emit(segments);
         protectCables(segments);
         return new ContinentTrunkNet(segments);
+    }
+
+    /** A failed coastal leg must not leave two dead ends. Bypass the unsuitable gate and
+     * replan the closure from the previous bank, discarding all provisional discounts. */
+    private void closeRing(List<Point> ring) {
+        for(int attempt=0;attempt<8 && ring.size()>=3;attempt++) {
+            routes.clear(); taps.clear(); crossings.clear(); terrain.reset();
+            int i=0;
+            while(i<ring.size()-1) {
+                TrunkRoute r=connect(ring.get(i),ring.get(i+1),HIGHWAY);
+                if(r==null) { ring.remove(i+1); continue; }
+                r.hub[0]=i+1;
+                r.hub[r.last]=i+2;
+                i++;
+            }
+            if(i<2) break;
+            TrunkRoute last=connect(ring.get(i),ring.get(0),HIGHWAY);
+            if(last!=null) {
+                last.hub[0]=i+1;
+                last.hub[last.last]=1;
+                return;
+            }
+            ring.remove(i);
+        }
+        ring.clear();
+    }
+
+    private void connector(TrunkRoute a,TrunkRoute b) {
+        if(a==null || b==null) return;
+        for(int k=0;k<8;k++) {
+            Tap one=interior(a,.38+.08*(k%4)),two=interior(b,.65-.13*(k/2));
+            if(one==null || two==null || one.at().distance(two.at())<=320) continue;
+            TrunkRoute link=connect(one.at(),two.at(),NATIONAL);
+            if(link==null) continue;
+            link.hub[0]=hub(one);
+            link.hub[link.last]=hub(two);
+            return;
+        }
+    }
+
+    private boolean dry(int x,int z) {
+        return g.coast(x,z)>96 && wonders.at(x,z,188)==null && !g.water(x,z,water);
+    }
+
+    private List<Point> coast() {
+        var rim=terrain.shoreline();
+        var coast=new ArrayList<Point>();
+        int advance=max(1,rim.size()/160);
+        for(int i=0;i<rim.size();i+=advance) {
+            Point base=rim.get(i);
+            if(coast.stream().anyMatch(q->q.distance(base)<1450)) continue;
+            double best=Double.POSITIVE_INFINITY;
+            Point next=null;
+            for(int dz=-700;dz<=700;dz+=100) for(int dx=-700;dx<=700;dx+=100) {
+                int u=base.x()+dx,v=base.z()+dz;
+                if(!dry(u,v)) continue;
+                double d=hypot(dx,dz)+abs(g.coast(u,v)-450)*.85+16*max(0,terrain.land(u,v)-80);
+                if(d<best) { best=d; next=new Point(u,v); }
+            }
+            if(next==null) continue;
+            boolean close=false;
+            for(Point q:coast) if(q.distance(next)<1100) { close=true;break; }
+            if(!close) coast.add(next);
+        }
+        return coast;
+    }
+
+    private TrunkRoute axis(List<Point> ring,int i) {
+        for(int offset=0;offset<min(6,ring.size()/4+1);offset++) {
+            int a=(i+offset)%ring.size(),b=(a+ring.size()/2)%ring.size();
+            TrunkRoute r=connect(ring.get(a),ring.get(b),NATIONAL);
+            if(r!=null) { r.hub[0]=a+1; r.hub[r.last]=b+1; return r; }
+        }
+        return null;
+    }
+
+    private void rail(List<Point> ring) {
+        int n=ring.size();
+        TrunkRoute trunk=null;
+        for(int k=0;k<4 && trunk==null;k++)
+            trunk=connect(port(ring.get(n/6)),port(ring.get((n*2/3+k)%n)),RAIL);
+        if(trunk==null || trunk.last<60) return;
+        terrain.mark(trunk);
+        if(n>=9) spur(trunk,.68,ring,n*5/6);
+        if(n>=15) spur(trunk,.32,ring,n/3);
+    }
+
+    private Point port(Point gate) {
+        Point best=gate;
+        double score=Double.POSITIVE_INFINITY;
+        for(int i=-4;i<=4;i++) for(int j=-4;j<=4;j++) {
+            int x=gate.x()+i*96,z=gate.z()+j*96;
+            if(!dry(x,z) || roadIndex.nearest(x,z,36,false)!=null) continue;
+            double d=abs(g.coast(x,z)-170)+12*max(0,terrain.land(x,z)-76)+24*hypot(i,j);
+            if(d<score) {score=d;best=new Point(x,z);}
+        }
+        return best;
+    }
+
+    /** Tangential turnouts share their grade with the trunk. Reject sharp joins even at a port. */
+    private void spur(TrunkRoute trunk,double fraction,List<Point> ring,int terminal) {
+        for(int k=0;k<12;k++) {
+            int i=(int)round(trunk.last*(fraction+.025*(k%4-2)));
+            if(i<6 || i+6>=trunk.last || !trunk.dryChord(i-1,null)) continue;
+            var tap=new Tap(trunk,i);
+            Point at=tap.at(),target=port(ring.get((terminal+k/4)%ring.size()));
+            if(!dry(at.x(),at.z()) || roadIndex.nearest(at.x(),at.z(),36,false)!=null) continue;
+            double dx=trunk.x[i+1]-trunk.x[i-1],dz=trunk.z[i+1]-trunk.z[i-1];
+            double sign=dx*(target.x()-at.x())+dz*(target.z()-at.z())<0?-1:1;
+            Point lead=new Point(at.x()+(int)round(sign*dx*5),at.z()+(int)round(sign*dz*5));
+            if(!dry(lead.x(),lead.z())) continue;
+            var path=terrain.route(lead,target,RAIL);
+            if(path.isEmpty()) continue;
+            var branch=new ArrayList<Point>();
+            branch.add(at);
+            branch.addAll(path);
+            TrunkRoute r=align(branch,RAIL);
+            if(r==null) continue;
+            double u=r.x[1]-r.x[0],v=r.z[1]-r.z[0];
+            if(sign*(u*dx+v*dz)<.963*hypot(u,v)*hypot(dx,dz)) {
+                routes.remove(routes.size()-1);
+                continue;
+            }
+            r.hub[0]=hub(tap);
+            terrain.mark(r);
+            return;
+        }
+    }
+
+    private boolean openEnds(TrunkRoute r) {
+        for(int i=0;i<r.last;i=r.next(i)) if(r.end[i]!=0) {
+            int j=r.end[i];
+            if(roadIndex.nearest(r.x[i],r.z[i],20,false)!=null ||
+               roadIndex.nearest(r.x[j],r.z[j],20,false)!=null) return false;
+        }
+        return true;
+    }
+
+    private int hub(Tap t) {
+        if(t.road.hub[t.index]==0) t.road.hub[t.index]=++hubs;
+        return t.road.hub[t.index];
+    }
+
+    private Tap interior(TrunkRoute r,double fraction) {
+        Tap result=null;
+        for(Tap t:taps) if(t.road==r &&
+                (result==null || abs(t.index-r.last*fraction)<abs(result.index-r.last*fraction))) result=t;
+        return result;
+    }
+
+    private void branches(List<Point> ring) {
+        var random=new SplittableRandom(g.seed);
+        var sites=new ArrayList<Point>();
+        // Select separated farm, valley and headland sites without axial neighbours or grid jitter.
+        int budget=min(380,max(10,(int)(g.nx*g.cell*g.nz*g.cell/2_450_000)));
+        for(int k=0;k<budget*15 && sites.size()<budget;k++) {
+            int x=(int)(g.x0+random.nextDouble()*g.nx*g.cell),z=(int)(g.z0+random.nextDouble()*g.nz*g.cell);
+            if(!dry(x,z) || !terrain.mainland(x,z) || terrain.land(x,z)>113 || g.lift(x,z)>28) continue;
+            Point p=new Point(x,z);
+            if(sites.stream().anyMatch(q->q.distance(p)<810)) continue;
+            if(ring.stream().anyMatch(q->q.distance(p)<520)) continue;
+            sites.add(p);
+        }
+        // Grow from the nearest connected branch. Reusing a station makes a true tee in the saved graph.
+        double[] dist=new double[sites.size()];
+        java.util.Arrays.fill(dist,Double.POSITIVE_INFINITY);
+        Tap[] near=new Tap[sites.size()];
+        int first=0;
+        for(;;) {
+            int pick=-1;
+            for(int i=0;i<sites.size();i++) if(dist[i]>0) {
+                Point p=sites.get(i);
+                for(int j=first;j<taps.size();j++) {
+                    Tap t=taps.get(j);
+                    double d=hypot(t.road.x[t.index]-p.x(),t.road.z[t.index]-p.z());
+                    if(d<dist[i]) {dist[i]=d;near[i]=t;}
+                }
+                if(near[i]!=null && (pick<0 || dist[i]<dist[pick])) pick=i;
+            }
+            if(pick<0) break;
+            first=taps.size();
+            Tap t=near[pick];
+            Point p=sites.get(pick);
+            if(dist[pick]>=365 && dist[pick]<=5500) {
+                boolean headland=t.road.tier==HIGHWAY && g.coast(p.x(),p.z())<310 && dist[pick]>1350;
+                TrunkRoute r=connect(t.at(),p,headland?HIGHWAY:RURAL);
+                if(r!=null) r.hub[0]=hub(t);
+            }
+            dist[pick]=0;
+        }
+    }
+
+    private TrunkRoute connect(Point a,Point b,int tier) {
+        if(a.distance(b)<128) return null;
+        return align(terrain.route(a,b,tier),tier);
+    }
+
+    private TrunkRoute align(List<Point> path,int tier) {
+        if(path.isEmpty()) return null;
+        for(int radius:tier==RAIL?new int[]{8,12,18,24}:new int[]{4,2,1}) {
+            int[][] coords=TrunkPathfinder.smooth(path,radius);
+            int[] x=coords[0],z=coords[1],y=new int[x.length];
+            int n=x.length-1;
+            boolean clear=true;
+            for(int i=0;i<=n;i++) {
+                if(wonders.at(x[i],z[i],48)!=null || i>0 && x[i]==x[i-1] && z[i]==z[i-1]) {clear=false;break;}
+                y[i]=terrain.formation(x[i],z[i]);
+            }
+            if(!clear) continue;
+            TrunkRoute r=new TrunkRoute(tier,x,z,y);
+            int[] wet=new int[n],bottom=new int[n];
+            boolean[] open=new boolean[n];
+            for(int i=0;i<n;i++) {
+                bottom[i]=y[i];
+                for(int k=0;k<=8;k++) {
+                    int u=x[i]+(x[i+1]-x[i])*k/8,v=z[i]+(z[i+1]-z[i])*k/8;
+                    if(g.coast(u,v)<7) {open[i]=true;wet[i]=max(63,wet[i]);bottom[i]=min(40,bottom[i]);}
+                    if(g.nearWater(u,v) && g.water(u,v,water) && water[0]<7) {
+                        open[i]|=water[5]!=1;
+                        wet[i]=max(wet[i],(int)water[2]);
+                        bottom[i]=min(bottom[i],(int)floor(water[1]));
+                    }
+                }
+            }
+            if(!r.crossings(wet,bottom,open,wonders) || tier==RAIL && (!r.smoothRail() || !openEnds(r))) continue;
+            if(tier==RURAL && overWater(r,open)) continue;
+            if(tier==HIGHWAY && longCauseway(r)) continue;
+            if(tier!=RAIL && !reserveCrossings(r)) continue;
+            if(survey!=null) r.markDry(g,wet);
+            routes.add(r);
+            if(tier!=RAIL) {
+                terrain.mark(r);
+                for(int i=0;i<=n;i+=4) {
+                    if(i<4 || i<n && (wet[i-1]!=0 || wet[i]!=0) || !dry(x[i],z[i])) continue;
+                    if(i>=3 && i<n && !r.dryChord(i-3,null)) continue;
+                    taps.add(new Tap(r,i));
+                }
+                if(tier==RURAL) taps.add(new Tap(r,n));
+            }
+            return r;
+        }
+        return null;
+    }
+
+    private boolean reserveCrossings(TrunkRoute r) {
+        int start=crossings.size();
+        for(int i=0;i<r.last;i=r.next(i)) if(r.end[i]!=0) {
+            int j=r.end[i];
+            var span=new TrunkSegment(r.x[i],r.z[i],r.x[j],r.z[j],r.y[i],r.y[j],0,false,null);
+            for(int k=0;k<start;k++) if(conflicts(crossings.get(k),span)) {
+                crossings.subList(start,crossings.size()).clear();
+                return false;
+            }
+            crossings.add(span);
+        }
+        return true;
+    }
+
+    private static boolean longCauseway(TrunkRoute r) {
+        for(int i=0;i<r.last;i=r.next(i)) if(r.next(i)-i>30) return true;
+        return false;
+    }
+
+    private static boolean overWater(TrunkRoute r,boolean[] open) {
+        for(int i=0;i<r.last;i=r.next(i)) {
+            if(r.next(i)-i>10) return true;
+            for(int j=i;j<r.next(i);j++) if(open[j]) return true;
+        }
+        return false;
+    }
+
+    /** Rank contiguous navigable water along the final chord, never the length of dry approaches. */
+    private void chooseChannels() {
+        var candidates=new ArrayList<Channel>();
+        var rail=new ArrayList<TrunkSegment>();
+        for(TrunkRoute r:routes) for(int i=0;i<r.last;i=r.next(i)) {
+            int j=r.next(i);
+            if(r.tier==RURAL || r.tier!=RAIL && r.end[i]==0) continue;
+            var line=new TrunkSegment(r.x[i],r.z[i],r.x[j],r.z[j],r.y[i],r.y[j],0,r.tier==RAIL,null);
+            if(r.tier==RAIL) {rail.add(line);continue;}
+            int len=(int)round(hypot(r.x[j]-r.x[i],r.z[j]-r.z[i]));
+            if(len<TrunkBridgeSpan.MIN_CABLE_LENGTH) continue;
+            int wet=0,width=0,level=63;
+            for(int k=0;k<len;k++) {
+                int x=r.x[i]+(r.x[j]-r.x[i])*k/len,z=r.z[i]+(r.z[j]-r.z[i])*k/len;
+                boolean ocean=g.coast(x,z)<0;
+                boolean mouth=g.water(x,z,water) && water[0]<0 && water[5]==1 && water[2]<=66;
+                if(mouth) level=max(level,(int)water[2]);
+                wet=ocean||mouth ? wet+1 : 0;
+                width=max(width,wet);
+            }
+            if(width>=80) candidates.add(new Channel(r,i,width,level,line));
+        }
+        candidates.sort(Comparator.comparingInt(Channel::width).reversed());
+        Channel first=null;
+        for(Channel c:candidates) {
+            if(rail.stream().anyMatch(q->conflicts(c.line,q))) continue;
+            if(first!=null && first.line.distance2(c.line.x0(),c.line.z0())<1800*1800) continue;
+            c.road.raiseShippingDeck(c.i,c.level);
+            if(first!=null) break;
+            first=c;
+        }
     }
 
     /** Exact 2D clearance after projecting every route, including rails of unrelated corridors. */
@@ -101,7 +385,7 @@ final class TrunkPlanner {
             if(safe) continue;
             // Keep the existing grade, navigation clearance and approaches. Only the superstructure changes.
             TrunkBridgeSpan plain=new TrunkBridgeSpan(s.x0(),s.z0(),s.x1(),s.z1(),s.y0(),span.depth(),TrunkBridgeSpan.H1);
-            lines.set(i,new TrunkSegment(s.x0(),s.z0(),s.x1(),s.z1(),s.y0(),s.y1(),s.station(),false,plain));
+            lines.set(i,new TrunkSegment(s.x0(),s.z0(),s.x1(),s.z1(),s.y0(),s.y1(),s.station(),false,plain,s.tier()));
         }
     }
 
@@ -118,95 +402,8 @@ final class TrunkPlanner {
         return side(a,b.x0(),b.z0())*side(a,b.x1(),b.z1())<0 && side(b,a.x0(),a.z0())*side(b,a.x1(),a.z1())<0;
     }
 
-    private static void join(int[] group,int a,int b) {
-        int from=group[b],to=group[a];
-        if(from!=to) for(int i=0;i<group.length;i++) if(group[i]==from) group[i]=to;
-    }
-
-    private int land(int x,int z) {
-        double inland=ContinentShaping.smoothstep(0,3000,g.coast(x,z));
-        return (int)round(66+inland*10+g.lift(x,z)+max(0,.32-g.erosion(x,z))*18);
-    }
-
-    /** Bounded dynamic programming in a strip, not a continent-wide open set. */
-    private boolean connect(int[] hx,int[] hz,int a,int b) {
-        int dx=hx[b]-hx[a],dz=hz[b]-hz[a];
-        double length=hypot(dx,dz),nx=-dz/length,nz=dx/length;
-        int steps=(int)ceil(length/STEP);
-        int[] prev=new int[(steps+1)*BAND];
-        double[] d=new double[prev.length];
-        Arrays.fill(d,Double.POSITIVE_INFINITY);
-        d[SIDE]=0;
-        for(int i=1;i<=steps;i++) {
-            int o=i*BAND,side=min(SIDE,min(i,steps-i));
-            for(int k=SIDE-side;k<=SIDE+side;k++) {
-                int x=hx[a]+(int)round(dx*(double)i/steps+nx*(k-SIDE)*STEP);
-                int z=hz[a]+(int)round(dz*(double)i/steps+nz*(k-SIDE)*STEP);
-                if(wonders.at(x,z,72)!=null) continue;
-                double coast=g.coast(x,z);
-                double cost=abs(k-SIDE)*.045+max(0,g.lift(x,z))*.027
-                        +max(0,.35-g.erosion(x,z))*.8+(coast<0?2:0);
-                if(g.nearWater(x,z) && g.water(x,z,water)) cost+=water[0]<0?1.15:.2;
-                for(int j=max(0,k-1);j<=min(BAND-1,k+1);j++) {
-                    double val=d[o-BAND+j]+cost+(j==k?0:1.4);
-                    if(i>1 && prev[o-BAND+j]-j!=j-k) val+=1.65;
-                    if(val<d[o+k]) { d[o+k]=val; prev[o+k]=j; }
-                }
-            }
-        }
-        if(!Double.isFinite(d[steps*BAND+SIDE])) return false;
-        int[] x=new int[steps+1],z=new int[steps+1],y=new int[steps+1];
-        for(int i=steps,k=SIDE;i>=0;i--) {
-            x[i]=hx[a]+(int)round(dx*(double)i/steps+nx*(k-SIDE)*STEP);
-            z[i]=hz[a]+(int)round(dz*(double)i/steps+nz*(k-SIDE)*STEP);
-            k=prev[i*BAND+k];
-        }
-        int[] wet=new int[steps],bottom=new int[steps];
-        boolean[] openWater=new boolean[steps];
-        for(int i=0;i<=steps;i++) {
-            y[i]=land(x[i],z[i]);
-            if(i<steps) bottom[i]=y[i];
-        }
-        TrunkRoute route=new TrunkRoute(a,b,x,z,y,nx,nz);
-        surveyWater(route,x,z,wet,bottom,openWater,false);
-        // A displaced rail can move a bank. Only extend the wet mask, so even an oblique
-        // channel converges in at most one pass per additional station.
-        while(route.separate(wet) && surveyWater(route,x,z,wet,bottom,openWater,true)) {
-            if(wet[0]!=0 || wet[steps-1]!=0) return false;
-        }
-        if(!route.crossings(wet,bottom,openWater,wonders)) return false;
-        if(survey!=null) route.markDry(g,wet);
-        routes.add(route);
-        return true;
-    }
-
-    private boolean surveyWater(TrunkRoute route,int[] x,int[] z,int[] wet,int[] bottom,boolean[] open,boolean chords) {
-        boolean extended=false;
-        for(int i=0;i<wet.length;) {
-            int j=chords && wet[i]!=0?route.farBank(wet,i):i+1;
-            for(int lane=0;lane<2;lane++) {
-                int x0=lane==0?x[i]:route.railX(i),z0=lane==0?z[i]:route.railZ(i);
-                int dx=(lane==0?x[j]:route.railX(j))-x0,dz=(lane==0?z[j]:route.railZ(j))-z0;
-                int n=(j-i)*8;
-                for(int k=0;k<=n;k++) {
-                    int at=min(i+k/8,j-1);
-                    int u=x0+(int)round(dx*k/(double)n),v=z0+(int)round(dz*k/(double)n);
-                    boolean dry=wet[at]==0;
-                    if(g.coast(u,v)<5) {open[at]=true;wet[at]=max(63,wet[at]);bottom[at]=min(40,bottom[at]);}
-                    if(g.nearWater(u,v) && g.water(u,v,water) && water[0]<7) {
-                        open[at]|=water[5]!=1;
-                        wet[at]=max(wet[at],(int)water[2]);
-                        bottom[at]=min(bottom[at],(int)floor(water[1]));
-                    }
-                    extended|=dry && wet[at]!=0;
-                }
-            }
-            i=j;
-        }
-        return extended;
-    }
-
     private void surveyCuts() {
+        final int MAX_COLUMNS=1024-25*25;
         // Bound the entire map, including the four rail checks per candidate. Assign slots
         // in alignment order before submitting work so worker count cannot affect the map.
         int[] xs=new int[MAX_COLUMNS],zs=new int[MAX_COLUMNS],heights=new int[MAX_COLUMNS+1];

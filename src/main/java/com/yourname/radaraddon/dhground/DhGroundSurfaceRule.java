@@ -23,6 +23,8 @@ public final class DhGroundSurfaceRule {
 
 	/** Kinds of a run. */
 	public static final int AIR = 0, LIQUID = 1, LEAVES = 2, LOG = 3, SNOW = 4, SOLID = 5;
+	/** Manufactured road/deck material. A run kind local to the scanner, never a packet flag. */
+	public static final int BUILT = 6;
 	/** Flags of the result. */
 	public static final int F_WATER = 1, F_LEAVES = 2, F_OVERHANG = 4, F_SNOW = 8, F_NONE = 16;
 	/** Air under a run, at the least, for that run to be over the ground (a bridge, an island, a roof). */
@@ -64,13 +66,26 @@ public final class DhGroundSurfaceRule {
 			if (kd == SNOW && top[k] - bottom[k] + 1 <= THIN && k + 1 < n && bottom[k] == top[k + 1] + 1) {
 				int under = kind[k + 1];
 				if (under == LEAVES || under == LOG) continue;
-				if (under == SOLID) {
+				if (under == SOLID || under == BUILT) {
 					flags |= F_SNOW;
 					k++;
 					last = k;
 				}
 			} else if (kd == SNOW) flags |= F_SNOW;
 			int ground = top[k];
+			// L0 combines equal blocks; DH may return separate rail, ballast, box and girder runs.
+			// Treat the engineered stack as one overhang, including small gaps below guardrails.
+			// The two-block natural roof limit below still protects cave ceilings.
+			if (first && (kind[k] == BUILT || k+1 < n && kind[k+1] == BUILT && ground-bottom[k] <= 2)) {
+				int end = k;
+				while (end+1 < n && bottom[end] == top[end+1]+1
+						&& (kind[end+1] == BUILT || kind[end+1] == SOLID && top[end+1]-bottom[end+1] <= 2)) end++;
+				int under = end+1;
+				if (under < n && (kind[under] == AIR || kind[under] == LIQUID)
+						|| ground-bottom[end] >= 8) {
+					return from(bottom, top, kind, n, under, water, (flags & ~F_SNOW) | F_OVERHANG);
+				}
+			}
 			// (the topmost solid only, and not under water or trees: over OVERHANG_AIR of air with something under it, it is over the ground)
 			if (first && last + 2 < n + 1) {
 				int air = last + 1;

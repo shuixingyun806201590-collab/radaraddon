@@ -23,3 +23,7 @@
 ## 海猴合包
 
 功能提交 4cd77948da71 合入 65ae37241505 和 2230788d0605。主 394、扩展 21、dh_ground 17，双端须同版。Gradle 编译、370 项测试、重混淆、封装与成品校验通过。原有任务和电台离线脚本需将本次编译的 BridgeBlocks、BridgeMaterial、ContinentBridgeKit、TrunkBridgeSpan 加入 CLASSPATH，再跑 153 项轰炸与 59 项电台断言。仅海猴客户端已覆盖，清单 328/328，未启动实机、未动服务端或存档。备份为 D:/CodexBuilds/cannon-delivery/v9-daily-0101/backup-545f339ef980-B8F9BB7F/early-warning-1.0.0-alpha.jar，成品与读回 SHA-256 为 65C20533CADF4ABA025A8FAB7AA81E11F3A2BB6DA23AD00EBD69C1DFA9F0A81C。
+
+## 岛屿路网与桥梁验收补充
+
+以 fe9c04885 为基线。保留冻结路网读取、区块桶、桥型与渲染通道。调整环岛主线、内陆双轴和核心联络、乡道分支与独立铁路，按实际水宽限两处斜拉。同步净空、铁路端架、空中结构过滤、林冠与已加载区块道路核验。用全岛实测、结构断言、远景采样和区块保护测试核对。

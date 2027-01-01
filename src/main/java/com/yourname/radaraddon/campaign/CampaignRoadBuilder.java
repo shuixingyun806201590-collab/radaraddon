@@ -119,7 +119,7 @@ final class CampaignRoadBuilder {
                             || s.getDestroySpeed(level,pos)<0 || CampaignRoads.placedByRoads(level,pos,s))continue;
                     BlockState air=net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
                     journal.note(pos,s,air);
-                    if(CampaignFarPreparation.setBlock(level,pos,air,slab?FLAGS:Block.UPDATE_ALL)){
+                    if(CampaignFarPreparation.roadBlock(level,pos,air,slab?FLAGS:Block.UPDATE_ALL)){
                         cleared++;clearedTotal++;
                         if(cleared>=limit){
                             canopySection=start/RoadSection.SECTION;
@@ -454,7 +454,7 @@ final class CampaignRoadBuilder {
                 // RD-3: a felled trunk tells its leaves, which then decay as in vanilla instead of floating.
                 // Round 7 (screenshot: leaf clumps hanging beside the road): cleared leaves tell theirs too, or the canopy left outside the
                 // corridor never re-counts its distance to a log and never decays.
-                if (CampaignFarPreparation.setBlock(l, pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
+                if (CampaignFarPreparation.roadBlock(l, pos, want, kind == RoadKind.OP_RAIL || kind == RoadKind.OP_POST || kind == RoadKind.OP_LANTERN || kind == RoadKind.OP_LIGHT ? RAIL_FLAGS
                         : kind == RoadKind.OP_CLEAR && (cur.is(net.minecraft.tags.BlockTags.LOGS) || cur.is(net.minecraft.tags.BlockTags.LEAVES) || CampaignRoadGround.treeName(cur)) ? Block.UPDATE_ALL : FLAGS)) {
                     written++;
                     if (kind == RoadKind.OP_CLEAR) clearedTotal++; else placedTotal++;

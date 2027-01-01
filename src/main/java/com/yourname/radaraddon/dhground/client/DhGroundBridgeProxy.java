@@ -59,8 +59,8 @@ final class DhGroundBridgeProxy {
         line(0, deck, 0, length, deck, 0, 202 + half*2, trussed ? STEEL : s.rail() ? 0x686157 : 0x373a3d);
         for (int side = -1; side <= 1; side += 2) {
             beam(0, deck-1, side*half, length, deck-1, side*half, 2.3, s.rail() ? STEEL : 0x908f8d);
-            if (s.kind() == H2 || trussed) continue;
-            int offset = side * (s.rail() ? 1 : half);
+            if (trussed) continue;
+            int offset = side * half;
             beam(0, deck+.28, offset, length, deck+.28, offset, .62, s.kind() == R3 ? 0xb6ada2 : CONCRETE);
         }
         switch (s.kind()) {
@@ -89,20 +89,34 @@ final class DhGroundBridgeProxy {
         for (int tower = 0; tower < 2; tower++) {
             int x = span.pierAlong(tower);
             for (int side = -1; side <= 1; side += 2) {
-                int foot = side * towerSide(0);
-                beam(x, base, side*3, x, road, foot, 3.0, CONCRETE);
-                beam(x, road, foot, x, top-1, side, 2.0, CONCRETE);
-                beam(x, top-1, side, x, top, side, 1.0, RED);
+                // The socket row sits one block outboard of the parapet. Under the distant
+                // stays the first and last projected bolts bound one slim edge strip per fan.
+                for (int dir=-1; dir<=1; dir+=2)
+                    beam(x+dir*stayArm(0),road+STAY_RISE,side*STAY_SIDE,
+                            x+dir*stayArm(STAYS-1),road+STAY_RISE,side*STAY_SIDE,1.5,CONCRETE);
+                int foot = side * legCentre(0), below = span.proxyFootY();
+                if (below > base) beam(x,base,side*LEG_BASE,x,below,side*LEG_BASE,3.0,CONCRETE);
+                beam(x,below,side*LEG_BASE,x,road,foot,3.0,CONCRETE);
+                beam(x,road,foot,x,road+LEG_KNEE,foot,3.0,CONCRETE);
+                // Pass through every projected socket, even when the two legs converge on a skew grid.
+                int last = LEG_KNEE;
+                for (int j=0; j<STAYS; j++) {
+                    int h = stayHeight(j);
+                    beam(x,road+last,side*legCentre(last),x,road+h,side*legCentre(h),3.0,CONCRETE);
+                    last = h;
+                }
+                beam(x,road+last,side*legCentre(last),x,top-1,side,2.0,CONCRETE);
+                beam(x,top-1,side,x,top,side,1.0,RED);
             }
-            beam(x, road+26, -towerSide(26), x, road+26, towerSide(26), 1.5, CONCRETE);
-            beam(x, road+37, -towerSide(37), x, road+37, towerSide(37), 1.5, CONCRETE);
+            beam(x, road+26, -legCentre(26), x, road+26, legCentre(26), 2.0, CONCRETE);
+            beam(x, road+37, -legCentre(37), x, road+37, legCentre(37), 2.0, CONCRETE);
         }
     }
 
     private void ribs() {
         int colour = span.rail() ? 0x494c51 : CONCRETE;
         for (int side = -1; side <= 1; side += 2) {
-            int r = (half - 1)*side;
+            int r = span.archSide()*side;
             for (int k = 0; k < 14; k++) {
                 int a = length*k/14, b = length*(k+1)/14;
                 beam(a, span.archY(a), r, b, span.archY(b), r, 2.5, colour);
@@ -115,7 +129,8 @@ final class DhGroundBridgeProxy {
     private void truss() {
         // Keep joints on the block grid. Only exceptionally long spans need
         // a coarser multiple to keep both sides in the same fixed-size page.
-        int pairs = (MAX_QUADS-quads-2)/2;
+        // Reserve both chords and all four end posts before decimating any long web.
+        int pairs = (MAX_QUADS-quads-6)/2;
         int limit = pairs - Math.min(4, span.pierCount());
         int joint = span.diagonal() ? 12 : 8;
         int pitch = joint * Math.max(spacing, 1+(length-1)/(joint*limit));
@@ -123,6 +138,8 @@ final class DhGroundBridgeProxy {
         int top = span.topY(), bottom = span.deckY();
         for (int side = -1; side <= 1; side += 2) {
             int r = side*half;
+            beam(0, base, r, 0, top, r, 1.5, STEEL);
+            beam(length, base, r, length, top, r, 1.5, STEEL);
             beam(0, top, r, length, top, r, 1.0, STEEL);
             for (int a = 0; a < length; a += pitch) {
                 boolean down = (a/pitch & 1) == 0;

@@ -170,7 +170,7 @@ final class CampaignRoadCraters {
         if (onGround && !l.getBlockState(p.below()).isFaceSturdy(l, p.below(), net.minecraft.core.Direction.UP)) return false;
         BlockPos at = p.immutable();
         j.note(at, cur, want);
-        if (!l.setBlock(at, want, FLAGS)) return false;
+        if (!CampaignFarPreparation.roadBlock(l, at, want, FLAGS)) return false;
         if (trace) c.traces.add(new long[]{at.asLong(), Block.getId(want)});
         return true;
     }
@@ -186,7 +186,7 @@ final class CampaignRoadCraters {
             if (Block.getId(cur) != (int) t[1]) continue;   // somebody took or changed it: theirs now
             BlockPos at = p.immutable();
             j.note(at, cur, Blocks.AIR.defaultBlockState());
-            l.setBlock(at, Blocks.AIR.defaultBlockState(), FLAGS);
+            CampaignFarPreparation.roadBlock(l, at, Blocks.AIR.defaultBlockState(), FLAGS);
         }
         int reach = c.r + CampaignRoads.PARAMS.halfWidth + CampaignRoads.PARAMS.shoulders() + 3, n = 0;
         for (RoadEdge e : g.edges) {

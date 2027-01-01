@@ -8,12 +8,19 @@ public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int dep
     public static final int H1 = 1, H2 = 2, H3 = 3, R1 = 4, R2 = 5, R3 = 6;
     public static final int TOWER_HEIGHT = 40, BOX_DEPTH = 3, MIN_CABLE_LENGTH = 168; // leave four blocks between the two 40-block fans
 
-    public static final int STAYS = 7;
+    // Offsets are measured to block centres. The first obstacle lies outside the travel envelope.
+    public static final int ROAD_EDGE = 8, RAIL_EDGE = 5;
+    public static final int STAYS = 7, STAY_SIDE = ROAD_EDGE + 1, STAY_RISE = 2;
+    public static final int TOWER_TOE = STAY_SIDE + 3, LEG_BASE = STAY_SIDE - 2, LEG_KNEE = 7;
     public static int stayArm(int i) { return 10 + 5 * i; }
     public static int stayHeight(int i) { return 20 + 3 * i; }
     public static int towerSide(int h) {
-        return 6 - (int) Math.round(Math.max(0, h - 7) * 5.0 / (TOWER_HEIGHT - 7));
+        return STAY_SIDE - (int) Math.round(Math.max(0, h - LEG_KNEE) * (STAY_SIDE - 1.0) / (TOWER_HEIGHT - LEG_KNEE));
     }
+
+    public static int legCentre(int h) { return towerSide(h) + 1; }
+    /** The catalogue knows representative depth only. Keep both distant pier meshes coincident. */
+    public int proxyFootY() { return Math.max(-64, deckY - Math.max(6, depth) - 3); }
 
     /** sea also covers a broad navigable channel. Deep dry cuts have priority over length alone. */
     public static int classify(boolean rail, int length, int depth, boolean sea) {
@@ -44,20 +51,22 @@ public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int dep
     /** Includes the toe of the cutwater, so chunk clamping never cuts off its point. */
     public int halfWidth() {
         return switch (kind) {
-            case H1, R2 -> 6;
-            case H2 -> 9;
-            case H3, R1 -> 5;
-            default -> 4;
+            case H1 -> ROAD_EDGE + 1;
+            case H2 -> TOWER_TOE;
+            case R1, R2 -> RAIL_EDGE + 1;
+            default -> deckHalfWidth();
         };
     }
 
-    public int deckHalfWidth() {
-        return switch (kind) {
-            case H1, H2, H3 -> 5;
-            case R2 -> 4;
-            default -> 3;
-        };
+    public int deckHalfWidth() { return deckHalfWidth(diagonal()); }
+
+    /** A curved campaign track is unrolled onto the x axis. Its original heading selects chord thickness. */
+    public int deckHalfWidth(boolean oblique) {
+        if (!rail()) return ROAD_EDGE;
+        return RAIL_EDGE + ((kind == R1 || kind == R2) && oblique ? 1 : 0);
     }
+
+    public int archSide() { return deckHalfWidth() - 2; }
 
     public int topY() {
         return deckY + switch (kind) {
