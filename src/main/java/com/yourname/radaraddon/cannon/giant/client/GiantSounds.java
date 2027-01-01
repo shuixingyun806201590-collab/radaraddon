@@ -15,10 +15,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * ROT-2b client sounds besides the per-round report (CBC's big-cannon sound, with the blast wave, kept so the 4-a-second
  * cadence is heard, user 11-17): the rotor loop ({@link GiantSpinSound}) while the rotor turns, with a start when it begins
- * to turn and a stop when it comes to rest; the GAU-8 firing loop ({@link GiantFireSound}) from the first round of a burst
+ * to turn and a stop when it comes to rest; the firing loop ({@link GiantFireSound}) from the first round of a burst
  * (after a start sample) until the trigger is let go (synced with the master, so the end sample comes at once, user 11-17:
- * it came late when it waited for rounds to stop) or rounds stop with the trigger held (magazine empty). All audio is War
- * Thunder's GAU-8 (sounds/ATTRIBUTION.txt). No packets of our own. Top-level class (client tick).
+ * it came late when it waited for rounds to stop) or rounds stop with the trigger held (magazine empty).
+ * See sounds/ATTRIBUTION.txt for audio credits. No packets of our own. Top-level class (client tick).
  */
 public final class GiantSounds {
     /** The firing loop starts this many ticks after the start sample (0.24 s long), so the two join. */
@@ -41,22 +41,23 @@ public final class GiantSounds {
                 be.clientLastShot = r[0];
                 newRound = true;
             }
-        Vec3 front = f.point(0, 0, -Math.max(1, lay.longest()));
         if (newRound && be.clientFireSound == null) {                  // a burst begins
-            Vec3 p = GiantClientHooks.world(host, front);
+            Vec3 front = f.point(0, 0, -Math.max(1, lay.longest()));
+            Vec3 p = GiantClientHooks.world(be, host, front, 1f);
+            if (p == null) return;
             level.playLocalSound(p.x, p.y, p.z, GiantRegistry.SND_FIRE_START.get(), SoundSource.BLOCKS, 1f, 1f, false);
             GiantFireSound loop = new GiantFireSound(be, host, front, LOOP_DELAY);
             be.clientFireSound = loop;
             sounds.play(loop);
         } else if (be.clientFireSound != null && (!be.trigger || now - be.clientLastShot > burstHold(be.rpm(), lay.columns.size()))) {
             be.clientFireSound = null;                                    // the loop sees it is no longer current and stops
-            Vec3 p = GiantClientHooks.world(host, front);
-            level.playLocalSound(p.x, p.y, p.z, GiantRegistry.SND_FIRE_END.get(), SoundSource.BLOCKS, 0.9f, 1f, false);
+            Vec3 p = GiantClientHooks.world(be, host, f.point(0, 0, -Math.max(1, lay.longest())), 1f);
+            if (p != null) level.playLocalSound(p.x, p.y, p.z, GiantRegistry.SND_FIRE_END.get(), SoundSource.BLOCKS, 0.9f, 1f, false);
         }
         float r = Math.abs(be.rpm());
         if (!Float.isNaN(be.clientRpm) && (be.clientRpm < 0.5f) != (r < 0.5f)) {
-            Vec3 p = GiantClientHooks.world(host, f.point(0, 0, (GiantRules.RL - 1) / 2.0));
-            level.playLocalSound(p.x, p.y, p.z, (r >= 0.5f ? GiantRegistry.SND_SPIN_START : GiantRegistry.SND_SPIN_STOP).get(),
+            Vec3 p = GiantClientHooks.world(be, host, f.point(0, 0, (GiantRules.RL - 1) / 2.0), 1f);
+            if (p != null) level.playLocalSound(p.x, p.y, p.z, (r >= 0.5f ? GiantRegistry.SND_SPIN_START : GiantRegistry.SND_SPIN_STOP).get(),
                     SoundSource.BLOCKS, 0.7f, 1f, false);
         }
         be.clientRpm = r;

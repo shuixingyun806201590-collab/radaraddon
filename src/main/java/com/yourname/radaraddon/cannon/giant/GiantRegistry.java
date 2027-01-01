@@ -25,10 +25,7 @@ public final class GiantRegistry {
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, NS);
     public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, NS);
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, NS);
-    /**
-     * Rotor loop (volume / pitch follow rpm) with a start / stop, the firing loop with a start / end: all War Thunder's GAU-8
-     * (user 11-17; CBC's report still marks every actual round). No sounds of our own making (user 11-17).
-     */
+    /** Rotor and firing loops use separate start and stop samples. */
     public static final RegistryObject<SoundEvent> SND_SPIN = sound("rotary_giant_spin"), SND_SPIN_START = sound("rotary_giant_spin_start"),
             SND_SPIN_STOP = sound("rotary_giant_spin_stop"), SND_FIRE_START = sound("rotary_giant_fire_start"),
             SND_FIRE_LOOP = sound("rotary_giant_fire_loop"), SND_FIRE_END = sound("rotary_giant_fire_end");

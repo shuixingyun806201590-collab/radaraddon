@@ -98,11 +98,6 @@ public class GiantCasingBlockEntity extends BlockEntity implements ITransformabl
         return m;
     }
 
-    void redstoneDirty() {
-        BlockPos m = masterPos();
-        if (m != null && level != null && level.getBlockEntity(m) instanceof GiantCasingBlockEntity be) be.redstone = -1;
-    }
-
     void setFormed(@Nullable BlockPos masterOffset, @Nullable GiantLayout layout) {
         this.master = masterOffset;
         this.layout = layout;

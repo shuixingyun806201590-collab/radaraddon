@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +19,7 @@ public final class GiantWorldHost implements GiantHost {
     @Override
     public ItemStack takeShell() {
         for (BlockPos p : be.magazine) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof GiantAmmoBoxBlockEntity box)) continue;
+            if (!(ExistingBlockEntities.get(level, p) instanceof GiantAmmoBoxBlockEntity box)) continue;
             ItemStack s = box.takeOne();
             if (!s.isEmpty()) return s;
         }
@@ -27,7 +28,7 @@ public final class GiantWorldHost implements GiantHost {
 
     @Override
     public boolean fire(Vec3 muzzle, Vec3 forward, ItemStack shell) {
-        return GiantShells.fire(level, shell, muzzle, forward, GiantMaster.SPREAD);
+        return GiantShells.fire(level, shell, GiantSpace.at(level, be.getBlockPos(), null, 1f), muzzle, forward);
     }
 
     @Override

@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.function.BiPredicate;
+
 /**
  * ROT-2b: the gun's grid placed in the world. origin = the loader's front-centre cell (0,0,0) (the master casing);
  * forward = the way the barrels point (horizontal). Gun-local x = right (forward.getClockWise()), y = up, z = backward.
@@ -34,7 +36,22 @@ public record GiantFrame(BlockPos origin, Direction forward) {
         return new GiantCell(dx * r.getStepX() + dz * r.getStepZ(), dy, dx * b.getStepX() + dz * b.getStepZ());
     }
 
-    /** A point in gun-local blocks (origin = the centre of cell (0,0,0)) in world coordinates. */
+    /** All 66 exposed loader faces. Wiring stays in the block grid even while the ship turns. */
+    boolean powered(BiPredicate<BlockPos, Direction> signal) {
+        Direction right = right(), back = back();
+        for (int i = -1; i <= 1; i++) {
+            for (int z = 0; z < GiantRules.RL; z++) {
+                if (signal.test(pos(2, i, z), right) || signal.test(pos(-2, i, z), right.getOpposite())
+                        || signal.test(pos(i, 2, z), Direction.UP) || signal.test(pos(i, -2, z), Direction.DOWN)) return true;
+            }
+            for (int j = -1; j <= 1; j++) {
+                if (signal.test(pos(i, j, -1), forward) || signal.test(pos(i, j, GiantRules.RL), back)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** A point in the loader's frame, relative to the centre of cell (0,0,0). */
     public Vec3 point(double x, double y, double z) {
         Direction r = right(), b = back();
         return new Vec3(origin.getX() + .5 + r.getStepX() * x + b.getStepX() * z, origin.getY() + .5 + y,

@@ -44,11 +44,6 @@ public class GiantDriveBlockEntity extends KineticBlockEntity implements ITransf
         setChanged();
     }
 
-    void redstoneDirty() {
-        BlockPos m = masterPos();
-        if (m != null && level != null && level.getBlockEntity(m) instanceof GiantCasingBlockEntity be) be.redstone = -1;
-    }
-
     @Override
     protected void write(CompoundTag tag, boolean clientPacket) {
         super.write(tag, clientPacket);

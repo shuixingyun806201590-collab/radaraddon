@@ -37,14 +37,7 @@ public final class GiantMountHost implements GiantHost {
 
     @Override
     public boolean fire(Vec3 muzzle, Vec3 forward, ItemStack shell) {
-        Vec3 at = entity.toGlobalVector(muzzle, 1f);
-        Vec3 dir = entity.toGlobalVector(muzzle.add(forward), 1f).subtract(at);
-        Object ship = VsPhysics.shipAt(level, BlockPos.containing(at));
-        if (ship != null) {
-            at = VsPhysics.pointToWorld(ship, at, false);
-            dir = VsPhysics.directionToWorld(ship, dir, false);
-        }
-        return dir.lengthSqr() > 1e-9 && GiantShells.fire(level, shell, at, dir.normalize(), GiantMaster.SPREAD);
+        return GiantShells.fire(level, shell, GiantSpace.at(level, contraption.masterLocal, entity, 1f), muzzle, forward);
     }
 
     @Override

@@ -5,8 +5,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * ROT-2b: where a formed gun lives while its rotor runs — placed blocks in the world ({@link GiantWorldHost}) or a CBC
- * cannon mount's contraption ({@link GiantMountHost}). Points are in the gun frame's coordinates (world for placed blocks,
- * contraption-local on a mount). Top-level interface (tick path).
+ * cannon mount's contraption ({@link GiantMountHost}). Points are in the loader's frame (world, shipyard or
+ * contraption-local). Top-level interface (tick path).
  */
 public interface GiantHost {
     /** The next shell from the magazine, or EMPTY. */

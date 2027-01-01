@@ -6,6 +6,7 @@ import com.yourname.radaraddon.cannon.giant.GiantColumn;
 import com.yourname.radaraddon.cannon.giant.GiantFrame;
 import com.yourname.radaraddon.cannon.giant.GiantLayout;
 import com.yourname.radaraddon.cannon.giant.GiantMaster;
+import com.yourname.radaraddon.cannon.giant.GiantSpace;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundSource;
@@ -40,11 +41,20 @@ public final class GiantClientHooks {
     public static void tick(Level level, GiantFrame f, GiantCasingBlockEntity be, @Nullable AbstractContraptionEntity host) {
         GiantLayout lay = be.layout();
         if (lay == null) return;
+        long previousShot = be.clientLastShot;
         GiantSounds.tick(level, f, be, lay, host);
         if (be.recentShots.isEmpty()) return;
-        Vec3 origin = f.point(0, 0, 0), o = world(host, origin);
-        Vec3 fwd = world(host, origin.add(f.forwardVec())).subtract(o),
-                right = world(host, origin.add(f.right().getStepX(), 0, f.right().getStepZ())).subtract(o);
+        GiantSpace space = GiantSpace.at(level, f.origin(), host, 1f);
+        if (space == null) {
+            be.recentShots.clear();
+            return;
+        }
+        Vec3 o = space.point(f.point(0, 0, 0));
+        Vec3 fwd = space.direction(o, f.point(0, 0, -1)), right = space.direction(o, f.point(1, 0, 0));
+        if (fwd == null || right == null) {
+            be.recentShots.clear();
+            return;
+        }
         long now = level.getGameTime();
         int fire = lay.feedDeg() + 180;
         for (Iterator<long[]> it = be.recentShots.iterator(); it.hasNext(); ) {
@@ -55,9 +65,11 @@ public final class GiantClientHooks {
                 it.remove();
                 continue;
             }
-            Vec3 m = world(host, GiantMaster.muzzle(f, col, fire));
+            Vec3 m = space.point(GiantMaster.muzzle(f, col, fire));
+            if (!GiantSpace.valid(m)) continue;
             long seed = s[0] * 31 + s[1];
-            if (age == 0) {
+            // A block event can arrive between ticks. Play the impulse on first observation even if age is already one.
+            if (s[0] > previousShot) {
                 level.addParticle(new CannonBlastWaveEffectParticleData(10.0, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(CBCSoundEvents.FIRE_BIG_CANNON.getMainEvent()),
                         SoundSource.BLOCKS, 12f, 1f, 2f, 5f), true, m.x, m.y, m.z, 0, 0, 0);
                 Double ground = ground(level, m);
@@ -69,8 +81,8 @@ public final class GiantClientHooks {
                                 (h1 - .5) * .08 * right.x + fwd.x * .06 * h2, .06 + .05 * h2, (h1 - .5) * .08 * right.z + fwd.z * .06 * h2);
                     }
                 if (be.recentShots.size() % 2 == 0) {
-                    Vec3 b = world(host, f.point(0, -1.4, 1.0));
-                    level.addParticle(new CannonSmokeParticleData(1.0f, 0.35f, 30, 0.9f), true, b.x, b.y, b.z,
+                    Vec3 b = space.point(f.point(0, -1.4, 1.0));
+                    if (GiantSpace.valid(b)) level.addParticle(new CannonSmokeParticleData(1.0f, 0.35f, 30, 0.9f), true, b.x, b.y, b.z,
                             (hash(seed) - .5) * .06, -.04, (hash(seed + 3) - .5) * .06);
                 }
             }
@@ -88,8 +100,11 @@ public final class GiantClientHooks {
         }
     }
 
-    static Vec3 world(@Nullable AbstractContraptionEntity host, Vec3 v) {
-        return host == null ? v : host.toGlobalVector(v, 1f);
+    @Nullable
+    static Vec3 world(GiantCasingBlockEntity be, @Nullable AbstractContraptionEntity host, Vec3 v, float partial) {
+        GiantSpace space = GiantSpace.at(host == null ? be.getLevel() : host.level(), be.getBlockPos(), host, partial);
+        Vec3 result = space == null ? null : space.point(v);
+        return GiantSpace.valid(result) ? result : null;
     }
 
     static GiantColumn column(GiantLayout lay, int slot) {

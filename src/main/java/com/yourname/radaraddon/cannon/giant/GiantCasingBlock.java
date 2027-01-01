@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.cannon.giant;
 
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -77,9 +78,15 @@ public class GiantCasingBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+        return state.getValue(FORMED);
+    }
+
+    @Override
     public void neighborChanged(BlockState s, Level level, BlockPos pos, Block b, BlockPos from, boolean moving) {
         super.neighborChanged(s, level, pos, b, from, moving);
-        if (!level.isClientSide && s.getValue(FORMED) && level.getBlockEntity(pos) instanceof GiantCasingBlockEntity be) be.redstoneDirty();
+        if (level instanceof ServerLevel && s.getValue(FORMED) && ExistingBlockEntities.get(level, pos) instanceof GiantCasingBlockEntity be)
+            GiantMaster.redstoneDirty(level, be.masterPos());
     }
 
     @Override

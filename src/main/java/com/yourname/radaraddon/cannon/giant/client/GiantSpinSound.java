@@ -47,11 +47,7 @@ public class GiantSpinSound extends AbstractTickableSoundInstance implements com
     private void place() { sampleFrame(1f); }
 
     @Override public void sampleFrame(float partial) {
-        Vec3 w = host == null ? centre : host.toGlobalVector(centre, partial);
-        if (be.getLevel() != null) {
-            var ship = com.yourname.radaraddon.vs2.VsPhysics.clientShipAt(be.getLevel(), net.minecraft.core.BlockPos.containing(w));
-            if (ship != null) w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, w, true);
-        }
+        Vec3 w = GiantClientHooks.world(be, host, centre, partial);
         if (w == null) return;
         x = w.x;
         y = w.y;

@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.cannon.giant;
 
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import com.yourname.radaraddon.world.LoadedBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -35,14 +37,14 @@ public final class GiantMaster {
     private GiantMaster() {}
 
     public static void tick(Level level, BlockPos pos, BlockState st, GiantCasingBlockEntity be) {
-        if (!be.isMaster()) return;
+        if (!be.isMaster() || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         if (level.isClientSide) {
             be.prevAngle = be.angle;
             be.angle = wrap(be.angle + be.rpm * 0.3f);
             com.yourname.radaraddon.cannon.giant.client.GiantClientHooks.tick(level, be.layout.frame(pos), be, null);
             return;
         }
-        if (level instanceof ServerLevel sl && VS2ReflectionHelper.isLiveMinecraftLevel(level)) server(sl, pos, be);
+        if (level instanceof ServerLevel sl) server(sl, pos, be);
     }
 
     static float wrap(float a) {
@@ -58,7 +60,7 @@ public final class GiantMaster {
         for (int i = 0; i < GiantRules.CORNERS.length; i++) {
             if (!lay.hasDrive(i)) continue;
             BlockPos p = f.pos(GiantRules.CORNERS[i][0], GiantRules.CORNERS[i][1], GiantRules.RL - 1);
-            if (!(level.getBlockEntity(p) instanceof GiantDriveBlockEntity d)) continue;
+            if (!(ExistingBlockEntities.get(level, p) instanceof GiantDriveBlockEntity d)) continue;
             float s = d.getSpeed();
             if (s == 0) continue;
             if (!any) shaft = s;
@@ -127,17 +129,18 @@ public final class GiantMaster {
         return phi + 360.0 * k > lo;
     }
 
-    /** The muzzle of column c standing at angle deg (gun-local) in world coordinates. */
+    /** The muzzle of column c standing at angle deg, in the loader's frame. */
     public static Vec3 muzzle(GiantFrame f, GiantColumn c, double deg) {
         double a = Math.toRadians(deg);
         return f.point(RB * Math.cos(a), RB * Math.sin(a), -c.length() - 0.6);
     }
 
     static boolean signal(Level level, GiantFrame f) {
-        for (int z = 0; z < GiantRules.RL; z++)
-            for (int x = -1; x <= 1; x++)
-                for (int y = -1; y <= 1; y++) if (level.hasNeighborSignal(f.pos(x, y, z))) return true;
-        return false;
+        return f.powered((source, side) -> LoadedBlocks.signal(level, source, side) > 0);
+    }
+
+    static void redstoneDirty(Level level, BlockPos master) {
+        if (ExistingBlockEntities.get(level, master) instanceof GiantCasingBlockEntity be) be.redstone = -1;
     }
 
     /** Ammo boxes connected to the feeder (nearest first). */
@@ -149,7 +152,7 @@ public final class GiantMaster {
         Set<BlockPos> seen = new HashSet<>();
         while (!todo.isEmpty() && out.size() < MAX_MAGAZINE) {
             BlockPos p = todo.pop();
-            if (!seen.add(p) || !level.isLoaded(p) || !(level.getBlockState(p).getBlock() instanceof GiantAmmoBoxBlock)) continue;
+            if (!seen.add(p) || !(ExistingBlockEntities.get(level, p) instanceof GiantAmmoBoxBlockEntity)) continue;
             out.add(p);
             for (Direction d : Direction.values()) todo.add(p.relative(d));
         }
@@ -158,7 +161,7 @@ public final class GiantMaster {
 
     static int magazineShells(Level level, List<BlockPos> mags) {
         int n = 0;
-        for (BlockPos p : mags) if (level.getBlockEntity(p) instanceof GiantAmmoBoxBlockEntity box) n += box.count();
+        for (BlockPos p : mags) if (ExistingBlockEntities.get(level, p) instanceof GiantAmmoBoxBlockEntity box) n += box.count();
         return n;
     }
 

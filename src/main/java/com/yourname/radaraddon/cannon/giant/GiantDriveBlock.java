@@ -2,6 +2,7 @@ package com.yourname.radaraddon.cannon.giant;
 
 import com.simibubi.create.content.kinetics.base.HorizontalKineticBlock;
 import com.simibubi.create.foundation.block.IBE;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -9,6 +10,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
@@ -79,9 +81,15 @@ public class GiantDriveBlock extends HorizontalKineticBlock implements IBE<Giant
     }
 
     @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+        return state.getValue(FORMED);
+    }
+
+    @Override
     public void neighborChanged(BlockState s, Level level, BlockPos pos, Block b, BlockPos from, boolean moving) {
         super.neighborChanged(s, level, pos, b, from, moving);
-        if (!level.isClientSide && s.getValue(FORMED) && level.getBlockEntity(pos) instanceof GiantDriveBlockEntity be) be.redstoneDirty();
+        if (level instanceof ServerLevel && s.getValue(FORMED) && ExistingBlockEntities.get(level, pos) instanceof GiantDriveBlockEntity be)
+            GiantMaster.redstoneDirty(level, be.masterPos());
     }
 
     @Override

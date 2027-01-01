@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * ROT-2b firing loop (War Thunder's GAU-8 burst) while the gun fires: {@link GiantSounds} starts it on the first round of a
+ * ROT-2b firing loop while the gun fires: {@link GiantSounds} starts it on the first round of a
  * burst (after the start sample) and ends it when rounds stop; it follows the barrels' front (on a CBC mount through the
  * contraption) and stops itself when it is no longer the gun's current loop. CBC's report marks each actual round on top.
  * Top-level class (client).
@@ -36,11 +36,7 @@ public class GiantFireSound extends AbstractTickableSoundInstance implements com
     private void place() { sampleFrame(1f); }
 
     @Override public void sampleFrame(float partial) {
-        Vec3 w = host == null ? local : host.toGlobalVector(local, partial);
-        if (be.getLevel() != null) {
-            var ship = com.yourname.radaraddon.vs2.VsPhysics.clientShipAt(be.getLevel(), net.minecraft.core.BlockPos.containing(w));
-            if (ship != null) w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, w, true);
-        }
+        Vec3 w = GiantClientHooks.world(be, host, local, partial);
         if (w == null) return;
         x = w.x;
         y = w.y;
