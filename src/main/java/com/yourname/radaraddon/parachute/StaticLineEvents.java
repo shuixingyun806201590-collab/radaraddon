@@ -20,6 +20,7 @@ public final class StaticLineEvents {
 	@SubscribeEvent
 	public static void onPlayerTick(TickEvent.PlayerTickEvent e) {
 		if (e.phase == TickEvent.Phase.END && e.player instanceof ServerPlayer p) {
+			if (EjectionReserve.ready(p)) return;
 			StaticLineHooks.tick(p);
 			StaticLineHooks.tickFall(p);
 		}
@@ -44,6 +45,7 @@ public final class StaticLineEvents {
 	@SubscribeEvent
 	public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
 		if (e.getEntity() instanceof ServerPlayer p) {
+			EjectionReserve.logout(p);
 			StaticLineHooks.unhook(p, null);
 			StaticLineHooks.disarm(p);
 		}
@@ -52,6 +54,7 @@ public final class StaticLineEvents {
 	@SubscribeEvent
 	public static void onDeath(LivingDeathEvent e) {
 		if (e.getEntity() instanceof ServerPlayer p) {
+			EjectionReserve.clear(p);
 			StaticLineHooks.unhook(p, null);
 			StaticLineHooks.disarm(p);
 		}
@@ -60,6 +63,7 @@ public final class StaticLineEvents {
 	@SubscribeEvent
 	public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
 		if (e.getEntity() instanceof ServerPlayer p) {
+			EjectionReserve.clear(p);
 			StaticLineHooks.unhook(p, null);
 			StaticLineHooks.disarm(p);
 		}
@@ -67,6 +71,7 @@ public final class StaticLineEvents {
 
 	@SubscribeEvent
 	public static void onStopping(ServerStoppingEvent e) {
+		EjectionReserve.shutdown();
 		StaticLineHooks.clear();
 	}
 }

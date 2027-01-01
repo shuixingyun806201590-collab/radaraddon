@@ -152,7 +152,13 @@ def main():
     hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     scope,helper,wrapper,level,gate,track,canopy,seat,_=[p.read_text(encoding='utf-8') for p in paths]
     tick=java_block(seat,'public void tick()')
-    assert tick.index('ParachuteEntity.deploy(')<tick.index('if(!canopy.isAddedToWorld() || rider.getVehicle()!=canopy)')<tick.index('else canopy.markEjection(rider)')
+    assert tick.index('rider.removeVehicle()') < tick.index('EjectionReserve.arm(rider,getId())')
+    reserve=(SRC/'parachute/EjectionReserve.java').read_text(encoding='utf-8')
+    separation=tick+java_block(reserve,'static void arm(')
+    assert 'ParachuteEntity.deploy(' not in separation and 'SLOW_FALLING' not in separation
+    pull=java_block(reserve,'static void pull(')
+    failure='if(!canopy.isAddedToWorld() || pilot.getVehicle()!=canopy)'
+    assert pull.index('ParachuteEntity.deploy(') < pull.index(failure) < pull.index('}else{') < pull.index('canopy.markEjection(pilot)')
     deps=[PACK.parents[1]/'libraries/net/minecraftforge/forge/1.20.1-47.3.32/forge-1.20.1-47.3.32-client.jar',Path.home()/'.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-srg.jar']
     for dep in deps:
         out=javap('-p','-c','-classpath',str(dep),'net.minecraft.world.entity.Entity')

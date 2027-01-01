@@ -1,6 +1,6 @@
 package com.yourname.radaraddon.testflight.craft;
 
-import com.yourname.radaraddon.parachute.ParachuteEntity;
+import com.yourname.radaraddon.parachute.EjectionReserve;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -8,8 +8,6 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -132,12 +130,9 @@ public final class EscapeSeat extends Entity implements IEntityAdditionalSpawnDa
             FlightEffect.send(l,FlightEffect.SEPARATE,position(),position());
             double yaw=Math.toRadians(getYRot());
             setDeltaMovement(.41*Math.sin(yaw),-.36,-.41*Math.cos(yaw));
-            var canopy=ParachuteEntity.deploy(l,rider,ParachuteEntity.DEFAULT_COLOR,ParachuteEntity.ROUND);
-            canopy.holdCutUntilReleased();
-            if(!canopy.isAddedToWorld() || rider.getVehicle()!=canopy){
-                canopy.discard();
-                rider.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING,1200,0,false,false));
-            }else canopy.markEjection(rider);
+            // While mounted, the player can retain the ground flag from boarding.
+            rider.setOnGround(false);
+            EjectionReserve.arm(rider,getId());
         }
     }
     private Vec3 ridePoint(int tick){
