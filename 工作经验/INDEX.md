@@ -94,6 +94,6 @@
 ## 地形、城市与运行故障
 
 - [区块状态切换遍历 CME 与离场票务重入](lessons/2026-12-31-section-cme.md)
-- [每日任务跨日、目标清场、航拍与电台静音](lessons/2027-01-01-daily.md)
+- [每日任务跨日、目标清场、航拍与电台静音](lessons/2027-01-01-daily.md) · [短按视角吊舱、便携弹、抗烧与战壕](lessons/2027-01-01-flight-laser.md)
 - [分层草地的地图色、植被、承重与碾树](lessons/2026-12-25-continent97.md)
 - [登录报无效玩家数据且连接关闭](lessons/2026-12-18-arch-login.md)

@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 01-01 · Codex / cannon1230 · integrate-cannon-1230@51eb7793fc7a [每日任务与多语种电台](docs/ai/tasks/2027-01-01-daily.md) 含 ac11e1976，主通道 394、ext 21 双端同步。合包 D0BD5289，Gradle 298/298，未实机未覆盖。
+- 01-01 · Codex / cannon1230 · integrate-cannon-1230@2230788d0605 [光电、便携弹、抗烧与战壕](工作经验/lessons/2027-01-01-flight-laser.md) 含 31bb48992235、[每日任务与多语种电台](docs/ai/tasks/2027-01-01-daily.md) 51eb7793fc7a、ac11e1976，主通道 394、ext 21 双端同步。合包 56D51EA7，Gradle 309/309，未实机未覆盖。
 - 海猴 flow1228 · Codex · integrate-event-flow-1230 [限速、活动与缓坡](docs/ai/tasks/2027-01-01-craft-activity.md) 修正接缝、边距与高度图 91bf9dbeb69c，成品 545f339ef980 / B8F9BB7F 已备份覆盖客户端。含基线 325/325，协议不变，待新地形实测。
 - 同包 [巨舰物理](docs/ai/tasks/2027-01-01-giant.md) · [远停与缺列](docs/ai/tasks/2027-01-01-idle.md) · [机场双机与航空机炮](docs/ai/tasks/2027-01-01-aircap.md) · [履带、远景、投掷物、航空器与节点](docs/ai/tasks/2027-01-01-tracks.md)，待服验。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@0b5356e88c03 [分片快照与离场延后票务](工作经验/lessons/2026-12-31-section-cme.md) 含 c0c2ba0c28da、91f9895cf868。已推登记通知 flow1228。Gradle 223/223，SRG 12/12，成品 26D9E3BF。按用户要求只交包，未覆盖、未开服。协议不变。
