@@ -3,7 +3,7 @@
 
 Compiles the REAL CompanyOps, CompanySavedData, CompanyProfile, CompanyContract/Offer/Snapshot, StrikeOps,
 StrikePhotoService, StrikeHooks, StrikeRules and the strike core against Minecraft/Forge/TAOV stand-ins, then runs:
-  - SoloRegression  (old API only: a player with no company opens the radio, takes and settles a contract) -
+  - SoloRegression  (a player with no company opens the daily board and accepts an order) -
     this is the regression that fails on the code before CALL-1 ("先成立或加入公司");
   - CallRadioChecks (everything, incl. the save split and the renamed strings).
 Usage: python tools/ai/test_call_radio_solo.py [--root <other checkout>] [--only-regression]
@@ -45,7 +45,7 @@ public class DimensionDataStorage { public final Map<String,Object> data=new Has
 S['net/minecraft/server/level/ServerLevel.java'] = '''package net.minecraft.server.level; public class ServerLevel extends net.minecraft.world.level.Level {
  public final net.minecraft.server.MinecraftServer server; public long time; public final net.minecraft.world.level.storage.DimensionDataStorage storage=new net.minecraft.world.level.storage.DimensionDataStorage();
  public ServerLevel(net.minecraft.server.MinecraftServer s){server=s;}
- public long getGameTime(){return time;} public net.minecraft.server.MinecraftServer getServer(){return server;} public int getSeaLevel(){return 63;}
+ public java.util.List<ServerPlayer> players(){return new java.util.ArrayList<>(server.list.players.values());} public long getGameTime(){return time;} public net.minecraft.server.MinecraftServer getServer(){return server;} public int getSeaLevel(){return 63;}
  public net.minecraft.world.level.storage.DimensionDataStorage getDataStorage(){return storage;} }'''
 S['net/minecraft/server/MinecraftServer.java'] = '''package net.minecraft.server; public class MinecraftServer { public net.minecraft.server.level.ServerLevel overworld=new net.minecraft.server.level.ServerLevel(this);
  public final net.minecraft.server.players.PlayerList list=new net.minecraft.server.players.PlayerList(); public int tick;
@@ -58,7 +58,7 @@ S['net/minecraft/server/level/ServerPlayer.java'] = '''package net.minecraft.ser
 public class ServerPlayer { public final net.minecraft.server.MinecraftServer server; public final UUID id=UUID.randomUUID(); public final String name;
  public final net.minecraft.world.entity.player.Inventory inv=new net.minecraft.world.entity.player.Inventory(); public final List<String> said=new ArrayList<>(); public final List<net.minecraft.world.item.ItemStack> dropped=new ArrayList<>();
  public ServerPlayer(net.minecraft.server.MinecraftServer s,String name){server=s;this.name=name;s.list.players.put(id,this);}
- public UUID getUUID(){return id;} public ServerLevel serverLevel(){return server.overworld();} public ServerLevel level(){return server.overworld();}
+ public boolean isAlive(){return true;} public boolean isSpectator(){return false;} public UUID getUUID(){return id;} public ServerLevel serverLevel(){return server.overworld();} public ServerLevel level(){return server.overworld();}
  public com.mojang.authlib.GameProfile getGameProfile(){return new com.mojang.authlib.GameProfile(id,name);}
  public net.minecraft.world.entity.player.Inventory getInventory(){return inv;}
  public void displayClientMessage(net.minecraft.network.chat.Component c,boolean b){said.add(c.getString());}
@@ -69,7 +69,7 @@ S['net/minecraft/world/item/ItemStack.java'] = '''package net.minecraft.world.it
 public class ItemStack { public static final ItemStack EMPTY=new ItemStack(null); final Item item; int count; CompoundTag tag;
  public ItemStack(Item i){this(i,1);} public ItemStack(Item i,int n){item=i;count=i==null?0:n;}
  public Item getItem(){return item;} public boolean isEmpty(){return item==null||count<=0;} public int getCount(){return count;} public void shrink(int n){count-=n;}
- public CompoundTag getTag(){return tag;} public CompoundTag getOrCreateTag(){if(tag==null)tag=new CompoundTag();return tag;} }'''
+ public boolean hasTag(){return tag!=null;} public boolean is(Item i){return item==i;} public CompoundTag getTag(){return tag;} public CompoundTag getOrCreateTag(){if(tag==null)tag=new CompoundTag();return tag;} }'''
 S['net/minecraft/world/entity/player/Inventory.java'] = '''package net.minecraft.world.entity.player; import java.util.*; import net.minecraft.world.item.*;
 public class Inventory { public final List<ItemStack> items=new ArrayList<>();
  public boolean add(ItemStack s){items.add(s);return true;} public int getContainerSize(){return items.size();} public ItemStack getItem(int i){return items.get(i);}
@@ -136,7 +136,55 @@ public final class FieldDispatchData {
  public static void hit(net.minecraft.server.level.ServerLevel l,String key){}
  public static void urgent(net.minecraft.server.level.ServerLevel l,String key,String detail){} }'''
 
+# Physical targets and world-side hooks are outside this isolated board test.
+S['com/yourname/radaraddon/company/DailyScript.java'] = '''package com.yourname.radaraddon.company;
+public class DailyScript {
+ public static DailyScript of(DailyMissionKind kind){return new DailyScript();}
+ public DailyMission offer(CompanyProfile p,net.minecraft.server.level.ServerPlayer player,DailyMissionKind kind){
+  if(kind==DailyMissionKind.CITY_BOMBING) return null; // No surveyed footprint in this board fixture.
+  return new DailyMission(java.util.UUID.randomUUID(),kind,1000+kind.ordinal()*500,1000);
+ }
+}'''
+S['com/yourname/radaraddon/company/DailyMissionSpawner.java'] = '''package com.yourname.radaraddon.company;
+public class DailyMissionSpawner {
+ public static void start(Object l,DailyMission m){} public static void retire(Object l,java.util.UUID id){}
+ public static boolean failed(Object d,DailyMission m){return false;}
+}'''
+S['com/yourname/radaraddon/company/MissionSpawnLedger.java'] = '''package com.yourname.radaraddon.company;
+import net.minecraft.nbt.CompoundTag;
+public class MissionSpawnLedger {
+ public java.util.UUID missionId;
+ public boolean conflicts(int x,int z){return false;}
+ public CompoundTag save(){throw new AssertionError();} public static MissionSpawnLedger load(CompoundTag t){throw new AssertionError();}
+}'''
+S['com/yourname/radaraddon/campaign/CampaignStrikeDensity.java'] = '''package com.yourname.radaraddon.campaign;
+public class CampaignStrikeDensity {
+ public static void prepare(Object l){} public static void clear(){}
+ public static boolean valid(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.company.strike.StrikeTarget t){return CampaignStrikeSites.validTarget(l,t.slot);}
+}'''
+for path, body in {
+ 'net/minecraft/world/entity/Entity': 'class Entity { public Entity getType(){return this;} public boolean is(Object t){return false;} public java.util.UUID getUUID(){return null;} public net.minecraft.nbt.CompoundTag getPersistentData(){throw new AssertionError();} }',
+ 'net/minecraft/world/entity/player/Player':'class Player extends net.minecraft.world.entity.Entity {}',
+ 'net/minecraft/world/entity/projectile/Projectile':'class Projectile extends net.minecraft.world.entity.Entity {public net.minecraft.world.entity.Entity getOwner(){return null;}}',
+ 'net/minecraftforge/event/entity/EntityJoinLevelEvent':'class EntityJoinLevelEvent {public Object getLevel(){return null;} public Object getEntity(){return null;}}',
+ 'net/minecraftforge/event/level/ExplosionEvent':'class ExplosionEvent {public static class Detonate {public Object getLevel(){return null;} public ExplosionEvent getExplosion(){return null;}} public net.minecraft.world.entity.Entity getExploder(){return null;} public net.minecraft.world.phys.Vec3 getPosition(){return null;}}',
+ 'net/minecraftforge/event/server/ServerStoppingEvent':'class ServerStoppingEvent {}',
+ 'net/minecraftforge/eventbus/api/EventPriority':'enum EventPriority { LOWEST }',
+ 'net/minecraftforge/eventbus/api/SubscribeEvent':'@interface SubscribeEvent {EventPriority priority() default EventPriority.LOWEST;}',
+ 'net/minecraftforge/fml/common/Mod':'class Mod {public @interface EventBusSubscriber {String modid();}}',
+ 'com/yourname/radaraddon/dhground/DhGroundServer':'class DhGroundServer {public static int cachedSurface(Object l,int x,int z){return Integer.MIN_VALUE;}}',
+ 'com/yourname/radaraddon/bread/BombFallAudio':'class BombFallAudio {public static boolean isBombClass(Object e){return false;}}',
+ 'com/yourname/radaraddon/combat/ShipDamageEvents':'class ShipDamageEvents { public static long launchShipOf(Object o){return 0;} }',
+ 'com/yourname/radaraddon/destruction/DestructionExplosion':'class DestructionExplosion extends net.minecraftforge.event.level.ExplosionEvent {}',
+ 'com/yourname/radaraddon/munitions/TaovHeBlast':'class TaovHeBlast { public static double bombHe(Object e){return 0;} }',
+ 'com/yourname/radaraddon/testflight/craft/CraftSessions':'class CraftSessions { public static boolean activeFlightSeat(Object p,long s,Object h){return false;} }',
+ 'com/yourname/radaraddon/vs2/VsPhysics':'class VsPhysics { public static Object loadedShipById(Object l,long s){return null;} }',
+ 'com/yourname/radaraddon/weaponecho/WeaponEchoTags':'class WeaponEchoTags { public static final Object FALL_WHISTLE=new Object(); }',
+}.items():
+    S[path + '.java'] = 'package ' + path.rsplit('/',1)[0].replace('/','.') + '; public ' + body
+
 PROD = [
+    'company/DailyMission.java', 'company/DailyMissionKind.java', 'company/DailyBoard.java', 'company/DailyOrders.java',
     'company/CompanyOps.java', 'company/CompanySavedData.java', 'company/CompanyProfile.java', 'company/CompanyContract.java',
     'company/CompanyOffer.java', 'company/CompanySnapshot.java', 'campaign/CampaignStrikeSite.java', 'campaign/CampaignStrikeRaster.java', 'campaign/CampaignStrikeFlak.java', 'gps/GpsMapSample.java',
 ]
@@ -163,7 +211,7 @@ def run(root: pathlib.Path, mains) -> int:
         sources += [str(REPO / 'tools/ai/strike-tests' / (m + '.java')) for m in mains]
         out = work / 'out'
         out.mkdir()
-        javac = subprocess.run(['javac', '-encoding', 'UTF-8', '-nowarn', '-d', str(out), *sources], capture_output=True, text=True)
+        javac = subprocess.run(['javac', '-J-Dfile.encoding=UTF-8', '-encoding', 'UTF-8', '-nowarn', '-d', str(out), *sources], capture_output=True, encoding="utf-8", errors="replace")
         if javac.returncode != 0:
             err = (javac.stdout + javac.stderr).strip().splitlines()
             print('\n'.join(err[:30]))
@@ -171,7 +219,7 @@ def run(root: pathlib.Path, mains) -> int:
             return 1
         rc = 0
         for m in mains:
-            r = subprocess.run(['java', '-Djava.awt.headless=true', '-cp', str(out), m, str(root)], cwd=str(REPO))
+            r = subprocess.run(['java', '-Dfile.encoding=UTF-8', '-Djava.awt.headless=true', '-cp', str(out), m, str(root)], cwd=str(REPO))
             rc = rc or r.returncode
         return rc
     finally:

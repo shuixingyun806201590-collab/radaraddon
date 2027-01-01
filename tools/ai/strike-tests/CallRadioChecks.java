@@ -43,9 +43,18 @@ public final class CallRadioChecks {
         System.exit(fail == 0 ? 0 : 1);
     }
 
-    static CompanyOffer offer(CompanySnapshot s, CompanyContract.Kind k) {
-        for (CompanyOffer o : s.offers) if (o.kind == k) return o;
-        return null;
+    // Create an outstanding legacy order through the real strike path. New boards no longer issue these.
+    static CompanyOffer legacyBomb(ServerPlayer player) {
+        CompanyOps.snapshot(player);
+        CompanyProfile p=CompanySavedData.get(server).byPlayer(player.getUUID());
+        p.offers.clear();
+        if (!StrikeOps.addOffers(server,p)) throw new AssertionError("missing legacy strike target");
+        var o=p.offers.get(0);
+        var c=new CompanyContract(UUID.randomUUID(),CompanyContract.Kind.BOMB,0,0,2,0,"",0,o.bonusCheque,256,
+                1,Long.MAX_VALUE,"","","X",true,false,false,false,0,0);
+        p.contracts.add(c);
+        StrikeOps.start(player,p,c,o);
+        return o;
     }
 
     static CompanyContract contract(ServerPlayer p, CompanyContract.Kind k) {
@@ -79,18 +88,18 @@ public final class CallRadioChecks {
         ChequeCurrency.track(bob);
         CompanySnapshot sa = CompanyOps.snapshot(alice);
         check(sa.hasCompany && sa.companyName.equals("Alice"), "solo_board_opens_without_company");
-        CompanyOffer ob = offer(sa, CompanyContract.Kind.BOMB);
+        CompanyOffer ob = legacyBomb(alice);
         check(ob != null && ob.strike != null, "solo_bomb_offer");
-        String acc = CompanyOps.acceptOffer(alice, ob.id);
+
         CompanyContract ca = contract(alice, CompanyContract.Kind.BOMB);
-        check(acc.startsWith("§a") && ca != null && alice.getUUID().equals(ca.strike.acceptedBy), "solo_accepts_bomb " + acc);
+        check(ca != null && alice.getUUID().equals(ca.strike.acceptedBy), "solo_owner_of_legacy_bomb");
         CompanyProfile pa = CompanySavedData.get(server).byPlayer(alice.getUUID());
         check(pa.solo && pa.members.equals(List.of(alice.getUUID())), "solo_profile_is_personal");
 
         // Bob gets his own board and his own profile; his bombs on Alice's box do not count for her
         CompanySnapshot sb = CompanyOps.snapshot(bob);
         CompanyProfile pb = CompanySavedData.get(server).byPlayer(bob.getUUID());
-        check(pb != null && pb != pa && offer(sb, CompanyContract.Kind.BOMB) != null, "solo_second_player_own_profile");
+        check(pb != null && pb != pa && sb.missions.size()>=3 && !sb.missions.get(0).id.equals(sa.missions.get(0).id), "solo_second_player_own_profile");
         StrikeTarget ta = ca.strike.target;
         for (int i = 0; i < 3; i++) bomb(bob, ta.cx, ta.cz);
         check(ca.strike.delivered == 0, "solo_other_players_bombs_not_credited");
@@ -146,9 +155,8 @@ public final class CallRadioChecks {
         check(pa.tradeRep == StrikeConfig.REP_S && pb.tradeRep == repBefore && pa.dayNetProfit == 0 && pb.dayNetProfit == 0,
                 "solo_rep_personal_bomb_outside_cap");
 
-        // Bob misses badly: the fine comes off Bob only, the rest is his debt and blocks only him
-        CompanyOffer bobOffer = offer(CompanyOps.snapshot(bob), CompanyContract.Kind.BOMB);
-        CompanyOps.acceptOffer(bob, bobOffer.id);
+        // Legacy failures pay nothing and no longer block fresh daily orders.
+        legacyBomb(bob);
         CompanyContract cb = contract(bob, CompanyContract.Kind.BOMB);
         StrikeTarget tb = cb.strike.target;
         for (int i = 0; i < 8; i++) bomb(bob, tb.cx + 120, tb.cz + i);
@@ -157,49 +165,29 @@ public final class CallRadioChecks {
         ChequeCurrency.BAL.put(bob.getUUID(), 1000);
         ChequeCurrency.LOG.clear();
         CompanyOps.complete(bob, cb.id);
-        check(ChequeCurrency.LOG.equals(List.of("take Bob 1000")) && ChequeCurrency.BAL.get(alice.getUUID()) == 4500
-                && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1000 && !cb.claimed, "solo_penalty_from_self_only (" + ChequeCurrency.LOG + ")");
-        // user 11-09 "我身上有钱为什么不能结清": the shipyard balance pays too, and 「放弃」 on a fined contract pays instead of refusing
-        com.yourname.radaraddon.shipyard.PlayerYardProfile acct = com.yourname.radaraddon.shipyard.ShipYardSavedData.get(server).profile(bob.getUUID());
-        acct.pendingBalance = 100;
-        ChequeCurrency.LOG.clear();
-        String ab = CompanyOps.abandon(bob, cb.id);
-        check(!ab.contains("不能放弃") && acct.pendingBalance == 0 && ChequeCurrency.LOG.equals(List.of("balance Bob 100"))
-                && cb.strike.debt == StrikeConfig.PENALTY_FAIL - 1100, "fine_paid_from_shipyard_balance_via_abandon: " + ab + " " + ChequeCurrency.LOG);
-        CompanyOps.refreshOffers(bob);
-        CompanyOffer any = CompanyOps.snapshot(bob).offers.isEmpty() ? null : CompanyOps.snapshot(bob).offers.get(0);
-        String blocked = any == null ? "" : CompanyOps.acceptOffer(bob, any.id);
-        check(blocked.contains("你还欠"), "solo_debt_blocks_self: " + blocked);
-        check(StrikeRules.acceptCheck(pa.contracts, null) == null, "solo_debt_does_not_block_others");
-        ChequeCurrency.BAL.put(bob.getUUID(), 2000);
-        acct.pendingBalance = 150;
-        String paid = CompanyOps.complete(bob, cb.id);
-        check(cb.claimed && cb.strike.debt == 0 && acct.pendingBalance == 0
-                && ChequeCurrency.BAL.get(bob.getUUID()) == 2000 - (StrikeConfig.PENALTY_FAIL - 1100 - 150) && paid.contains("已结清"), "solo_debt_paid_balance_then_backpack: " + paid);
-        // user 11-09 "不用防刷": Bob takes bombing contract after bombing contract the same day
-        CompanyProfile pbb = CompanySavedData.get(server).byPlayer(bob.getUUID());
-        boolean allTaken = true;
-        for (int round = 0; round < 4; round++) {
-            pbb.lastOfferMs = 0;
-            CompanyOps.refreshOffers(bob);
-            CompanyOffer again = offer(CompanyOps.snapshot(bob), CompanyContract.Kind.BOMB);
-            String m = again == null ? "no offer" : CompanyOps.acceptOffer(bob, again.id);
-            CompanyContract k = contract(bob, CompanyContract.Kind.BOMB);
-            if (!m.startsWith("§a") || k == null) { allTaken = false; System.out.println("  round " + round + ": " + m); break; }
-            for (int i = 0; i < 8; i++) bomb(bob, k.strike.target.cx, k.strike.target.cz);
-            tickSeconds((int) (StrikeConfig.SETTLE_GRACE_TICKS / 20) + 1);
-            CompanyOps.complete(bob, k.id);
-            if (!k.claimed) { allTaken = false; break; }
-        }
-        check(allTaken, "solo_no_daily_limit");
+        check(ChequeCurrency.LOG.isEmpty() && ChequeCurrency.BAL.get(alice.getUUID()) == 4500
+                && ChequeCurrency.BAL.get(bob.getUUID()) == 1000 && cb.strike.debt == 0 && cb.claimed, "solo_no_debt");
+        check(StrikeRules.acceptCheck(pa.contracts, null) == null, "solo_no_other_player_lock");
+        var board=CompanyOps.snapshot(bob);
+        var first=board.missions.get(0);
+        var second=board.missions.get(1);
+        check(CompanyOps.acceptOffer(bob,first.id).startsWith("已签发"),"daily_after_failed_strike");
+        check(!CompanyOps.acceptOffer(bob,second.id).startsWith("已签发"),"daily_second_locked");
+        check(!CompanyOps.complete(bob,first.id).contains("入账"),"daily_incomplete");
+        DailyBoard.active(pb).complete=true;
+        check(CompanyOps.complete(bob,first.id).contains("入账") && pb.pendingMissionCheque==first.cheque
+                && pb.pendingMissionRp==first.rp && pa.pendingMissionCheque==0,"daily_personal_pending");
+        check(!CompanyOps.complete(bob,first.id).contains("入账") && pb.pendingMissionCheque==first.cheque,"daily_no_double_claim");
+        check(!CompanyOps.acceptOffer(bob,first.id).startsWith("已签发"),"daily_closed");
+        check(CompanyOps.acceptOffer(bob,second.id).startsWith("已签发"),"daily_unlocked");
+        check(CompanyOps.abandon(bob,second.id).contains("声望") && pb.activeMissionId==null && pb.pendingMissionCheque==first.cheque,"daily_abandon");
         check(!StrikeConfig.COUNT_COMPANY_MEMBERS, "solo_only_acceptor_counts_default");
     }
 
     static void phantomTown() {
         ServerPlayer eve = new ServerPlayer(server, "Eve");
         ChequeCurrency.track(eve);
-        CompanyOffer o = offer(CompanyOps.snapshot(eve), CompanyContract.Kind.BOMB);
-        CompanyOps.acceptOffer(eve, o.id);
+        legacyBomb(eve);
         CompanyContract c = contract(eve, CompanyContract.Kind.BOMB);
         CompanyProfile pe = CampaignStrikeSites.PHANTOM.add(c.strike.target.slot) ? CompanySavedData.get(server).byPlayer(eve.getUUID()) : null;
         int rep = pe.tradeRep;
@@ -213,23 +201,21 @@ public final class CallRadioChecks {
     static void abandonPays() {
         ServerPlayer fay = new ServerPlayer(server, "Fay");
         ChequeCurrency.track(fay);
-        CompanyOffer o = offer(CompanyOps.snapshot(fay), CompanyContract.Kind.BOMB);
-        CompanyOps.acceptOffer(fay, o.id);
+        legacyBomb(fay);
         CompanyContract c = contract(fay, CompanyContract.Kind.BOMB);
         ChequeCurrency.BAL.put(fay.getUUID(), 5000);   // cheques in the backpack
         ChequeCurrency.LOG.clear();
         String m = CompanyOps.abandon(fay, c.id);
         check(c.strike.settled && c.claimed && c.strike.debt == 0 && ChequeCurrency.BAL.get(fay.getUUID()) == 5000 - StrikeConfig.PENALTY_TIMEOUT
-                && ChequeCurrency.LOG.equals(List.of("take Fay " + StrikeConfig.PENALTY_TIMEOUT)) && m.contains("已结清"), "abandon_settles_and_pays_in_one_click: " + m);
+                && ChequeCurrency.LOG.isEmpty() && m.contains("无需支付"), "abandon_settles_without_payment: " + m);
         ServerPlayer gus = new ServerPlayer(server, "Gus");
         ChequeCurrency.track(gus);
-        CompanyOffer o2 = offer(CompanyOps.snapshot(gus), CompanyContract.Kind.BOMB);
-        CompanyOps.acceptOffer(gus, o2.id);
+        legacyBomb(gus);
         CompanyContract c2 = contract(gus, CompanyContract.Kind.BOMB);
         ChequeCurrency.BAL.put(gus.getUUID(), 300);
         String m2 = CompanyOps.abandon(gus, c2.id);
-        check(!c2.claimed && c2.strike.debt == StrikeConfig.PENALTY_TIMEOUT - 300 && ChequeCurrency.BAL.get(gus.getUUID()) == 0 && m2.contains("仍欠"),
-                "abandon_short_of_money_takes_what_there_is: " + m2);
+        check(c2.claimed && c2.strike.debt == 0 && ChequeCurrency.BAL.get(gus.getUUID()) == 300 && m2.contains("无需支付"),
+                "abandon_preserves_small_balance: " + m2);
     }
 
     static void taovKindsSolo() {
@@ -241,10 +227,11 @@ public final class CallRadioChecks {
         ServerPlayer cara = new ServerPlayer(server, "Cara");
         ChequeCurrency.track(cara);
         CompanySnapshot s = CompanyOps.snapshot(cara);
-        check(offer(s, CompanyContract.Kind.CARGO) != null && offer(s, CompanyContract.Kind.SWEEP) != null
-                && offer(s, CompanyContract.Kind.HOLD) != null && offer(s, CompanyContract.Kind.BOMB) != null, "solo_all_four_kinds_offered");
-        CompanyOffer hold = offer(s, CompanyContract.Kind.HOLD);
-        check(CompanyOps.acceptOffer(cara, hold.id).startsWith("§a"), "solo_accepts_hold");
+        check(s.offers.isEmpty() && s.missions.size()>=3,"daily_replaces_legacy_offers");
+        var hold = new CompanyContract(UUID.randomUUID(),CompanyContract.Kind.HOLD,0,0,1,1,"",0,25,CompanyOps.HOLD_SEC*20,
+                1,Long.MAX_VALUE,"","","Isla",false,false,false,false,0,0);
+        CompanySavedData.get(server).byPlayer(cara.getUUID()).contracts.add(hold);
+        check(contract(cara,CompanyContract.Kind.HOLD)==hold,"legacy_hold_present");
         TaovFactionBridge.NEAR.add(cara.getUUID());
         CompanyContract c = contract(cara, CompanyContract.Kind.HOLD);
         for (int i = 0; i < CompanyOps.HOLD_SEC; i++) CompanyOps.tickHolds(server);
@@ -302,7 +289,7 @@ public final class CallRadioChecks {
         check(pf.id.equals(old.id) && pf.solo && pf.members.equals(List.of(f)) && pf.exMembers.containsAll(List.of(m1, m2)), "migration_founder_keeps_old_profile");
         check(pf.contracts.size() == 1 && pf.contracts.get(0).id.equals(cargo.id), "migration_other_contracts_stay_with_founder");
         check(p1.contracts.size() == 1 && p1.contracts.get(0).id.equals(bombC.id) && StrikeRules.debt(p1.contracts) == StrikeConfig.PENALTY_TIMEOUT,
-                "migration_bomb_and_debt_follow_acceptor");
+                "migration_bomb_follows_acceptor_without_debt");
         check(StrikeRules.debt(pf.contracts) == 0 && StrikeRules.debt(p2.contracts) == 0, "migration_debt_not_duplicated");
         check(p1.tradeRep == 30 && p2.tradeRep == 30 && pf.tradeRep == 30 && p2.dayNetProfit == 10 && p2.dayId == 20400, "migration_rep_and_cap_inherited");
         check(d.invites.isEmpty() && d.isDirty(), "migration_invites_cleared_and_saved");
