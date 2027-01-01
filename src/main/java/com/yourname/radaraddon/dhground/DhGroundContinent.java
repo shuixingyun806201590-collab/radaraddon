@@ -42,6 +42,8 @@ public final class DhGroundContinent {
 	}
 
 	public boolean active() { return guide != null; }
+	boolean v9() { return guide != null && guide.v9(); }
+	ContinentGuide guide() { return guide; }
 	public DensityFunction surfaceDensity() { return surfaceDensity; }
 	public TerrainWorldSnapshot snapshot() { return snapshot; }
 
@@ -96,6 +98,11 @@ public final class DhGroundContinent {
 
 	/** The exact solid lower bound imposed outside the channel by FINAL; the input's higher terrain is retained. */
 	public int bankTop(int x, int z, int top) {
+		int bank = naturalTop(x, z, top);
+		return v9() ? (int) Math.round(ContinentShaping.trunkTop(guide, x, z, bank)) : bank;
+	}
+
+	private int naturalTop(int x, int z, int top) {
 		ContinentShaping.Bed bed = ocean(x, z);
 		if (bed != null) return bed.limit(top);
 		double[] r = river.get();
@@ -105,6 +112,38 @@ public final class DhGroundContinent {
 		}
 		if (!river(x, z, r) || r[0] < r[1] / 2 || r[2] <= 63 || r[0] >= r[1] / 2 + ContinentGuide.BANK_REACH) return top;
 		return Math.max(top, (int) Math.floor(r[2] + 1 - (r[0] - r[1] / 2) * 0.5));
+	}
+
+	/** Only capture the immutable worker inputs. No vanilla density re-sampling at secondary vertices. */
+	DhGroundEnvelope.Field envelope(WonderMesh mesh) {
+		return new DhGroundEnvelope.Field() {
+			@Override public boolean feature(int x, int z, int r) {
+				if (guide.trunks().reserved(x, z, Math.min(40, r + r/2))) return true;
+				if (mesh != null && mesh.intersects(x-r,z-r,x+r,z+r)) return true;
+				double coast = guide.coast(x,z);
+				// Include possible submerged stacks even if no original lattice point hit their cap.
+				return coast >= -60-r && coast <= 80+r
+						&& com.yourname.radaraddon.worldgen.continent.CoastArchetype.kind(guide,x,z)
+						== com.yourname.radaraddon.worldgen.continent.CoastArchetype.CAPE;
+			}
+
+			@Override public int surface(int x, int z, int estimate) {
+				if (mesh != null) {
+					var column = mesh.column(x,z);
+					if (column != null) estimate = column.surface(estimate);
+				}
+				var bed = ocean(x,z);
+				if (bed != null) estimate = bed.limit(estimate);
+				if (guide.nearWater(x,z)) {
+					double[] r = river.get();
+					if (guide.water(x,z,r)) {
+						if (r[0] < 0) estimate = (int)Math.floor(r[1]);
+						else if (r[0] < r[3]) estimate = Math.max(estimate,(int)Math.floor(ContinentShaping.waterBankTop(r)));
+					}
+				}
+				return (int)Math.round(ContinentShaping.trunkTop(guide,x,z,estimate));
+			}
+		};
 	}
 
 	private ContinentShaping.Bed ocean(int x, int z) {
@@ -182,7 +221,7 @@ public final class DhGroundContinent {
 	public long fingerprint() throws IOException {
 		CRC32 crc = new CRC32();
 		try (DataOutputStream out = new DataOutputStream(new CheckedOutputStream(OutputStream.nullOutputStream(), crc))) {
-			out.writeInt(guide == null || guide.version < 3 ? 3 : guide.hasWater() ? 5 : 4); // 5: analytic wonders and their RGB caps.
+			out.writeInt(6); // FarMesh V2, paired materials and analytic peak envelope.
 			out.writeBoolean(snapshot.table() != null);
 			out.writeBoolean(guide != null);
 			double[] x = snapshot.polygonX(), z = snapshot.polygonZ();

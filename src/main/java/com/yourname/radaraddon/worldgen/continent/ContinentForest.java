@@ -52,6 +52,7 @@ final class ContinentForest {
         int x = root.getX(), z = root.getZ();
         if ((x >> 4) != region.getCenter().x || (z >> 4) != region.getCenter().z
                 || !ContinentGenerationSurface.protectedColumn(snapshot, x, z)) return null;
+        if (snapshot.guide().v9() && !treeRoom(snapshot.guide(),x,z)) return false;
         ChunkAccess chunk = region.getChunk(x >> 4, z >> 4, ChunkStatus.CARVERS, false);
         if (chunk == null || chunk.isUpgrading() || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return null;
         // Jigsaws can call TreeFeature as one of their own pool elements.
@@ -76,6 +77,23 @@ final class ContinentForest {
         if (snapshot.guide().version >= ContinentGuide.ARTISAN_TREES)
             return ArtisanForest.place(region, root, snapshot, config, random, trunk, leaves, form, density, temperate);
         return LOCAL.get().plant(region, root, snapshot, config, random, trunk, leaves, form);
+    }
+
+    private static boolean treeRoom(ContinentGuide g, int x, int z) {
+        if (g.trunks().reserved(x,z,16)) return false;
+        if (!g.hasWater()) return true;
+        WonderLayout layout = WonderLayout.forGuide(g);
+        WonderSite s = layout.at(x,z,480);
+        if (s == null) return true;
+        if (WonderApproach.sight(layout,s,x,z)) return false;
+        double edge = WonderApproach.edge(s,x,z);
+        if (edge < 0 || edge >= WonderApproach.EXTENT) return true;
+        double keep = switch (s.index()/8) {
+            case 0, 1 -> .02;
+            case 2, 3, 6 -> .19;
+            default -> 1;
+        };
+        return WonderSite.rand(mix(g.seed ^ 7491, x,z)) >= (1-keep)*WonderApproach.intensity(edge);
     }
 
     static boolean hasStructure(ChunkAccess chunk) {
@@ -108,6 +126,7 @@ final class ContinentForest {
 
     static boolean riverside(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot, double reach) {
         int x = root.getX(), z = root.getZ();
+        if (snapshot.guide().v9() && !treeRoom(snapshot.guide(),x,z)) return false;
         if (snapshot.guide().version < ContinentGuide.WILDLANDS || !snapshot.isCurrent()
                 || (x >> 4) != region.getCenter().x || (z >> 4) != region.getCenter().z
                 || !ContinentGenerationSurface.protectedColumn(snapshot, x, z)) return false;

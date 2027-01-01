@@ -9,7 +9,7 @@ import com.yourname.radaraddon.dhground.DhGroundTile;
 final class DhGroundMeshScratch {
 	// State for this tile only. Mesh builders must never borrow another worker's fade.
 	int fadeArrival, plainEdges;
-	boolean upgrade;
+	boolean upgrade, distanceMorph;
 	static final int M = DhGroundTile.N + 3, N1 = DhGroundTile.N + 1;
 	final double[] base = new double[M * M], fine = new double[M * M], target = new double[M * M], w = new double[M * M], h = new double[M * M], to = new double[M * M];
 	final int[] light = new int[N1 * N1], faceLight = new int[DhGroundTile.N * DhGroundTile.N], ao = new int[M * M];
@@ -24,6 +24,8 @@ final class DhGroundMeshScratch {
 	final double[] pl = new double[25], plWas = new double[25], plW = new double[25], plDh = new double[25];
 	/** Local river/truth water, bounded to one cell's clipped triangles. */
 	final double[] water = new double[com.yourname.radaraddon.dhground.DhGroundWater.VERTEX_DOUBLES];
+	int[] vertexTable = new int[0];
+	short[] indexStream = new short[0];
 	private DhGroundMeshScratch prior;
 	private static final ThreadLocal<DhGroundMeshScratch> MINE = ThreadLocal.withInitial(DhGroundMeshScratch::new);
 

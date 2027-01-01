@@ -43,6 +43,10 @@ public final class WeatherClientState {
             if (com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(world)
                     && com.yourname.radaraddon.weather.WeatherConfig.precipitation()) SURFACE.tick(eye.x,eye.z,rain);
             else SURFACE.reset();
-            com.yourname.radaraddon.weather.RegionalWeatherAccess.clientAtmosphere(rain,(float)(LOCAL.storm*rain));}}}
+            com.yourname.radaraddon.weather.RegionalWeatherAccess.clientAtmosphere(rain,(float)(LOCAL.storm*rain));}
+        if (world != null && !mc.isPaused()) WonderAtmosphereClient.tick(mc,world,
+                synchronised && com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(world)
+                        ? (float)LOCAL.rain : world.getRainLevel(1));
+    }}
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){SURFACE.reset();WeatherAtmosphere.reset();world=null;pending=null;synchronised=false;TIMELINE.clear();CLOUDS.clear();com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(null,false);com.yourname.radaraddon.weather.RegionalWeatherAccess.bindTimeline(null);}
 }

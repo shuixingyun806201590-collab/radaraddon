@@ -38,7 +38,7 @@ final class RoadLevels {
             box[t * 4] = x0; box[t * 4 + 1] = z0; box[t * 4 + 2] = x1; box[t * 4 + 3] = z1;
         }
         reach = RoadSection.columnReach(p);
-        keep = p.halfWidth + 3;
+        keep = Math.max(6, p.halfWidth + p.shoulders());
     }
 
     /** The column's packed entry (y, lateral, kind, laying section), 0 when no section of the edge lays it within hw + 3. */
@@ -97,11 +97,11 @@ final class RoadLevels {
 
     /** Pavement and shoulders of a ground road; deck and rail columns of a bridge (where its sections lay the road body). */
     static boolean hard(long c, RoadParams p) {
-        return lateral(c) <= (RoadKind.elevated(kind(c)) ? p.halfWidth + 3 : p.halfWidth + p.shoulders());
+        return lateral(c) <= (RoadKind.elevated(kind(c)) ? (kind(c) == RoadKind.STRAIT ? 6 : 5) : p.halfWidth + p.shoulders());
     }
 
     static boolean drivable(long c, RoadParams p) {
-        return lateral(c) <= (RoadKind.elevated(kind(c)) ? p.halfWidth + 2 : p.halfWidth);
+        return lateral(c) <= (RoadKind.elevated(kind(c)) ? (kind(c) == RoadKind.STRAIT ? 5 : 4) : p.halfWidth);
     }
 
     /** Which road lays a column several roads' hard widths cover: a drivable column before a shoulder or rail column, then the

@@ -25,7 +25,9 @@ public final class MainlandTowns {
             if(gap<CitySiting.TOWN_GAP)continue;
             // Keep inland choices clear of the ocean strip, and regularly look for a port site.
             double merit=gap*(shore && d>=45 && d<=175 ? 1.7 : !shore && d<180 ? .64 : 1);
-            ranked.add(new double[]{x,z,merit,d});
+            double access=t.accessBonus(x,z,base);
+            if(access<0)continue;
+            ranked.add(new double[]{x,z,merit+access,d});
         }
         ranked.sort((a,b)->Double.compare(b[2],a[2]));
         int probed=0;

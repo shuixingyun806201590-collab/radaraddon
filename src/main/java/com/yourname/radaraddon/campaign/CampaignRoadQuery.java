@@ -25,6 +25,9 @@ public final class CampaignRoadQuery {
     /** NONE / ROAD / BRIDGE for a built column (GV-2 cellClass hint: ROAD = preferred, BRIDGE = preferred, no leaving sideways). */
     public static int builtClass(ServerLevel l, int x, int z) {
         if (!live(l)) return NONE;
+        var road=CampaignTrunkRoads.net().nearest(x,z,6,false);
+        if(road!=null && road.distance2(x,z)<(road.half()+.5)*(road.half()+.5))
+            return road.span()==null?ROAD:BRIDGE;
         for (int zone = 0; zone < CampaignRoads.ZONES; zone++) {
             CampaignRoadBuilder b = CampaignRoads.builder(zone);
             if (b.bridges.test(x, z)) return BRIDGE;
@@ -53,6 +56,8 @@ public final class CampaignRoadQuery {
     /** {@link #deckY(ServerLevel, int, int)} within {@code radius} blocks of the column (GV-20: {@link #hardRadius}). */
     public static int deckY(ServerLevel l, int x, int z, double radius) {
         if (!live(l)) return com.yourname.radaraddon.campaign.road.RoadDeck.NONE;
+        var road=CampaignTrunkRoads.net().nearest(x,z,(int)Math.ceil(radius),false);
+        if(road!=null && road.distance2(x,z)<=radius*radius) return road.height(x,z)+1;
         for (int zone = 0; zone < CampaignRoads.ZONES; zone++) {
             int y = CampaignRoads.builder(zone).deck.y(x, z, radius);
             if (y != com.yourname.radaraddon.campaign.road.RoadDeck.NONE) return y;
@@ -68,7 +73,10 @@ public final class CampaignRoadQuery {
     public static boolean isPlanned(ServerLevel l, int x, int z) {
         if (!live(l)) return false;
         CampaignRoadData rd = CampaignRoadData.get(l);
-        for (RoadGraph g : rd.graphs) if (g != null && g.blockMask(CampaignRoads.PARAMS).test(x, z)) return true;
+        boolean nativeRoads=CampaignTrunkRoads.active();
+        if (nativeRoads && CampaignTrunkRoads.net().nearest(x,z,5,false)!=null) return true;
+        for (RoadGraph g : rd.graphs) if (g != null && (!nativeRoads || g.blockMaskReady(CampaignRoads.PARAMS))
+                && g.blockMask(CampaignRoads.PARAMS).test(x, z)) return true;
         return false;
     }
 

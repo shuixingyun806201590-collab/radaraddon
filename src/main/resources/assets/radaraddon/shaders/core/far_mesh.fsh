@@ -99,6 +99,7 @@ uniform vec4 FarCloudSun;
 uniform float FarGlow;
 uniform vec4 FarSurface; // surface mode, wrapped absolute camera XZ, sun altitude sine
 uniform vec4 FarPolish; // enabled, world sea level, rain, sine of solar altitude
+uniform float FarValley;
 uniform vec2 FarAtmosphere; // built-in lighting, shadow coverage (0=off, 1=all, 2=beyond volume shadow)
 uniform vec4 FarPlan; // dusk fade, two NDC pixel scales and rain
 const float FIELD_LUMA = 0.086;
@@ -986,6 +987,13 @@ void main() {
         float opticalDistance = sag > 0.0 && FarHighAir < 1.0
             ? length(vec2(horizontal, lowDy)) : vertexDistance;
         float T = layerTransmission(opticalDistance, hc + lowDy);
+        // Keep the opaque depth and the same texture reads. Near mist particles
+        // hand over at the terrain boundary and peaks project above the veil.
+        if (FarValley > 0.001 && !emissive) {
+            float rise = 1.0 - smoothstep(9.0, 62.0, physicalHeight);
+            float distanceWeight = smoothstep(96.0, 430.0, horizontal) * (1.0 - smoothstep(4000.0, 8200.0, horizontal));
+            T *= 1.0 - (water ? 0.24 : 0.40) * FarValley * rise * distanceWeight;
+        }
         if (FarHighAir > 0.0) {
             // An actual land surface is not hundreds of km underground
             // just because the display geometry was curved downward.

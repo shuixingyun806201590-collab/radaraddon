@@ -10,6 +10,8 @@ import java.util.Map;
 public final class RoadGraph {
     public final List<RoadVertex> vertices = new ArrayList<>();
     public final List<RoadEdge> edges = new ArrayList<>();
+    // Native pavement is immutable. Only junctions between the unfinished local spurs need rasterising.
+    RoadGraph construction;
     public int nextEdge = 1;
     /** Signature of the vertex set this graph was planned for (RoadPlanner.signature); the game re-plans when it changes. */
     public long signature;
@@ -143,7 +145,7 @@ public final class RoadGraph {
      *  then every column at most its 4-neighbour's lateral + 1 (RoadSection's curve gap closing and missed-column passes; taken to
      *  the fixpoint over the whole edge, so a superset of what the sections build). Cached until invalidate(). */
     public RoadMask hardMask(RoadParams p) {
-        int key = p.halfWidth * 64 + p.shoulders();
+        int key = p.halfWidth * 64 + p.shoulders() + (p.v9Bridges ? 4096 : 0);
         if (hardMask != null && hardMaskHalf == key) return hardMask;
         RoadMask m = new RoadMask();
         for (RoadEdge e : edges) if (e.usable()) m.addAll(hardOf(e, p));   // RD-7: the union of the per-edge masks, each rasterised once
@@ -153,7 +155,7 @@ public final class RoadGraph {
     }
 
     RoadMask hardOf(RoadEdge e, RoadParams p) {
-        int key = p.halfWidth * 64 + p.shoulders();
+        int key = p.halfWidth * 64 + p.shoulders() + (p.v9Bridges ? 4096 : 0);
         if (hardOfKey != key) { hardOf.clear(); hardOfKey = key; }
         return hardOf.computeIfAbsent(e.id, k -> { RoadMask m = new RoadMask(); hard(e, p, m); return m; });
     }
@@ -164,7 +166,7 @@ public final class RoadGraph {
         ArrayDeque<int[]> work = new ArrayDeque<>();
         for (int i = 0; i < line.n; i++) {
             if (!RoadKind.built(line.kind[i])) continue;
-            int hard = RoadKind.elevated(line.kind[i]) ? p.halfWidth + 3 : p.halfWidth + p.shoulders();
+            int hard = RoadKind.elevated(line.kind[i]) ? (p.v9Bridges ? line.bridgeHalfWidth(i) : p.halfWidth + 3) : p.halfWidth + p.shoulders();
             double nx = -line.dz[i], nz = line.dx[i];
             for (int l = -hard; l <= hard; l++)
                 lower(cols, work, (int) Math.round(line.x[i] + nx * l), (int) Math.round(line.z[i] + nz * l), Math.abs(l), hard);
@@ -212,7 +214,8 @@ public final class RoadGraph {
      * fell on the first one's deck (in game: posts and lanterns across a bridge). Cached per edge until invalidate().
      */
     public List<RoadMask> pavementOfOthers(int edgeId, RoadParams p) {
-        if (paveHalf != p.halfWidth) { paveOf.clear(); paveHalf = p.halfWidth; }
+        int key = p.halfWidth + (p.v9Bridges ? 4096 : 0);
+        if (paveHalf != key) { paveOf.clear(); paveHalf = key; }
         List<RoadMask> out = new ArrayList<>();
         for (RoadEdge e : edges) {
             if (!e.usable() || e.id == edgeId) continue;
@@ -220,7 +223,7 @@ public final class RoadGraph {
                 RoadMask m = new RoadMask();
                 RoadLine line = RoadCenterline.build(e, p);
                 for (int i = 0; i < line.n; i++)
-                    if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], (RoadKind.elevated(line.kind[i]) ? p.halfWidth + 2 : p.halfWidth) + 0.5);
+                    if (RoadKind.built(line.kind[i])) m.disc(line.x[i], line.z[i], (RoadKind.elevated(line.kind[i]) ? (p.v9Bridges ? line.bridgeHalfWidth(i) - 1 : p.halfWidth + 2) : p.halfWidth) + 0.5);
                 return m;
             }));
         }
@@ -244,7 +247,7 @@ public final class RoadGraph {
     /** RD-8: per 16x16 chunk ({@link RoadMask#chunkKey}), the usable edges whose hard mask has a column in it: a junction query
      *  away from junctions is one lookup instead of one per edge. Cached until invalidate(). */
     Map<Long, RoadEdge[]> hardChunks(RoadParams p) {
-        int key = p.halfWidth * 64 + p.shoulders();
+        int key = p.halfWidth * 64 + p.shoulders() + (p.v9Bridges ? 4096 : 0);
         if (hardChunks != null && hardChunksKey == key) return hardChunks;
         Map<Long, List<RoadEdge>> m = new HashMap<>();
         for (RoadEdge e : edges) if (e.usable()) for (long k : hardOf(e, p).raw().keySet()) m.computeIfAbsent(k, q -> new ArrayList<>(2)).add(e);

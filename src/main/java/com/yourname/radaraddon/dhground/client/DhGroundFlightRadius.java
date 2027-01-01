@@ -30,6 +30,15 @@ public final class DhGroundFlightRadius {
         // Also answers a server enabling adaptive mode after the first preference was sent while it was disabled.
         preferenceWorld = null;
     }
+    /** On a steep dive the horizontal velocity can vanish while the nose is still moving fast. */
+    static double diveScale(double vx, double vz) {
+        var camera = Minecraft.getInstance().getCameraEntity();
+        if (camera == null || camera.getXRot() < 18) return 1;
+        double speed = Math.hypot(vx, vz), descent = -20 * camera.getDeltaMovement().y;
+        if (speed < 1 || descent < 12 || Math.hypot(speed, descent) < 32) return 1;
+        return Math.max(1, 33 / speed);
+    }
+
     static int effective() {
         Minecraft mc = Minecraft.getInstance();
         int normal = mc.options.getEffectiveRenderDistance();
@@ -49,6 +58,7 @@ public final class DhGroundFlightRadius {
         }
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
+        DhGroundLandmarks.packet = null;
         world = preferenceWorld = null; preferencePlayer = null; radius = original = 32; flight = false;
     }
 }

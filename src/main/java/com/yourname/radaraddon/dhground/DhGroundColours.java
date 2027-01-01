@@ -6,15 +6,13 @@ package com.yourname.radaraddon.dhground;
  * at a quarter of the cell (an 8-block tier: 2 blocks) while the shape stays as coarse as the cells. No game types
  * (tools/ai/test_dh_ground.py runs it as it is).
  * <p>
- * A code is one byte: the biome (an index into the tile's own palette of biome numbers, at most PALETTE) in the top five bits,
- * and what is there in the low three: ground as the biome has it, sand, snow, bare stone, or water in one of four depth bands.
- * The server works it out (biome by the generator at that place; the rest from the ground as the mesh draws it, {@link #height}); the
- * client turns it into colours.
+ * V2 stores two byte planes, one palette index and one surface material per texel. IDs 4..7 alone
+ * mean water. A one-plane tile is a legacy (5+3 bit) source, never a V2 material number.
  */
 public final class DhGroundColours {
 	/** Colour samples a cell, along either axis; samples a tile along either axis. */
 	public static final int SUB = 4, SIDE = DhGroundTile.N * SUB;
-	public static final int PALETTE = 31;
+	public static final int PALETTE = 256, SAMPLES = SIDE * SIDE;
 	public static final int GROUND = 0, SAND = 1, SNOW = 2, STONE = 3, WATER = 4;
 	/**
 	 * Invariant (Fable 11-23): the water's flat face (DhGroundMeshBuild) and what the server calls water come from this one rule,
@@ -38,6 +36,40 @@ public final class DhGroundColours {
 	public static final int BEACH = 2;
 
 	private DhGroundColours() {
+	}
+
+	/** Two planes keep either byte independently addressable without signed-short promotion. */
+	public static void put(byte[] codes, int k, int biome, int material) {
+		codes[k] = (byte) biome;
+		codes[SAMPLES + k] = (byte) material;
+	}
+
+	public static int palette(byte[] codes, int k) {
+		return codes.length == SAMPLES ? palette(codes[k]) : codes[k] & 255;
+	}
+
+	public static int kind(byte[] codes, int k) {
+		return codes.length == SAMPLES ? kind(codes[k]) : codes[SAMPLES + k] & 255;
+	}
+
+	public static boolean wet(int kind) {
+		return kind >= WATER && kind < WATER + 4;
+	}
+
+	/** Shared bounded layout tag for disk and network. Bit 9 indicates both planes. */
+	static int layout(DhGroundTile t) {
+		return t.colours == null ? 0 : 1 + t.palette.length + (t.colours.length == SAMPLES ? 0 : 512);
+	}
+
+	static int paletteSize(int layout) {
+		int size = (layout & 511) - 1;
+		if (layout != 0 && (size < 0 || size > PALETTE || (layout & ~1023) != 0))
+			throw new IllegalArgumentException("rough ground palette layout " + layout);
+		return size;
+	}
+
+	static int bytes(int layout) {
+		return (layout & 512) != 0 ? SAMPLES * 2 : SAMPLES;
 	}
 
 	public static byte code(int palette, int kind) {

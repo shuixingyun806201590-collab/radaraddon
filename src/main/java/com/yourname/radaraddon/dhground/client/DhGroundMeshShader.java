@@ -25,6 +25,12 @@ public final class DhGroundMeshShader {
 	private DhGroundMeshShader() {
 	}
 
+	static void valley(ShaderInstance sh, boolean builtIn) {
+		float weight = builtIn && DhGroundLandmarks.fingerprint() != 0
+				? com.yourname.radaraddon.weather.client.WeatherAtmosphere.valleyMist() : 0f;
+		sh.safeGetUniform("FarValley").set(weight);
+	}
+
 	public static ShaderInstance get() {
 		return shader;
 	}

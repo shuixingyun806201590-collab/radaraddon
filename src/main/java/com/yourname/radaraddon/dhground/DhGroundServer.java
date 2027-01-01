@@ -106,6 +106,28 @@ public final class DhGroundServer {
 	private static int vsPendingPeak, vsUrgentPeak;
 	private static boolean saidFailed;
 
+	// One bounded catalogue per published guide. Its immutable arrays are shared across logins.
+	private static DhGroundLandscapePacket catalogue;
+	private static long catalogueId;
+
+	@SubscribeEvent
+	public static void landscape(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) {
+		if (!(e.getEntity() instanceof ServerPlayer player)) return;
+		var server = player.serverLevel().getServer();
+		var snapshot = com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(server, server.overworld().getSeed());
+		if (snapshot == null || snapshot.guide() == null || !snapshot.guide().v9()) return;
+		var guide = snapshot.guide();
+		if (catalogue == null || catalogueId != guide.id) {
+			long identity = (snapshot.guideFingerprint() << 32) ^ snapshot.baseTerrainFingerprint()
+					^ server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().toString().hashCode();
+			catalogue = new DhGroundLandscapePacket(identity == 0 ? 1 : identity,
+					guide.trunks().bridges().toArray(com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan[]::new),
+					com.yourname.radaraddon.worldgen.continent.WonderLandmark.all(guide));
+			catalogueId = guide.id;
+		}
+		DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), catalogue);
+	}
+
 	private DhGroundServer() {
 	}
 
@@ -532,7 +554,8 @@ public final class DhGroundServer {
 			java.util.Collections.sort(named);
 			for (String n : named) h = h * 31 + n.hashCode();
 			java.util.zip.CRC32 code = new java.util.zip.CRC32();
-			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class,
+			var inputs = new java.util.ArrayList<Class<?>>();
+			java.util.Collections.addAll(inputs, DhGroundEnvelope.class, DhGroundMaterial.class, DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class,
 					DhGroundContinent.class, DhGroundWater.class, DhGroundFineSurface.class, com.yourname.radaraddon.worldgen.continent.ContinentField.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentSurface.class,
 					com.yourname.radaraddon.worldgen.continent.WonderMesh.class,
@@ -545,14 +568,17 @@ public final class DhGroundServer {
 					com.yourname.radaraddon.worldgen.continent.ContinentShaping.Bed.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentNoiseChunk.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentShaping.class, com.yourname.radaraddon.worldgen.continent.ContinentGuide.class,
-					com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants.class, com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable.class}) {
+					com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants.class, com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable.class);
+			java.util.Collections.addAll(inputs, com.yourname.radaraddon.worldgen.continent.ContinentFarFingerprint.inputs());
+			for (Class<?> c : inputs) {
 				// Marker visitors/gates have their own class files. A change confined to one must invalidate predictions too.
 				Class<?>[] members = c.getNestMembers();
 				java.util.Arrays.sort(members, java.util.Comparator.comparing(Class::getName));
 				for (Class<?> member : members) {
 					String resource = member.getName().substring(member.getPackageName().length() + 1) + ".class";
 					try (var in = member.getResourceAsStream(resource)) {
-						if (in != null) code.update(in.readAllBytes());
+						if (in == null) throw new java.io.IOException("Missing FarMesh cache input " + resource);
+						code.update(in.readAllBytes());
 					}
 				}
 			}
@@ -964,6 +990,7 @@ public final class DhGroundServer {
 		}
 		ASKERS.clear();
 		WORLDS.clear();
+		catalogue = null;
 		RATE.forget();
 		// Release governor-owned permits before stopping workers: acquireUninterruptibly
 		// cannot be interrupted, including workers queued behind low-flight holdbacks.

@@ -363,6 +363,10 @@ final class CampaignCityBuild {
                     long t0 = System.nanoTime();
                     for (; k < end && ((k & 63) != 0 || System.nanoTime() - t0 < TICK_NANOS); k++) {
                         int i = w.vorder[k];
+                        if(CampaignTrunkRoads.net().reserved(w.ox[i],w.oz[i],0)){
+                            w.blockedSome|=w.heights.blocked.add(CityPlan.cell(w.ox[i],w.oz[i]));
+                            continue;
+                        }
                         if (ground.classify(w.ox[i], w.oy[i], w.oz[i]) != RoadGroundProbe.KEEP) continue;
                         w.pos.set(w.ox[i], w.oy[i], w.oz[i]);
                         if (!CampaignRoads.placedByRoads(l, w.pos, l.getBlockState(w.pos))) w.blockedSome |= w.heights.blocked.add(CityPlan.cell(w.ox[i], w.oz[i]));
@@ -503,6 +507,7 @@ final class CampaignCityBuild {
     static CityParams params(CampaignCityData cd, int zone) {
         CityParams params = CampaignCities.PARAMS.copy();
         params.citySlot = zone;
+        params.trunkStreets = CampaignTrunkRoads.active();
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = CampaignCityData.zoneOf(zone);    // CITY-11: each zone a province with its own style (CITY-31: the place's zone)
         params.capital = CityParams.capitalRadius(cd.radius[zone]);   // CITY-21: the capital (zone 0, sited with room for it) has the airport

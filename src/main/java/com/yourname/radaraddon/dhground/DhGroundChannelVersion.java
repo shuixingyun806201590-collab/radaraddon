@@ -7,10 +7,13 @@ package com.yourname.radaraddon.dhground;
  * that it can be checked without making the channel (PacketProbe).
  */
 public final class DhGroundChannelVersion {
+	/** V2 biome/material pairs and the V9 bridge/landmark catalogue. */
+	public static final String VERSION = "17";
+
 	private DhGroundChannelVersion() {
 	}
 
 	public static boolean accepts(String other) {
-		return DhGroundNetwork.VERSION.equals(other);
+		return VERSION.equals(other);
 	}
 }

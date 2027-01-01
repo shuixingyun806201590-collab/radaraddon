@@ -11,6 +11,7 @@ in vec3 Normal;
 // time, seconds of the fade: 0 none)
 in ivec4 UV2;
 uniform vec3 FarFade;
+uniform float FarRing;
 uniform float FarPass;
 uniform float FarObject;
 uniform vec4 FarPlan;
@@ -77,7 +78,28 @@ void main() {
             if (!crown && kind > 1) visibility = smoothstep(128.0, 240.0, dist);
             else visibility = smoothstep(360.0, 780.0, dist);
         }
-        if (lamp) {
+        if (!lamp && !crown && kind >= 202) {
+            // V9 spans share the first plan draw. Loaded columns and object observations
+            // take ownership in the fragment stage, including partial span handovers.
+            localUV.x = -1.0;
+            visibility = 1.0 - smoothstep(3600.0,4200.0,dist);
+            vec3 axis = vec3(b.x-a.x, heights.y-heights.x, b.y-a.y);
+            vec3 origin = vec3(a.x,heights.x,a.y) + vec3(0.5,0.0,0.5);
+            vec3 offset;
+            if (kind <= 224) {
+                offset = normalize(vec3(-axis.z,0.0,axis.x)) * float(kind-201);
+            } else {
+                vec3 side = cross(axis,origin + FarOrigin);
+                float norm = dot(side,side);
+                if (norm < 1e-6) side = vec3(1.0,0.0,0.0);
+                offset = normalize(side) * (float(kind-224)*0.25);
+                localNormal = vec3(0.0,0.0,1.0);
+            }
+            vec3 point = origin + axis*corner.x + offset*(corner.y-0.5)*visibility;
+            at = point.xz;
+            heights.y = point.y;
+            dist = max(0.0,dist - 0.5*length(axis.xz));
+        } else if (lamp) {
             at = a;
             float end = kind == 0 ? 7000.0 : 14200.0;
             visibility *= (1.0 - smoothstep(end * 0.80, end, dist));
@@ -154,7 +176,17 @@ void main() {
         float age = mod(FarFade.x - since + 32000.0, 32000.0) / 10.0;
         fadeV = clamp(age / FarFade.z, 0.0, 1.0);
         fadeV = fadeV * fadeV * (3.0 - 2.0 * fadeV);
-        p.y += (1.0 - fadeV) * float(localLight.x) / 4.0;
+        // The high range is reserved for the coarse displacement of a generated
+        // terrain vertex. Observations retain their original, purely timed morph.
+        bool generated = localLight.x >= 8192;
+        float offset = float(localLight.x - (generated ? 16384 : 0)) * 0.25;
+        if (generated && FarRing > 0.0) {
+            float outer = smoothstep(0.80,1.0,max(abs(rel.x),abs(rel.z))/FarRing);
+            // Only interior vertices carry displacement. Never lower a ridge by >1 m.
+            float target = clamp(offset,-1.0,1.0);
+            p.y += mix(target * outer, offset, 1.0 - fadeV);
+            fadeV = min(fadeV, 1.0 - outer);
+        } else p.y += (1.0 - fadeV) * offset;
     }
     float past = max(length(rel.xz) - FarCurveFrom, 0.0);
     curveSagV = (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;

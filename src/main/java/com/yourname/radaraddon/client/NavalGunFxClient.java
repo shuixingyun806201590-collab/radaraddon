@@ -54,6 +54,7 @@ public final class NavalGunFxClient {
 		}
 		Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 		double dist = Math.sqrt(cam.distanceToSqr(p.x, p.y, p.z));
+		if (dist <= 256) com.yourname.radaraddon.weather.client.WonderAtmosphereClient.combat();
 		long now = level.getGameTime();
 		switch (p.kind) {
 			case NavalGunFxKinds.FIRE -> fire(level, p, dist, now);

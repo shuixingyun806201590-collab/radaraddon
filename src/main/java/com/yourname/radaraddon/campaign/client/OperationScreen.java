@@ -216,6 +216,7 @@ public final class OperationScreen extends Screen {
                 for(Tag t:atlas.getList("regions",11))map.path(g,((IntArrayTag)t).getAsIntArray(),true,0xfff68972,1.6f);
             }
             if(layers[1])for(Tag t:atlas.getList("roads",11))map.path(g,((IntArrayTag)t).getAsIntArray(),false,0xd6f5cf93,1.4f);
+            if(layers[1])map.trunks(g);
             if(layers[0])map.towns(g,selected,true);
             if(layers[3])map.marks(g);
             AirOverlay.paint(g,map::sx,map::sy);

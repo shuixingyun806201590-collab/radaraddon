@@ -812,6 +812,6 @@ public final class ContinentGuideBuilder {
 		}
 		reachStart[reaches.size()] = o;
 		if (s.version >= 3) ContinentHydrologyBuilder.joinLakeLevels(lakes, rx, rz, rw, rl, reachStart);
-		return new ContinentGuide(s.version, s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart, lakes);
+		return new ContinentGuide(s.version, s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart, lakes, null, true);
 	}
 }

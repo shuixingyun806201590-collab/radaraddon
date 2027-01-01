@@ -42,6 +42,9 @@ public final class RwrClientAudio {
 
     private RwrClientAudio() {}
 
+    /** The same receiver selection and timeout as the cockpit warning. */
+    public static boolean warning() { return playing != RwrBand.NONE; }
+
     public static void onEsm(ESMDataPacket pkt) {
         if (pkt == null || !pkt.powered) return;
         if (!hearsEsm(pkt.pos)) return;

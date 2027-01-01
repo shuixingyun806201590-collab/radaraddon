@@ -84,7 +84,7 @@ final class CampaignRoadBuilder {
             if(canopyEdge>=graph.edges.size())canopyEdge=0;
             RoadEdge e=graph.edges.get(canopyEdge);
             RoadLine path=lines.get(e.id);
-            if(!e.usable() || path==null || canopySection>=path.sections(RoadSection.SECTION)){
+            if(e.id>=com.yourname.radaraddon.campaign.road.TrunkRoadGraph.NATIVE || !e.usable() || path==null || canopySection>=path.sections(RoadSection.SECTION)){
                 canopyEdge++;canopySection=canopySample=0;continue;
             }
             int start=canopySection*RoadSection.SECTION;
@@ -196,7 +196,7 @@ final class CampaignRoadBuilder {
     private ServerLevel prepareLevel;
     private int prepareEdge = -1, prepareSection = -1;
     private long prepareSince, retryKey = Long.MIN_VALUE, retryAt;
-    private void releasePrepared() {
+    void releasePrepared() {
         if (prepareLevel != null) CampaignConstruction.release(prepareLevel, prepareOwner);
         prepareLevel = null; prepareEdge = prepareSection = -1;reservedUntil=0;
     }
@@ -215,7 +215,8 @@ final class CampaignRoadBuilder {
 
     CampaignRoadBuilder(int zone, RoadParams params) {
         this.zone = zone;
-        this.params = params;
+        this.params = params.copy();
+        this.params.v9Bridges = CampaignTrunkRoads.active();
     }
 
     /** Re-reads the graph: queue of unfinished sections, built mask from the done bits. */
@@ -235,6 +236,7 @@ final class CampaignRoadBuilder {
      * Like a crater repair it is maintenance: a kept block drops it quietly. Returns whether it was queued.
      */
     boolean seam(int edgeId, int section) {
+        if (CampaignTrunkRoads.active()) return false;
         long k = ((long) edgeId << 32) | (section & 0xffffffffL);
         if (!maintenance.add(k)) return false;
         seams.add(k);
@@ -307,7 +309,11 @@ final class CampaignRoadBuilder {
             if (!RoadKind.built(line.kind[i])) continue;
             built.disc(line.x[i], line.z[i], params.halfWidth + 0.5);
             deck.add(line.x[i], line.z[i], line.y[i]);
-            if (RoadKind.elevated(line.kind[i])) { bridges.disc(line.x[i], line.z[i], params.halfWidth + 2.5); chart.disc(line.x[i], line.z[i], params.halfWidth + 3.5); }   // the whole 9-wide deck (GV-2 BRIDGE)
+            if (RoadKind.elevated(line.kind[i])) {
+                int half = params.v9Bridges ? line.bridgeHalfWidth(i) : params.halfWidth + 3;
+                bridges.disc(line.x[i], line.z[i], half - .5);
+                chart.disc(line.x[i], line.z[i], half + .5);
+            }
         }
     }
 
@@ -425,6 +431,7 @@ final class CampaignRoadBuilder {
                 curIndex++;
                 scanned++;
                 pos.set(x, y, z);
+                if (CampaignTrunkRoads.net().reserved(x,z,0)) continue;
                 // The section may span many ticks: a village/fortification journal can acquire this position after preflight.
                 if (CampaignVillages.owns(l, pos)) {
                     CampaignRoads.obstacle(l, zone, x, z);
@@ -463,7 +470,7 @@ final class CampaignRoadBuilder {
                 setDone(e, curSection);
                 // RD-9: built for the first time, the section asks the done sections of the roads round it to lay their seam again (they
                 // were built before this one: no slab across to it, maybe a junction column at their own height that this road holds)
-                if (first && !params.mut(RoadParams.MUT_NO_SEAM_REPAIR))
+                if (first && !CampaignTrunkRoads.active() && !params.mut(RoadParams.MUT_NO_SEAM_REPAIR))
                     for (long q : RoadSeams.partners(g, params, curEdge, curSection, id -> line(g.edge(id)))) seam((int) (q >>> 32), (int) q);
                 mark(line, curSection);
                 if(localWriting && CampaignConvoys.priorityEdge(l,zone)==e.id && (curSection%4)==0)

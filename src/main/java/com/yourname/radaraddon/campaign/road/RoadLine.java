@@ -17,6 +17,19 @@ public final class RoadLine {
     /** RD-10: per sample and side (2 i + side) where a bank from its shoulder meets the ground: 0 unknown, 1 not within reach, k + 2 at k. */
     byte[] bankFit;
 
+    private volatile RoadBridgeLayout bridges;
+
+    RoadBridgeLayout bridges() {
+        RoadBridgeLayout result = bridges;
+        if (result == null) bridges = result = new RoadBridgeLayout(this);
+        return result;
+    }
+
+    /** Deck with its outer barrier, excluding the wider submerged cutwaters. */
+    public int bridgeHalfWidth(int i) {
+        return bridges().span[i].deckHalfWidth();
+    }
+
     public int sections(int per) {
         return (n + per - 1) / per;
     }

@@ -1,32 +1,30 @@
 package com.yourname.radaraddon.dhground.client;
 
-import com.mojang.blaze3d.vertex.VertexBuffer;
-
 /**
  * FAR-MESH: one uploaded part of a tier's buffer (a tier is drawn as a few, so one goes up a frame; DhGroundMesh). Render thread.
  * Stutter 11-24: a part is a place (`group`, PART_SIDE x PART_SIDE tiles) and knows its bytes' `hash`: built again the same, it
  * is kept on the GPU, not uploaded again.
  */
 final class DhGroundMeshPart {
-	final VertexBuffer buffer;
+	final DhGroundTerrainBuffer buffer;
 	final int vertices;
 	final long group, hash;
 	final boolean hasWater;
 	final DhGroundPartBounds bounds;
 
-	DhGroundMeshPart(VertexBuffer buffer, int vertices) {
+	DhGroundMeshPart(DhGroundTerrainBuffer buffer, int vertices) {
 		this(buffer, vertices, Long.MIN_VALUE, 0);
 	}
 
-	DhGroundMeshPart(VertexBuffer buffer, int vertices, long group, long hash) {
+	DhGroundMeshPart(DhGroundTerrainBuffer buffer, int vertices, long group, long hash) {
 		this(buffer, vertices, group, hash, true); // unknown: retain all draws
 	}
 
-	DhGroundMeshPart(VertexBuffer buffer, int vertices, long group, long hash, boolean hasWater) {
+	DhGroundMeshPart(DhGroundTerrainBuffer buffer, int vertices, long group, long hash, boolean hasWater) {
 		this(buffer, vertices, group, hash, hasWater, null);
 	}
 
-	DhGroundMeshPart(VertexBuffer buffer, int vertices, long group, long hash, boolean hasWater, DhGroundPartBounds bounds) {
+	DhGroundMeshPart(DhGroundTerrainBuffer buffer, int vertices, long group, long hash, boolean hasWater, DhGroundPartBounds bounds) {
 		this.bounds = bounds;
 		this.hasWater = hasWater;
 		this.buffer = buffer;

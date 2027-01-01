@@ -85,9 +85,18 @@ public final class ContinentShaping {
 	 * Null leaves the entire column (including caves) to the original recipe. */
 	public static Bed oceanBed(ContinentGuide guide, double seaDistance, int x, int z) {
 		if (guide == null || guide.version < ContinentGuide.DEEP_OCEAN || seaDistance >= OUTER_RELEASE) return null;
+		if (guide.v9()) {
+			Bed coast = CoastArchetype.bed(guide,x,z);
+			if (coast != null) return coast;
+		}
 		double run = Math.min(-guide.coast(x, z), SHELF_END + OUTER_RELEASE - seaDistance);
 		if (run <= SHELF_END || (guide.nearWater(x, z) && guide.water(x, z, WATER_SCRATCH.get()))) return null;
 		return bedProfile(run);
+	}
+
+	/** Same shoulder envelope for the centre chunk and the distant height field. */
+	public static double trunkTop(ContinentGuide g,int x,int z,double naturalTop) {
+		return g == null || !g.v9() ? naturalTop : g.trunks().bank(x,z,naturalTop);
 	}
 
 	static Bed bedProfile(double run) {

@@ -60,7 +60,9 @@ public final class RoadProfile {
 
     /** {@code shared}: deck height of roads already planned per fine cell (RoadPlanner); where this edge rides one, it takes that height. */
     public static void design(RoadEdge e, RoadHeights hs, RoadParams p, java.util.Map<Long, Integer> shared) {
-        design(e, hs, p, shared, p.navClearance);
+        // Both terrain and road heights are the first free block. Reserve the deck block
+        // and the H2 box below it in addition to the requested clear waterway.
+        design(e, hs, p, shared, p.navClearance + (p.v9Bridges ? 1 + com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan.BOX_DEPTH : 0));
     }
 
     /** RD-12: the next lower clearance to try below {@code c} (three quarters, at least navMin), 0 when there is none. */
@@ -228,6 +230,7 @@ public final class RoadProfile {
             int diff = py[i] - floor[i];
             byte k;
             if (depth[i] > p.shallowFill) k = RoadKind.BRIDGE;
+            else if (p.v9Bridges && diff >= 24) k = RoadKind.CANYON;
             else if (diff > p.fillLimit) k = RoadKind.VIADUCT;
             else if (depth[i] > 0) k = RoadKind.CAUSEWAY;
             else if (diff > 0) k = RoadKind.FILL;

@@ -12,8 +12,10 @@ public final class RailParams {
     public int clearance = 5, halfWidth = 2;
     /** Batters at most this far out from the formation's edge. */
     public int batter = 8;
-    /** Viaduct piers every so many blocks along the line. */
-    public int pierEvery = 10;
+    /** Frozen world version, captured before dispatching the planning worker. */
+    public boolean legacyBridges;
+    /** Legacy tuning for offline callers. V9 selects spacing by bridge type. */
+    public int pierEvery = 20;
     /** Router: the line is drawn toward the road, kept at least {@code near} and at most {@code far} from its centreline. */
     public int near = 12, far = 36;
     /** Router search limit (states expanded). */

@@ -172,6 +172,7 @@ final class FrontSurvey {
         return Integer.MIN_VALUE;
     }
     static boolean canClear(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState b,boolean drill){
+        if(CampaignTrunkRoads.net().reserved(p.getX(),p.getZ(),2))return false;
         return CampaignVillages.replaceable(l,d,p,foliage(b)||stem(b)||surfaceLayer(b)?Blocks.AIR.defaultBlockState():b,drill);
     }
     static boolean grass(BlockState b){

@@ -2,6 +2,8 @@ package com.yourname.radaraddon.dhground;
 
 import java.util.concurrent.ConcurrentHashMap;
 import com.yourname.radaraddon.worldgen.continent.WonderMesh;
+import com.yourname.radaraddon.worldgen.continent.CoastArchetype;
+import com.yourname.radaraddon.worldgen.continent.WildlandField;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
 import net.minecraft.core.BlockPos;
@@ -233,6 +235,9 @@ public final class DhGroundMaker {
 		// decided and the samples taken by the same column heights as the corners, so a cell is split the same in every tile)
 		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make((x, z) -> ground(x, z, mesh), plain, ADAPTIVE_EDGE_OFF, true, true, splits) : null;
 		if (splits.size() > SPLITS_KEPT) splits.clear();
+		if (continent.v9() && DhGroundConfig.meshAdaptive()) {
+			fine = DhGroundEnvelope.refine(plain, fine, continent.envelope(mesh));
+		}
 		if (fine != null) {
 			ADAPTIVE_TILES.incrementAndGet();
 			ADAPTIVE_CELLS.addAndGet(fine.splitCells());
@@ -241,6 +246,12 @@ public final class DhGroundMaker {
 		plain = continent.water(plain, mesh);
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
+		if (continent.v9() && mesh == null) {
+			WonderMesh candidate = continent.wonders();
+			int x = tx*size, z = tz*size;
+			if (candidate != null && candidate.intersects(x-450,z-450,x+size+450,z+size+450))
+				return colours(plain, candidate);
+		}
 		return colours(plain, mesh);
 	}
 
@@ -254,7 +265,7 @@ public final class DhGroundMaker {
 		int[] kinds = DhGroundColours.kinds(t);
 		long c1 = cpu();
 		STAGE[1].addAndGet(c1 - c0);
-		byte[] codes = new byte[side * side];
+		byte[] codes = new byte[2 * side * side];
 		short[] palette = new short[DhGroundColours.PALETTE];
 		int used = 0;
 		// (Fable 11-23: adaptive, not coarser: a biome every second sample, and every sample only where those differ; and once
@@ -338,13 +349,19 @@ public final class DhGroundMaker {
 					if (used < DhGroundColours.PALETTE) palette[used++] = (short) id;
 					else p = used - 1;
 				}
-				codes[si * side + sj] = DhGroundColours.code(p, kinds[si * side + sj]);
+				int k = si * side + sj;
+				int kind = kinds[k];
+				if (continent.v9() && !DhGroundColours.wet(kind)) {
+					int x = (int) Math.floor(x0 + (si + 0.5) * step), z = (int) Math.floor(z0 + (sj + 0.5) * step);
+					kind = material(mesh, t, x, z, si, sj, step, kind);
+				}
+				DhGroundColours.put(codes, k, p, kind);
 			}
 		}
 		short[] cells = t.biomes.clone();
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
-		int[] caps = mesh == null ? null : wonderColours(mesh, t, kinds);
+		int[] caps = mesh == null || continent.v9() ? null : wonderColours(mesh, t, kinds);
 		STAGE[4].addAndGet(cpu() - c3);
 		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes, caps, t.corners,
 				t.cornerFrom, t.heightFrom, t.cornerWater, t.fine, t.heightWater);
@@ -460,12 +477,7 @@ public final class DhGroundMaker {
 	/** The highest top block among the samples of the cell at (fx, fz) (its corners and middle; NONE where none). */
 	static double cellTop(DhGroundTile t, double fx, double fz) {
 		int i = Math.max(0, Math.min(DhGroundTile.N - 1, (int) Math.floor(fx))), j = Math.max(0, Math.min(DhGroundTile.N - 1, (int) Math.floor(fz)));
-		double top = t.has(i, j) ? t.height(i, j) : DhGroundTile.NONE;
-		if (t.corners != null) for (int a = 0; a <= 1; a++) for (int b = 0; b <= 1; b++) {
-			int c = t.corner(i + a, j + b);
-			if (c != DhGroundTile.NONE) top = Math.max(top, c);
-		}
-		return top;
+		return DhGroundFineSurface.maximum(t,i,j,0);
 	}
 
 	private int biomeAt(DhGroundTile t, java.util.HashMap<Long, Integer> quarts, double wx, double wz, double fx, double fz, java.util.concurrent.atomic.AtomicLong count) {
@@ -487,6 +499,31 @@ public final class DhGroundMaker {
 			quarts.put(q, id);
 		}
 		return id;
+	}
+
+	// The server holds the immutable planning grid. Predict colours here so the client never needs the seed.
+	private int material(WonderMesh mesh, DhGroundTile tile, int x, int z, int i, int j, double step, int base) {
+		var guide = continent.guide();
+		var roads = guide.trunks();
+		if (roads.surfaceY(x, z) != Integer.MIN_VALUE && !roads.bridge(x, z))
+			return roads.rail(x, z) ? DhGroundMaterial.BALLAST : DhGroundMaterial.ASPHALT;
+		if (mesh != null) {
+			double y = DhGroundColours.height(tile, (i + 0.5) / DhGroundColours.SUB, (j + 0.5) / DhGroundColours.SUB);
+			int rgb = mesh.colour(x, z, y, step);
+			if (rgb != 0) return DhGroundMaterial.rock(rgb, mesh.family(x, z), base);
+		}
+		if (Math.abs(guide.coast(x, z)) < 512) {
+			int coast = CoastArchetype.kind(guide, x, z);
+			if (coast == CoastArchetype.CAPE) return DhGroundMaterial.CAPE;
+			if (coast == CoastArchetype.DELTA && base == DhGroundColours.SAND) return DhGroundMaterial.DELTA;
+		}
+		if (base != DhGroundColours.GROUND) return base;
+		return switch (WildlandField.flower(guide.seed, x, z)) {
+			case WildlandField.BLUE -> DhGroundMaterial.BLUE_FLOWERS;
+			case WildlandField.DANDELION -> DhGroundMaterial.YELLOW_FLOWERS;
+			case WildlandField.HEATHER -> DhGroundMaterial.HEATHER;
+			default -> base;
+		};
 	}
 
 	// Same 32x32 sample centres as the biome pass. Use the existing RGB overlay, retaining biome IDs
@@ -531,7 +568,8 @@ public final class DhGroundMaker {
 
 	private int surface(DensityFunction rough, DensityFunction fine, int x, int z, WonderMesh mesh) {
 		int channel = continent.channelBed(x, z);
-		if (channel != DhGroundTile.NONE) return Math.max(minY, Math.min(maxY - 1, channel));
+		if (channel != DhGroundTile.NONE) return Math.max(minY, Math.min(maxY - 1,
+				continent.v9() ? continent.bankTop(x, z, channel) : channel));
 		WonderMesh.Column relief = mesh == null ? null : mesh.column(x, z);
 		int top = heightsBy == HEIGHTS_BASE ? base(x, z) : finer(fine, x, z, search(rough, x, z), relief);
 		// FINAL was removed from the interpolated graph. Apply its union before the bank, at block precision.

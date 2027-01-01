@@ -79,14 +79,23 @@ public final class RoadDressing {
         if (p.mut(RoadParams.MUT_LOW_DECK)) return;
         for (int i = from; i < to; i++) {
             if (!RoadKind.elevated(line.kind[i])) continue;
-            int[] rn = RoadSection.run(line, i);
-            if (rn[1] < p.grandSpan || !overWater(line, i, g)) continue;
-            int m = RoadSection.truss(rn, p) ? RoadSection.spanPos(i, rn, p.trussSpan)
-                    : Math.floorMod(i - rn[0] - ((rn[1] - 3) % Math.max(12, p.grandArch)) / 2, Math.max(12, p.grandArch));
-            if (m != 1) continue;
+            int edge = p.halfWidth + 2;
+            if (p.v9Bridges) {
+                var layout = line.bridges();
+                var span = layout.span[i];
+                if (span.length() < p.grandSpan || span.nearestPier(layout.along[i]) != layout.along[i]
+                        || !overWater(line, i, g)) continue;
+                edge = span.deckHalfWidth() - 1;
+            } else {
+                int[] rn = RoadSection.run(line, i);
+                if (rn[1] < p.grandSpan || !overWater(line, i, g)) continue;
+                int m = LegacyRoadBridge.truss(rn, p) ? LegacyRoadBridge.spanPos(i, rn, p.trussSpan)
+                        : Math.floorMod(i - rn[0] - ((rn[1] - 3) % Math.max(12, p.grandArch)) / 2, Math.max(12, p.grandArch));
+                if (m != 1) continue;
+            }
             for (int side = -1; side <= 1; side += 2) {
-                // just under the deck edge, or under the truss girder there
-                int[] c = col(line, i, side * (p.halfWidth + 2));
+                // A navigation lamp immediately below the outer edge.
+                int[] c = col(line, i, side * edge);
                 for (int dy = 2; dy <= 3; dy++) {
                     if (g.classify(c[0], line.y[i] - dy, c[1]) != RoadGroundProbe.AIR) break;
                     it.begin();

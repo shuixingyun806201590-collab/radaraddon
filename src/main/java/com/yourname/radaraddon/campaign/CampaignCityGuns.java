@@ -393,6 +393,10 @@ public final class CampaignCityGuns {
                 for (; list != null && j.in < list.length - 1; j.in++) {
                     if (looked++ >= VERIFY_PER_TICK || (looked & 63) == 0 && System.nanoTime() - t0 > TICK_NANOS) return;
                     int i = list[1 + j.in], x = cw.ox[i], y = cw.oy[i], z = cw.oz[i];
+                    if(CampaignTrunkRoads.net().reserved(x,z,2)){
+                        j.blockedSome|=j.keep.add(CityPlan.cell(x,z));
+                        continue;
+                    }
                     if (ground.classify(x, y, z) != RoadGroundProbe.KEEP) continue;
                     pos.set(x, y, z);
                     BlockState cur = l.getBlockState(pos);

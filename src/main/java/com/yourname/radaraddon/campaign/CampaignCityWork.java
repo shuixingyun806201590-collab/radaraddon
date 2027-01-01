@@ -351,6 +351,7 @@ final class CampaignCityWork {
         try {
             while (at < list.length - 1 && written < budget && (!remoteWriting || CampaignConstruction.cityWork(l))) {
                 int i = list[1 + at++];
+                if(CampaignTrunkRoads.net().reserved(ox[i],oz[i],0))continue;
                 if(inlineCheck && !keepColumns.isEmpty() && keepColumns.contains(CityPlan.cell(ox[i],oz[i]))) continue;
                 pos.set(ox[i], oy[i], oz[i]);
                 long key = pos.asLong();

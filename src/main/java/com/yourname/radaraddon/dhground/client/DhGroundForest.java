@@ -124,9 +124,9 @@ final class DhGroundForest {
         if (truth != 0 && !leaves) return false;
         int id = t.biome(i, j), kind = DhGroundColours.GROUND;
         if (t.colours != null) {
-            int index = DhGroundColours.palette(t.colours[p]);
+            int index = DhGroundColours.palette(t.colours, p);
             if (index < t.palette.length) id = t.palette[index];
-            kind = DhGroundColours.kind(t.colours[p]);
+            kind = DhGroundColours.kind(t.colours, p);
         }
         if (kind != DhGroundColours.GROUND && kind != DhGroundColours.SNOW) return false;
         DhGroundLook look = id < 0 ? null : looks.apply(id);

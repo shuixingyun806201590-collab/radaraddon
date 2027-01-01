@@ -30,6 +30,8 @@ public final class ContinentPlacementGuards {
     public static Boolean placeFeature(Object feature, FeaturePlaceContext<?> context) {
         TerrainWorldSnapshot snapshot = ContinentGenerationSurface.snapshot(context.level());
         if (snapshot == null) return null;
+        if (feature instanceof net.minecraft.world.level.levelgen.feature.RandomPatchFeature)
+            return WildlandPattern.allowPatch(feature,context,snapshot) ? null : Boolean.FALSE;
         if (!allowFeature(feature, context, snapshot)) return false;
         if (feature instanceof TreeFeature && snapshot.guide().version >= ContinentGuide.FORESTS)
             return ContinentForest.place(context, snapshot);
@@ -43,6 +45,7 @@ public final class ContinentPlacementGuards {
 
     private static boolean allowFeature(Object feature, FeaturePlaceContext<?> context, TerrainWorldSnapshot snapshot) {
         BlockPos origin = context.origin();
+        if (snapshot.guide().trunks().reserved(origin.getX(),origin.getZ(),feature instanceof TreeFeature ? 9 : 3)) return false;
         if (feature instanceof TreeFeature) {
             // A 2x2 trunk/root cannot straddle the wet bank. A canopy may naturally overhang the river from dry land.
             return dryFootprint(snapshot.guide(), snapshot.table(), origin.getX() - 1, origin.getZ() - 1,
@@ -62,7 +65,7 @@ public final class ContinentPlacementGuards {
         if (!(noise.generatorSettings().value().noiseRouter().finalDensity() instanceof ContinentRegionDensity density)) return start;
         TerrainWorldSnapshot snapshot = density.sampler().snapshot();
         if (!snapshot.isCurrent() || snapshot.guide() == null || snapshot.guide().seed != seed || snapshot.guide().version < 3
-                || snapshot.table() == null || !snapshot.guide().hasWater()
+                || snapshot.table() == null || !(snapshot.guide().hasWater() || snapshot.guide().v9())
                 || structure.step() != GenerationStep.Decoration.SURFACE_STRUCTURES) return start;
         Registry<Structure> registry = registries.registryOrThrow(Registries.STRUCTURE);
         boolean village = registry.getResourceKey(structure).flatMap(registry::getHolder)
@@ -74,6 +77,8 @@ public final class ContinentPlacementGuards {
         if (!village && id != null && aquaticOrCrossing(id.getPath())) return start;
         for (StructurePiece piece : start.getPieces()) {
             BoundingBox box = piece.getBoundingBox();
+            if (snapshot.guide().v9() && snapshot.guide().trunks().intersects(box.minX(),box.minZ(),box.maxX(),box.maxZ(),4))
+                return StructureStart.INVALID_START;
             if (piece instanceof PoolElementStructurePiece pool
                     && pool.getElement().getProjection() == StructureTemplatePool.Projection.TERRAIN_MATCHING) continue;
             if (box.getYSpan() <= 3) continue; // paths/bridge decks, not inhabitable building volumes
@@ -102,12 +107,13 @@ public final class ContinentPlacementGuards {
      */
     public static boolean dryFootprint(ContinentGuide guide, ZoneDistanceTable table,
             int minX, int minZ, int maxX, int maxZ, double clearance) {
-        if (guide == null || guide.version < 3 || !guide.hasWater() || table == null) return true;
+        if (guide == null || guide.version < 3 || !(guide.hasWater() || guide.v9()) || table == null) return true;
         if (minX > maxX || minZ > maxZ) throw new IllegalArgumentException("Inverted placement footprint");
         int step = 4;
         double[] water = new double[6];
         for (int z = minZ;; z = (int) Math.min((long) maxZ, (long) z + step)) {
             for (int x = minX;; x = (int) Math.min((long) maxX, (long) x + step)) {
+                if (guide.trunks().reserved(x,z, (int) Math.ceil(clearance)+3)) return false;
                 if (table.distance(x, z) <= ContinentRegion.INNER && guide.water(x, z, water)
                         && water[0] < clearance + 3.0) return false;
                 if (x == maxX) break;

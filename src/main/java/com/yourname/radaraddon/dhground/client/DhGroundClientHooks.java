@@ -7,6 +7,10 @@ public final class DhGroundClientHooks {
 	private DhGroundClientHooks() {
 	}
 
+	public static void landscape(com.yourname.radaraddon.dhground.DhGroundLandscapePacket packet) {
+		DhGroundLandmarks.packet = packet;
+	}
+
 	public static void tiles(DhGroundTilesPacket m) {
 		DhGroundClient.tiles(m);
 	}

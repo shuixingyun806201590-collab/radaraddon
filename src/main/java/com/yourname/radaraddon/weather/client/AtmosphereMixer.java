@@ -16,6 +16,12 @@ public final class AtmosphereMixer {
     }
     private static float mix(float a, float b, float t) { return a + (b-a)*t; }
 
+    /** Near-ground scattering is independent of short-range rain/fallout culling. */
+    static float valleyLight(float solarAngle) {
+        float sun = unit(.5f + 1.1f * (float)Math.cos(solarAngle));
+        return .32f + .68f*sun;
+    }
+
     // Blend across the boundaries instead of switching shaders, draw distance or colour on a threshold.
     public void set(float rain, float storm, float mist, float daylight, float shelter, float haze) {
         set(rain, storm, mist, daylight, shelter, haze, 1);

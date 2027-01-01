@@ -69,7 +69,7 @@ final class DhGroundProxyGeometry implements DhGroundPlan.Sink {
         return Math.max(0, Math.min(511, (pos >> 5) - (centre >> 5) + 256));
     }
 
-    private void reserve(int x0, int z0, int x1, int z1, int margin) {
+    void reserve(int x0, int z0, int x1, int z1, int margin) {
         if (occupied == null) return;
         int a = bin(Math.min(x0,x1)-margin,cx), b = bin(Math.max(x0,x1)+margin,cx) + 1;
         int end = bin(Math.max(z0,z1)+margin,cz);
@@ -138,6 +138,12 @@ final class DhGroundProxyGeometry implements DhGroundPlan.Sink {
     private boolean in(int x, int z, int range) {
         long dx = (long)x - cx, dz = (long)z - cz;
         return Math.abs(dx) <= range && Math.abs(dz) <= range && dx*dx + dz*dz <= (long)range * range;
+    }
+
+    boolean bridgeRoom() { return faces != null && size + DhGroundBridgeProxy.MAX_QUADS * 4 <= PAGE * 4; }
+
+    void bridge(int x0, int z0, double y0, int x1, int z1, double y1, int rgb, int kind) {
+        face(point(x0,z0),point(x1,z1),heights(y0,y1),rgb,kind);
     }
 
     private int point(int x, int z) { return ((x - cx) & 65535) | (z - cz) << 16; }

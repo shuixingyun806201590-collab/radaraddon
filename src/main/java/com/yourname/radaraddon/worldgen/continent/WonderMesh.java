@@ -19,6 +19,12 @@ public final class WonderMesh {
         return layout.intersects(x0, z0, x1, z1);
     }
 
+    public int family(int x, int z) {
+        if (!guide.v9()) return -1;
+        WonderSite s = layout.at(x,z,480);
+        return WonderApproach.family(s,x,z,WonderApproach.edge(s,x,z));
+    }
+
     /** Borrowed until the worker's next query. Scratch never holds a guide or a site. */
     public static final class Column {
         private final WonderColumn shape = new WonderColumn(), neighbour = new WonderColumn();
@@ -79,6 +85,13 @@ public final class WonderMesh {
     /** Sample the actual cap, not the interpolated triangle's strata. Reject relief buried under native terrain. */
     public int colour(int x, int z, double meshTop, double step) {
         WonderSite site = layout.at(x, z, 0);
+        if (guide.v9() && (site == null || WonderApproach.edge(site,x,z) >= 0)) {
+            WonderSite s = layout.at(x,z,480);
+            double edge = WonderApproach.edge(s,x,z);
+            int family = WonderApproach.family(s,x,z,edge);
+            if (family < 0 || meshTop < 63 || guide.trunks().reserved(x,z,3)) return 0;
+            return WonderApproach.rgb(family,s,x,(int)Math.round(meshTop),z,edge);
+        }
         if (site == null) return 0;
         Column c = column(site, x, z);
         if (c == null || meshTop > c.top() + Math.max(1, step)) return 0;

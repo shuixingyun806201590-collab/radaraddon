@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.RandomPatchFeature;
 import net.minecraft.world.level.levelgen.feature.LakeFeature;
 import net.minecraft.world.level.levelgen.feature.SpringFeature;
 import net.minecraft.world.level.levelgen.feature.TreeFeature;
@@ -14,7 +15,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
 /** Native targets retain only JDK/Minecraft types; mod-side policy is resolved after mod initialization. */
-@Mixin({TreeFeature.class, LakeFeature.class, SpringFeature.class})
+@Mixin({TreeFeature.class, LakeFeature.class, SpringFeature.class, RandomPatchFeature.class})
 public abstract class MixinContinentSurfaceFeatures {
     @Unique private static volatile Method radaraddon$continentFeaturePolicy;
 
@@ -22,6 +23,7 @@ public abstract class MixinContinentSurfaceFeatures {
             "m_142674_(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z"},
             at = @At("HEAD"), cancellable = true, remap = false, require = 1)
     private void radaraddon$checkContinentFeature(FeaturePlaceContext<?> context, CallbackInfoReturnable<Boolean> result) {
+        if ((Object)this instanceof RandomPatchFeature && !(context.level() instanceof net.minecraft.server.level.WorldGenRegion)) return;
         try {
             Method hook = radaraddon$continentFeaturePolicy;
             if (hook == null) radaraddon$continentFeaturePolicy = hook = Class.forName(
