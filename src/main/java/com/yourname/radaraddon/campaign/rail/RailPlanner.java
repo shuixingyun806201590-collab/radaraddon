@@ -691,8 +691,8 @@ public final class RailPlanner {
                 int road = t.road(x, z);
                 boolean over = flags == 5 || road != Integer.MIN_VALUE;
                 kit.draw(span, along[i], lat, top, over ? top - 1 : gr, t.water(x, z), heading, diagonal[i]);
-                if (lat < span.deckHalfWidth()) {
-                    if (half) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
+                if (lat <= span.deckHalfWidth(diagonal[i])) {
+                    if (half && lat < TrunkBridgeSpan.RAIL_EDGE) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
                     for (int yy = y; yy <= y + clear; yy++) {
                         if (kit.get(yy) == null) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
                     }

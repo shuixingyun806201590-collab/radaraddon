@@ -26,6 +26,11 @@ public final class DhGroundL1 {
 		// (3), kelp and seagrass under water (up to the surface), vines, cobwebs have none: passed over as air at any height, so
 		// a kelp forest is not the sea bed nor a field of tall grass ground 2 blocks up; snow is taken above)
 		if (!solid) return DhGroundSurfaceRule.AIR;
+		// Match the manufactured members recognised by DhGroundTruthHeights on the server.
+		if (s.contains(":deepslate_tiles") || s.contains(":white_concrete") || s.contains(":smooth_stone")
+				|| s.contains(":light_gray_concrete") || s.contains(":polished_andesite") || s.contains(":stone_bricks")
+				|| s.contains(":deepslate_bricks") || s.contains(":polished_deepslate") || s.contains(":andesite_wall")
+				|| s.contains(":stone_slab")) return DhGroundSurfaceRule.BUILT;
 		return DhGroundSurfaceRule.SOLID;
 	}
 

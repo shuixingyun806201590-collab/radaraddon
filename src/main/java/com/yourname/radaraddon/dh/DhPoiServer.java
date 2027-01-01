@@ -28,9 +28,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Native-DH-only campaign preparation. No terrain scanner, packet geometry, FarMesh
- * store or renderer is used. Every FULL request must originate from a campaign lease
- * inside a live server-validated native viewer footprint.
+ * Native DH preparation and publication. Every FULL request must originate from
+ * a campaign lease inside a live server-validated native viewer footprint.
+ * Already resident road chunks may also be published without a preparation request.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DhPoiServer {
@@ -169,6 +169,31 @@ public final class DhPoiServer {
         if (wanted(world, x, z)) world.updates.changed(x, z, ticks);
     }
 
+    /**
+     * A vanilla road chunk already exists. Legacy FarMesh clients do not
+     * advertise a native POI lease. Permit only publishing this real chunk,
+     * never preparing it or enabling construction outside an observer's area.
+     * False means the bounded submission queue is full and the caller can retry.
+     */
+    public static boolean loadedRoad(ServerLevel level, int x, int z, boolean edited) {
+        if (!owned(level) || !DhConfig.poi() || !validChunk(level, x, z)
+                || level.getChunkSource().getChunkNow(x,z) == null) return true;
+        apiReady(level); // nonblocking discovery, also safe when DH is absent
+        if (access == null) return true;
+        DhPoiWorld world = WORLDS.get(level);
+        if (world == null) {
+            if (WORLDS.size() >= MAX_WORLDS) return false;
+            WORLDS.put(level, world = new DhPoiWorld(level));
+        }
+        return world.updates.road(x, z, ticks, edited);
+    }
+
+    public static void roadUnloaded(ServerLevel level, int x, int z) {
+        if (!owned(level)) return;
+        DhPoiWorld world = WORLDS.get(level);
+        if (world != null) world.updates.roadUnloaded(x,z);
+    }
+
     @SubscribeEvent public static void onTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         ticks++;
@@ -178,7 +203,7 @@ public final class DhPoiServer {
             DhPoiWorld world = it.next();
             boolean watched = false;
             for (DhPoiWatch watch : WATCHES.values()) if (watch.world == world) { watched = true; break; }
-            if (!watched) { close(world); it.remove(); }
+            if (!watched && !world.updates.hasRoads()) { close(world); it.remove(); }
         }
         // Cleanup is unconditional under pressure, even with zero viewers.
         // Native-DH POI FULL requests are optional background visual/world-building
@@ -196,14 +221,18 @@ public final class DhPoiServer {
         for (int i = 0; i < worlds.size(); i++) {
             DhPoiWorld world = worlds.get(Math.floorMod(worldCursor + i, worlds.size()));
             world.updates.poll(access, ticks);
-            if (submitted || System.nanoTime() >= deadline || !hasBudget(world.level)) continue;
+            if (submitted || System.nanoTime() >= deadline) continue;
+            if (!hasBudget(world.level) && !(world.updates.hasRoads() && owned(world.level)
+                    && world.level.getServer().getAverageTickTime() <= DhConfig.poiMaxMspt()
+                    && apiReady(world.level))) continue;
             // At most four loaded-only probes and one foreign API submission per tick.
             for (int probe = 0; probe < 4 && System.nanoTime() < deadline; probe++) {
                 DhPoiUpdate edit = world.updates.next(ticks);
                 if (edit == null) break;
                 int x = DhPoiUpdates.x(edit.key), z = DhPoiUpdates.z(edit.key);
                 LevelChunk chunk = world.level.getChunkSource().getChunkNow(x, z);
-                if (!wanted(world, x, z) || chunk == null || !chunk.isLightCorrect()) {
+                if (chunk == null || !chunk.isLightCorrect()
+                        || !(edit.loadedRoad ? validChunk(world.level, x, z) : wanted(world, x, z))) {
                     world.updates.later(edit, ticks); continue;
                 }
                 world.updates.submitted(edit, access.publish(world.level, chunk));

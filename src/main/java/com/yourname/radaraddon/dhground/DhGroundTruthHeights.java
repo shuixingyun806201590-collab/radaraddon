@@ -133,7 +133,16 @@ public final class DhGroundTruthHeights {
 		if (s.is(BlockTags.LOGS)) return DhGroundSurfaceRule.LOG;
 		if (s.is(Blocks.SNOW)) return DhGroundSurfaceRule.SNOW;
 		if (!s.blocksMotion()) return DhGroundSurfaceRule.AIR;
-		return DhGroundSurfaceRule.SOLID;
+		return built(s) ? DhGroundSurfaceRule.BUILT : DhGroundSurfaceRule.SOLID;
+	}
+
+	/** Artificial members only. Gravel and tuff can also be the natural bed. */
+	static boolean built(BlockState s) {
+		var b = s.getBlock();
+		return b == Blocks.DEEPSLATE_TILES || b == Blocks.WHITE_CONCRETE || b == Blocks.SMOOTH_STONE
+				|| b == Blocks.LIGHT_GRAY_CONCRETE || b == Blocks.POLISHED_ANDESITE || b == Blocks.STONE_BRICKS
+				|| b == Blocks.DEEPSLATE_BRICKS || b == Blocks.POLISHED_DEEPSLATE || b == Blocks.ANDESITE_WALL
+				|| b == Blocks.POLISHED_ANDESITE_STAIRS || b == Blocks.STONE_SLAB;
 	}
 
 	/**

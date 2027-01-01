@@ -38,23 +38,23 @@ final class DhGroundStayBatch {
             int code = (int)keys[k];
             var s = spans[code >>> 1];
             int p = s.pierAlong(code & 1), deck = s.deckY();
-            int below = Math.max(-64,deck-Math.max(6,s.depth())-3);
+            int below = s.proxyFootY();
             lo = Math.min(lo,below);
             hi = Math.max(hi,deck+stayHeight(STAYS-1));
             for (int side = -1; side <= 1; side += 2)
                 for (int dir = -1; dir <= 1; dir += 2)
                     for (int i = 0; i < STAYS; ++i) {
                         int h = stayHeight(i);
-                        words[used++] = point(s,p,side*(towerSide(h)+1),cx,cz);
-                        words[used++] = point(s,p+dir*stayArm(i),side*6,cx,cz);
-                        words[used++] = ((deck+h)&65535) | ((deck+2)<<16);
+                        words[used++] = point(s,p,side*legCentre(h),cx,cz);
+                        words[used++] = point(s,p+dir*stayArm(i),side*STAY_SIDE,cx,cz);
+                        words[used++] = ((deck+h)&65535) | ((deck+STAY_RISE)<<16);
                         words[used++] = (i<<24) | 0xdbdcda;
                     }
             // A coarse section can omit the short junction above a cutwater.
             // Keep a narrow core inside each tapered leg until the distant bridge takes over.
             for (int side = -1; side <= 1; side += 2) {
-                words[used++] = point(s,p,side*7,cx,cz);
-                words[used++] = point(s,p,side*4,cx,cz);
+                words[used++] = point(s,p,side*legCentre(0),cx,cz);
+                words[used++] = point(s,p,side*LEG_BASE,cx,cz);
                 words[used++] = (deck&65535) | (below<<16);
                 words[used++] = (7<<24) | 0x595b5a;
             }

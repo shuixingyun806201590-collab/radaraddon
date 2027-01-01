@@ -40,4 +40,11 @@ final class CampaignFarPreparation {
         DhPoiServer.changed(level, cx, cz);
         DhGroundObjectServer.changed(level, cx, cz);
     }
+
+    static boolean roadBlock(ServerLevel level, net.minecraft.core.BlockPos pos,
+                             net.minecraft.world.level.block.state.BlockState state, int flags) {
+        if (!setBlock(level,pos,state,flags)) return false;
+        CampaignLoadedRoads.changed(level,pos.getX()>>4,pos.getZ()>>4);
+        return true;
+    }
 }
