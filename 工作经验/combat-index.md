@@ -4,6 +4,7 @@
 
 - [活动载具、阵地与整备边界](lessons/2026-12-30-event-flow.md)
 - [连射确认归属、友军误杀、地空命中音与残骸循环](lessons/2026-12-30-hit-feedback.md)
+- [弹射分离后的救生伞与跳跃键](lessons/2027-01-01-ejection-reserve.md)
 - [原生航空器战损、续跟与运输机耐久](lessons/2027-01-01-native-airframes.md)
 - [飞控战损计量和接管](lessons/2026-12-30-flight-damage.md)
 - [守军出车、空投回执与甲板目标](lessons/2026-12-30-siege-lift.md)
