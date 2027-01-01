@@ -1241,12 +1241,21 @@ public final class DhGroundMesh {
 		// ShaderInstance binds the ownership texture at unit 6. Restore both the real GL binding and
 		// the game's cache, including the legacy path which has no outer DhGroundGlState transaction.
 		DhGroundDhCoverageTexture.saveBinding(TIER_OWNERSHIP_BINDING);
+		// The composite transaction restores its own state. Legacy passes can
+		// inherit a different depth function from the preceding sky pass.
+		int previousDepth = compositePass ? GL11.GL_LEQUAL : GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
 		try {
 			if (!DhGroundDhCoverageTexture.bindPass(shader, cam, frames, compositePass && !afterPack, waterPass)) return 0;
 			org.lwjgl.opengl.GL13.glActiveTexture(TIER_OWNERSHIP_BINDING[0]);
 			com.mojang.blaze3d.platform.GlStateManager._activeTexture(TIER_OWNERSHIP_BINDING[0]);
+			// The depth primer binds GL directly, bypassing the cached render state.
+			// Keep terrain, observations and solid proxies on the same depth attachment.
+			GL11.glEnable(GL11.GL_DEPTH_TEST);
+			GL11.glDepthFunc(GL11.GL_LEQUAL);
+			GL11.glDepthMask(true);
 			return drawOwnedTiers(shader, camView, proj, cam, afterPack, waterPass, compositePass);
 		} finally {
+			if (previousDepth != GL11.GL_LEQUAL) GL11.glDepthFunc(previousDepth);
 			DhGroundDhCoverageTexture.restoreBinding(TIER_OWNERSHIP_BINDING);
 		}
 	}

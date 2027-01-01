@@ -13,6 +13,9 @@ final class DhGroundForest {
     static final int LIMIT = 8192, CHECKS = 24576, RANGE = 7168;
     private static final int[] STEP = {64, 120, 200};
     private static final int[] INNER = {0, 1408, 3136}, OUTER = {1664, 3520, RANGE};
+    private static final double MAX_SLOPE = 0.7;
+    // Both rotations of the six lower vertices in far_mesh.vsh, at full visibility.
+    private static final double[] RIM = {1, 0.866025, 0.5, 0, -0.5, -0.866025, -1, -0.866025, -0.5, 0, 0.5, 0.866025};
 
     @FunctionalInterface interface Reserved { boolean reserved(int x, int z); }
     @FunctionalInterface interface Sink {
@@ -148,7 +151,7 @@ final class DhGroundForest {
         if (y == DhGroundTile.NONE || DhGroundWater.middleTop(t, i, j) != DhGroundTile.NO_WATER) return false;
         int w = t.height(i - 1, j), e = t.height(i + 1, j), n = t.height(i, j - 1), s = t.height(i, j + 1);
         int rise = Math.max(Math.max(Math.abs(y - w), Math.abs(y - e)), Math.max(Math.abs(y - n), Math.abs(y - s)));
-        if (rise > cell * 0.7) return false;
+        if (rise > cell * MAX_SLOPE) return false;
         boolean bank = DhGroundWater.middleTop(t, i - 1, j) != DhGroundTile.NO_WATER
                 || DhGroundWater.middleTop(t, i + 1, j) != DhGroundTile.NO_WATER
                 || DhGroundWater.middleTop(t, i, j - 1) != DhGroundTile.NO_WATER
@@ -174,14 +177,38 @@ final class DhGroundForest {
         int rx = scale + (int)(bits >>> 10 & 7), rz = scale + (int)(bits >>> 13 & 7);
         if (reserved.reserved(x, z) || reserved.reserved(x - rx, z) || reserved.reserved(x + rx, z)
                 || reserved.reserved(x, z - rz) || reserved.reserved(x, z + rz)) return false;
-        int bury = 3 + Math.min(9, rise * Math.max(rx, rz) / cell);
         int height = 10 + 3 * band + (int)(bits >>> 16 & 7) + (woods ? 3 : 0) - (lobe ? 4 : 0);
+        int bury = skirtDepth(x, z, ground, rx, rz, height);
+        if (bury < 0) return false;
         int rgb = snow ? DhGroundPalette.mix(DhGroundPalette.SPRUCE, DhGroundPalette.SNOW, 0.23)
                 : DhGroundPalette.woods(look);
         rgb = DhGroundLook.scale(rgb, 86 + (int)(bits >>> 19 & 31));
         emitted++;
         if (!sink.crown(x, z, ground - bury, rx, rz, height + bury, rgb, (int)(bits >>> 24 & 3))) emitted = LIMIT;
         return true;
+    }
+
+    private int skirtDepth(int x, int z, double ground, int rx, int rz, int height) {
+        // A clump spans several cells. Neighbouring cell middles alone miss cliffs
+        // on a diagonal, on adaptive triangles and across tile boundaries.
+        double low = ground;
+        for (int k = 0; k < RIM.length; k++) {
+            double dx = rx * RIM[k], dz = rz * RIM[(k + 3) % RIM.length];
+            int ix = (int)Math.floor(dx), iz = (int)Math.floor(dz);
+            DhGroundTile t = tile(x + ix, z + iz);
+            if (t == null) return -1;
+            double fx = (Math.floorMod(x + ix, t.size()) + (dx - ix)) / t.cell();
+            double fz = (Math.floorMod(z + iz, t.size()) + (dz - iz)) / t.cell();
+            double edge = DhGroundColours.height(t, fx, fz) + 1;
+            if (!Double.isFinite(edge) || edge < DhGroundColours.waterFace(t.sea)
+                    || Math.abs(edge - ground) > MAX_SLOPE * Math.sqrt(dx * dx + dz * dz)
+                    || edge - ground > height * 0.7) return -1;
+            low = Math.min(low, edge);
+        }
+        // Leave one block below the low side for terrain blending and 1/4-block packing.
+        // Keep the original 3..12 block skirt and the top relative to the centre.
+        int depth = Math.max(3, (int)Math.ceil(ground - low) + 1);
+        return depth <= 12 ? depth : -1;
     }
 
     private static long hash(int x, int z, int salt) {
