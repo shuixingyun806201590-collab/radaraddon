@@ -100,12 +100,12 @@ public class FireBombBlock extends Block implements EntityBlock {
 	@Override
 	public void wasExploded(Level world, BlockPos pos, Explosion e) {
 		super.wasExploded(world, pos, e);
-		FireBombexplodebyexplosionProcedure.execute(world, pos.getX(), pos.getY(), pos.getZ());
+		FireBombexplodebyexplosionProcedure.execute(world, pos.getX(), pos.getY(), pos.getZ(), e.getExploder());
 	}
 
 	@Override
 	public void onProjectileHit(Level world, BlockState blockstate, BlockHitResult hit, Projectile entity) {
-		FireBombexplodebyhitProcedure.execute(world, hit.getBlockPos().getX(), hit.getBlockPos().getY(), hit.getBlockPos().getZ());
+		FireBombexplodebyhitProcedure.execute(world, hit.getBlockPos().getX(), hit.getBlockPos().getY(), hit.getBlockPos().getZ(), entity);
 	}
 
 	@Override
