@@ -11,32 +11,22 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class RadioAmbientProgramTest {
-    @Test public void completeGroupsPlayInOrderOnceEachBeforeRepeating() {
+    @Test public void callsAndRepliesStayTogetherAcrossFourOriginalReels() {
         var program = new RadioAmbientProgram(new Random(79));
-        int[] groupLengths = {29, 17, 18, 13, 21};
-        int[] first = {21, 1, 57, 5, 9};
-        int[] last = {43, 19, 74, 20, 98};
-        int[] order = new int[RadioAmbientProgram.CLIPS];
+        var firstInGroup = java.util.Set.of(1, 9, 13, 18);
+        var firstInExchange = java.util.Set.of(1, 4, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 21);
+        assertEquals(23, RadioAmbientProgram.CLIPS);
         for (int round = 0; round < 100; round++) {
-            boolean[] played = new boolean[order.length];
-            int index = 0;
-            for (int group = 0; group < first.length; group++) {
-                assertEquals(first[group], program.current() + 1);
-                for (int line = 0; line < groupLengths[group]; line++) {
-                    assertEquals(line == 0, program.atBoundary());
-                    int clip = program.current();
-                    assertFalse(played[clip]);
-                    played[clip] = true;
-                    if (round == 0) order[index] = clip;
-                    assertEquals(order[index++], clip);
-                    if (line == groupLengths[group] - 1) assertEquals(last[group], clip + 1);
-                    program.advance();
-                    int gap = program.pauseTicks();
-                    if (program.atBoundary()) assertTrue(gap >= 80 && gap <= 120);
-                    else assertTrue(gap >= 26 && gap <= 52);
-                }
+            for (int id = 1; id <= RadioAmbientProgram.CLIPS; id++) {
+                assertEquals(id, program.current() + 1);
+                assertEquals(firstInGroup.contains(id), program.atBoundary());
+                assertEquals(firstInExchange.contains(id), program.startsExchange());
+                int gap = program.pauseTicks();
+                if (firstInGroup.contains(id)) assertTrue(gap >= 80 && gap <= 120);
+                else if (firstInExchange.contains(id)) assertTrue(gap >= 26 && gap <= 52);
+                else assertTrue(gap >= 4 && gap <= 7);
+                program.advance();
             }
-            assertEquals(order.length, index);
         }
     }
 
@@ -44,6 +34,7 @@ public class RadioAmbientProgramTest {
         var program = new RadioAmbientProgram(new Random(13));
         program.advance();
         int reply = program.current();
+        assertFalse(program.startsExchange());
         for (int i = 0; i < 4; i++) {
             program.pauseTicks();
             assertEquals(reply, program.current());
@@ -66,6 +57,12 @@ public class RadioAmbientProgramTest {
     @Test public void allIndexedClipsAndBothKeysAreMonoVorbis() throws Exception {
         Path root = Path.of("src/main/resources/assets/radaraddon");
         var json = JsonParser.parseString(Files.readString(root.resolve("sounds.json"))).getAsJsonObject();
+        assertEquals(RadioAmbientProgram.CLIPS, json.keySet().stream()
+                .filter(key -> key.startsWith("radio_ambient.")).count());
+        try (var entries = Files.list(root.resolve("sounds/radio_ambient"))) {
+            assertEquals(RadioAmbientProgram.CLIPS,
+                    entries.filter(path -> path.toString().endsWith(".ogg")).count());
+        }
         var digests = new java.util.HashSet<String>();
         var sha = java.security.MessageDigest.getInstance("SHA-256");
         for (int i = -1; i <= RadioAmbientProgram.CLIPS; i++) {
@@ -76,6 +73,7 @@ public class RadioAmbientProgramTest {
             var sounds = event.getAsJsonArray("sounds");
             assertEquals(1, sounds.size());
             var asset = sounds.get(0).getAsJsonObject();
+            if (i > 0) assertTrue(id, asset.get("stream").getAsBoolean());
             String file = id.replace('.', '/');
             assertEquals("radaraddon:" + file, asset.get("name").getAsString());
             byte[] data = Files.readAllBytes(root.resolve("sounds/" + file + ".ogg"));

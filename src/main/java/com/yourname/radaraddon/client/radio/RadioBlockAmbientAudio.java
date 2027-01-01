@@ -63,22 +63,24 @@ public final class RadioBlockAmbientAudio {
             if (!SOURCES.found(false) && !SOURCES.found(true)) return;
             hall = SOURCES.found(true) && (preferHall || !SOURCES.found(false));
             preferHall = hall;
-            play(mc, OPEN, ModSounds.RADIO_PTT_ON.get());
+            if (PROGRAM.startsExchange()) play(mc, OPEN, ModSounds.RADIO_PTT_ON.get());
+            else play(mc, SPEECH, CLIPS[PROGRAM.current()]);
             return;
         }
         if (current.interrupted) {
             finish(mc);
             return;
         }
-        // 原版会延迟释放短音轨，开键录音只有 0.28 秒。
-        if (mc.getSoundManager().isActive(current) && (phase != OPEN || ++age < 7)) return;
+        // 按键音约四分之一秒。通联本身由流式音轨自然播完，保留原带里的收发与换气。
+        if (mc.getSoundManager().isActive(current) && (phase == SPEECH || ++age < 7)) return;
         if (phase == OPEN) {
             mc.getSoundManager().stop(current);
             play(mc, SPEECH, CLIPS[PROGRAM.current()]);
         } else if (phase == SPEECH) {
             PROGRAM.advance();
             if (PROGRAM.atBoundary()) preferHall = !hall;
-            play(mc, CLOSE, ModSounds.RADIO_PTT_OFF.get());
+            if (PROGRAM.startsExchange()) play(mc, CLOSE, ModSounds.RADIO_PTT_OFF.get());
+            else finish(mc);
         } else {
             finish(mc);
         }
