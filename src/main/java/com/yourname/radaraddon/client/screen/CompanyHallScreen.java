@@ -50,8 +50,7 @@ public class CompanyHallScreen extends Screen {
     private HallDeskHotspot lastHover;
     private long hintUntil;
 
-    /** CALL-1：合同板空时的提示（公司门槛已去掉）。 */
-    static final String EMPTY_OFFERS = "今日暂无合同，明天再来（也可点「刷新」）";
+    static final String EMPTY_OFFERS = "本日暂无任务，请等待下一次自动刷新";
 
     private CompanySnapshot snap;
     private TechSnapshot tech = new TechSnapshot();
@@ -60,6 +59,7 @@ public class CompanyHallScreen extends Screen {
     private int selectedContact;
     private final HallOrderBook orders=new HallOrderBook();
     private HallDossier dossier;
+    private final HallDossierFlipAnim flip=new HallDossierFlipAnim();
     private int contactScroll;
     private String selectedNodeId = "radar_search";
     private String selectedRecipeId = "search_radar";
@@ -107,6 +107,10 @@ public class CompanyHallScreen extends Screen {
         }
         for (CompanyContract c : snap.contracts) {
             if (c.strike != null && c.strike.photo != null && c.strike.photo.length > 0) ReconPhotoTextures.remember(c.id, c.strike.photo);
+        }
+        for (var m:snap.missions) {
+            if (m.strike!=null && m.strike.photo!=null && m.strike.photo.length>0)
+                ReconPhotoTextures.remember(m.id,m.strike.photo);
         }
         if (selectedContact >= snap.contacts.size()) selectedContact = 0;
         orders.update(snap);
@@ -170,8 +174,7 @@ public class CompanyHallScreen extends Screen {
         centerTree=true;
         clearWidgets();
         if (tab==HallTab.CONTRACTS) {
-            orders.fieldOrders(HallFieldOrder.current());
-            dossier=new HallDossier(this,orders,font,width,height);
+            dossier=new HallDossier(this,orders,font,width,height,flip);
             for (var button:dossier.buttons) addRenderableWidget(button);
             cursorMode(false);
             return;
@@ -244,7 +247,6 @@ public class CompanyHallScreen extends Screen {
         toggleList.visible=false;
         switch(target) {
             case TERMINAL -> HallAudio.TERMINAL.play();
-            case FOLDER -> HallAudio.FOLDER.play();
             case MAP -> HallAudio.MAP.play();
             case NEWS -> HallAudio.FAX.play();
             default -> { }
@@ -254,7 +256,11 @@ public class CompanyHallScreen extends Screen {
     private void arrive(HallDeskHotspot target,long now) {
         switch(target) {
             case TERMINAL -> setTab(factoryRequested ? HallTab.FACTORY : HallTab.TECH);
-            case FOLDER -> setTab(HallTab.CONTRACTS);
+            case FOLDER -> {
+                HallAudio.FOLDER.play();
+                flip.start(now,snap.missionBoardDay,snap.pendingFlipAnim,snap.carriedOver);
+                setTab(HallTab.CONTRACTS);
+            }
             case MAP -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.OperationScreen(this,hallPos));
             case NEWS -> minecraft.setScreen(new FieldDispatchScreen(this));
             default -> camera.pull(now);
@@ -262,6 +268,13 @@ public class CompanyHallScreen extends Screen {
     }
 
     @Override public boolean keyPressed(int key,int scan,int mods) {
+        if (tab==HallTab.CONTRACTS) {
+            if (key==GLFW.GLFW_KEY_ESCAPE && dossier.dismissPrint()) return true;
+            if (flip.active()) {
+                if (key==GLFW.GLFW_KEY_SPACE || key==GLFW.GLFW_KEY_ESCAPE) finishFlip();
+                if (key!=GLFW.GLFW_KEY_ESCAPE) return true;
+            }
+        }
         if(getFocused()!=null && !children().contains(getFocused())) setFocused(null);
         if(tab==HallTab.HALL && camera.active()) {
             if(key==GLFW.GLFW_KEY_ESCAPE) {
@@ -361,7 +374,7 @@ public class CompanyHallScreen extends Screen {
         if (feedbackTicks > 0) feedbackTicks--;
         if (tab == HallTab.CONTRACTS) {
             orders.tick();
-            if (contractTick%10==0) orders.fieldOrders(HallFieldOrder.current());
+            checkFlip();
             // 合同页每 2 秒轻量同步（不带照片字节）：倒计时、已投当量、精度
             if (++contractTick >= 40) {
                 contractTick = 0;
@@ -399,6 +412,7 @@ public class CompanyHallScreen extends Screen {
                 return;
             }
         } else if (tab==HallTab.CONTRACTS) {
+            checkFlip();
             dossier.render(g,width,height,mx,my,feedbackTicks>0 ? claimFeedback : "");
         } else if(tab==HallTab.TECH && !treeView) {
             g.fill(0,0,width,height,0xff04100c);
@@ -1061,6 +1075,10 @@ public class CompanyHallScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if (tab==HallTab.CONTRACTS && button==0) {
+            if (flip.active()) { finishFlip(); return true; }
+            if (dossier.dismissPrint()) return true;
+        }
         if(tab==HallTab.FACTORY) return factoryPanel.click(mx,my,button);
         if(tab==HallTab.HALL) {
             if(camera.active()) return true;
@@ -1114,7 +1132,7 @@ public class CompanyHallScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
         if(tab==HallTab.FACTORY) return factoryPanel.scroll(mx,my,delta);
-        if (tab==HallTab.CONTRACTS) return dossier.scroll(mx,my,delta);
+        if (tab==HallTab.CONTRACTS) return true;
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
         if (tab == HallTab.TECH && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
@@ -1138,6 +1156,11 @@ public class CompanyHallScreen extends Screen {
 
     /** A strike contract whose photo the server has developed but whose bytes this client does not hold. */
     private boolean missingPhoto() {
+        for (var m:snap.missions) {
+            if (m.strike==null || !orders.signed(m) || m.strike.photoState!=StrikeContractData.PHOTO_READY) continue;
+            if ((m.strike.photo==null || m.strike.photo.length==0)
+                    && (orders.awaitingPhoto(m.id) || ReconPhotoTextures.bytes(m.id)==null)) return true;
+        }
         for (CompanyContract c : snap.contracts) {
             if (c.claimed || c.strike == null || c.strike.photoState != StrikeContractData.PHOTO_READY) continue;
             if ((c.strike.photo == null || c.strike.photo.length == 0)
@@ -1152,17 +1175,20 @@ public class CompanyHallScreen extends Screen {
         RadarAddonNetwork.sendToServer(act(action,id,option,""));
     }
 
-    void signedAction(CompanyHallActionPacket.Action action) {
-        var c=orders.contract();
-        if (c!=null) orderAction(action,c.id,0);
+    private void checkFlip() {
+        if (flip.active() && flip.elapsed(net.minecraft.Util.getMillis())>=HallDossierFlipAnim.END) finishFlip();
     }
 
-    void openBigPhoto() {
-        CompanyContract c=orders.contract();
-        if (c == null || c.strike == null || minecraft == null) return;
-        StrikeContractData d = c.strike;
-        byte[] packed = d.photo != null && d.photo.length > 0 ? d.photo : ReconPhotoTextures.bytes(c.id);
-        minecraft.setScreen(new ReconPhotoScreen(this, c.id, d.target, packed, d.target.filmCode(), d.dateText(), d.hits));
+    private void finishFlip() {
+        long day=flip.finish();
+        if (snap.missionBoardDay==day) snap.pendingFlipAnim=false;
+        orderAction(CompanyHallActionPacket.Action.FLIP_SEEN,null,(int)day);
+        dossier.update();
+    }
+
+    void signedAction(CompanyHallActionPacket.Action action) {
+        var m=orders.mission;
+        if (orders.signed(m)) orderAction(action,m.id,0);
     }
 
     @Override

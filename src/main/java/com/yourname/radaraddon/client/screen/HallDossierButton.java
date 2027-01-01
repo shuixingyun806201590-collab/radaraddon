@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 
 /** Vanilla handles keyboard, focus, sounds and narration. Only the ink and paper are custom. */
 final class HallDossierButton extends Button {
-    static final int DESK=0, PAPER_KEY=1, SEAL=2;
+    static final int DESK=0, PAPER_KEY=1, SEAL=2, PAYOUT=3;
 
     private final int stock;
     private final Font font;
@@ -31,6 +31,7 @@ final class HallDossierButton extends Button {
         int bg=desk ? 0xff0e1714 : 0xffe0d7c2;
         int fg=active ? ink : desk ? 0xff98a29b : 0xff736e61;
         if (seal) { bg=active ? (hot ? 0xff721c18 : 0xff8f2620) : 0xff86635a; fg=0xffffffff; }
+        else if (stock==PAYOUT && active) { bg=hot ? 0xff21483e : 0xff315d4f; fg=0xfffff1d4; }
         else if (hot) { fg=bg; bg=ink; }
         var pose=g.pose();
         pose.pushPose();

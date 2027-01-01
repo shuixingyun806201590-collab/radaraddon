@@ -337,7 +337,7 @@ public final class CallRadioChecks {
         String mod = Files.readString(root.resolve("src/main/java/com/yourname/radaraddon/RadarAddonMod.java"));
         check(mod.contains("BLOCKS.register(\"company_hall\"") && mod.contains("\"company_hall\", () -> new BlockItem"), "text_registry_id_unchanged");
         String screen = Files.readString(root.resolve("src/main/java/com/yourname/radaraddon/client/screen/CompanyHallScreen.java"));
-        check(screen.contains("今日暂无合同，明天再来") && !screen.contains("先在电台成立") && !screen.contains("成立公司") && screen.contains("\"呼叫电台\""),
+        check(screen.contains("本日暂无任务，请等待下一次自动刷新") && !screen.contains("先在电台成立") && !screen.contains("成立公司") && screen.contains("\"呼叫电台\""),
                 "text_screen_empty_hint_and_title");
         List<String> hits = new ArrayList<>();
         try (Stream<Path> files = Stream.concat(Files.walk(root.resolve("src/main/java")), Files.walk(res))) {

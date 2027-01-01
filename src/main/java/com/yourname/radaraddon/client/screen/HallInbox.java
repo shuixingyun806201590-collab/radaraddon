@@ -21,6 +21,17 @@ public record HallInbox(boolean unread, boolean special, int remainingSeconds, b
 
     static HallInbox fromSnapshot(CompanySnapshot s, boolean unread) {
         if (s == null) return new HallInbox(false, false, -1);
+        if (!s.missions.isEmpty()) {
+            int remaining=-1;
+            boolean available=false;
+            for (var m:s.missions) {
+                if (s.activeMissionId==null && !m.closed) available=true;
+                if (m.id.equals(s.activeMissionId) && !m.complete && !m.closed)
+                    remaining=(int)Math.max(0,(m.deadline-s.gameTime+19)/20);
+            }
+            return new HallInbox(unread,available,remaining,
+                    s.pendingMissionCheque>0 || s.pendingMissionRp>0 || s.pendingMoney>0 || s.pendingRp>0);
+        }
         boolean offer = false;
         if (s.activeCount < s.maxActive) {
             for (var o : s.offers) {

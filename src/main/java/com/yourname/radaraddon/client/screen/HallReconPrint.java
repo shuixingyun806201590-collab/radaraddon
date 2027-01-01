@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.client.screen;
 
 import com.yourname.radaraddon.client.ReconPhotoTextures;
-import com.yourname.radaraddon.company.CompanyContract;
+import com.yourname.radaraddon.company.DailyMission;
 import com.yourname.radaraddon.company.strike.StrikeContractData;
 import com.yourname.radaraddon.company.strike.StrikeTarget;
 import net.minecraft.client.gui.Font;
@@ -18,38 +18,84 @@ final class HallReconPrint {
 
     private HallReconPrint() {}
 
-    static void draw(GuiGraphics g, Font font, int x, int y, int side, StrikeTarget target, CompanyContract contract) {
-        if (side < 32 || target == null) return;
+    static void draw(GuiGraphics g, Font font, int x, int y, int side, DailyMission m, boolean signed) {
+        if (side<32) return;
         g.fill(x+2,y+2,x+side,y+side,0x5540392d);
         g.fill(x,y,x+side-1,y+side-1,0xfffaf9f2);
-        int pad = Math.max(4,side/24);
-        int left = x+pad, top = y+pad, size = side-2*pad-1;
-        StrikeContractData d = contract == null ? null : contract.strike;
-        // A light sync deliberately omits bytes. Keep using the last full print for this contract.
-        byte[] bytes = d == null ? null : d.photo;
-        if (d != null && (bytes == null || bytes.length == 0)) bytes = ReconPhotoTextures.bytes(contract.id);
-        var image = bytes == null ? null : ReconPhotoTextures.texture(contract.id,bytes,target.seed);
-        if (image == null) {
-            sketch(g,left,top,size,target.seed);
-        } else {
-            g.flush();
-            int frame = target.frameSize;
-            g.blit(image,left,top,size,size,0f,0f,frame,frame,frame,frame);
-        }
-        mark(g,left,top,size,target);
-        if (image != null) {
-            hits(g,left,top,size,target,d);
-            if (d.photoState != StrikeContractData.PHOTO_READY)
-                caption(g,font,left,top+size,size,d.photoState == StrikeContractData.PHOTO_FAILED
-                        ? "重拍失败，保留原照" : "侦察机重拍中…");
-        } else {
-            String note = d == null ? "接单后侦察机抵近实拍"
-                    : d.photoState == StrikeContractData.PHOTO_FAILED ? "冲洗失败，请补领照片"
-                    : d.photoState != StrikeContractData.PHOTO_READY ? "侦察照片冲洗中…"
-                    : bytes == null || bytes.length == 0 ? "正在取回侦察照片…" : "底片损坏，请补领照片";
-            caption(g,font,left,top+size,size,note);
-        }
+        int pad=Math.max(4,side/24), left=x+pad, top=y+pad, size=side-2*pad-1;
+        if (m.kind.fighter()) air(g,font,left,top,size,m);
+        else ground(g,font,left,top,size,m,signed);
         clip(g,x+1,y,side);
+    }
+
+    private static void ground(GuiGraphics g,Font font,int x,int y,int size,DailyMission m,boolean signed) {
+        StrikeContractData d=m.strike;
+        StrikeTarget target=d==null ? null : d.target;
+        byte[] bytes=d==null || !signed ? null : d.photo;
+        if (signed && (bytes==null || bytes.length==0)) bytes=ReconPhotoTextures.bytes(m.id);
+        var image=bytes==null || target==null ? null : ReconPhotoTextures.texture(m.id,bytes,target.seed);
+        if (image==null) sketch(g,x,y,size,m.id.getLeastSignificantBits());
+        else {
+            g.flush();
+            int frame=target.frameSize;
+            g.blit(image,x,y,size,size,0f,0f,frame,frame,frame,frame);
+        }
+        if (target==null) HallDossier.border(g,x+size/4,y+size/4,size/2,size/2,RED);
+        else {
+            mark(g,x,y,size,target);
+            if (signed) {
+                hits(g,x,y,size,target,d);
+                double scale=size/(double)target.frameSize;
+                for (int i=0;i+1<m.marks.length;i+=2) {
+                    int a=(int)Math.round((m.marks[i]-target.frameX0)*scale);
+                    int b=(int)Math.round((m.marks[i+1]-target.frameZ0)*scale);
+                    if (a<6 || b<6 || a>=size-6 || b>=size-6) continue;
+                    int color=(m.mask & (1<<(i/2)))!=0 ? 0xff606765 : RED;
+                    g.fill(x+a-5,y+b-5,x+a+6,y+b+6,0xffeee5cf);
+                    HallDossier.border(g,x+a-5,y+b-5,11,11,color);
+                    g.drawString(font,Integer.toString(i/2+1),x+a-2,y+b-4,color,false);
+                }
+            }
+        }
+        if (image==null) {
+            String note=!signed ? "目标区域示意图 · 签发后侦拍"
+                    : d!=null && d.photoState==StrikeContractData.PHOTO_FAILED ? "地形底图 · 可补领照片"
+                    : !m.ready ? "目标区准备中" : "地形底图 · 等待侦察照片";
+            caption(g,font,x,y+size,size,note);
+        }
+    }
+
+    private static void air(GuiGraphics g,Font font,int x,int y,int size,DailyMission m) {
+        var pose=g.pose();
+        pose.pushPose();
+        try {
+            pose.translate(x,y,0);
+            pose.scale(size/(float)MAP,size/(float)MAP,1);
+            g.fill(0,0,MAP,MAP,0xff193331);
+            for (int i=8;i<MAP;i+=12) {
+                g.fill(i,0,i+1,MAP,0x283f8c84);
+                g.fill(0,i,MAP,i+1,0x283f8c84);
+            }
+            pose.translate(80,75,0);
+            g.fill(-70,0,70,1,0x9061a299);
+            g.fill(0,-67,1,67,0x9061a299);
+            for (int i=0;i<48;i++) {
+                pose.last().pose().rotateZ((float)(Math.PI/24));
+                g.fill(59,-4,60,4,0xff6fc6ba);
+                if ((i&1)==0) g.fill(30,-2,31,2,0xff438b82);
+                if (i%6==0) g.fill(60,0,65,1,0xffacded3);
+            }
+            int dx=m.endX-m.x,dz=m.endZ-m.z;
+            float angle=dx==0 && dz==0 ? -.52f : (float)Math.atan2(dz,dx);
+            pose.last().pose().rotateZ(angle);
+            for (int i=-57;i<44;i+=9) g.fill(i,-1,i+5,1,0xffffc676);
+            for (int i=0;i<8;i++) g.fill(47+i,-5+i/2,49+i,6-i/2,0xffffc676);
+            g.fill(-6,-1,6,1,0xffe6f8f3);
+            g.fill(-1,-6,1,6,0xffe6f8f3);
+        } finally {
+            pose.popPose();
+        }
+        caption(g,font,x,y+size,size,"预计航线   /   交战高度 Y 200–280");
     }
 
     // Trace a notional relief map once, keeping each stroke as a transformed unit
