@@ -4,6 +4,7 @@ import com.yourname.radaraddon.worldgen.continent.ContinentField;
 import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
 import com.yourname.radaraddon.worldgen.continent.ContinentRegion;
 import com.yourname.radaraddon.worldgen.continent.ContinentShaping;
+import com.yourname.radaraddon.worldgen.continent.ContinentSurface;
 import com.yourname.radaraddon.worldgen.continent.WonderMesh;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import java.io.DataOutputStream;
@@ -18,7 +19,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
  * merely enabling a pack in a custom preset is not enough to invent continent water. This class never generates/loads a
  * chunk, changes the guide, or substitutes an unseeded vanilla router.
  */
-public final class DhGroundContinent {
+public final class DhGroundContinent extends DhGroundEnvelope {
 	private final TerrainWorldSnapshot snapshot;
 	private final ContinentGuide guide;
 	private final ThreadLocal<double[]> river = ThreadLocal.withInitial(() -> new double[6]);
@@ -115,35 +116,31 @@ public final class DhGroundContinent {
 	}
 
 	/** Only capture the immutable worker inputs. No vanilla density re-sampling at secondary vertices. */
-	DhGroundEnvelope.Field envelope(WonderMesh mesh) {
-		return new DhGroundEnvelope.Field() {
-			@Override public boolean feature(int x, int z, int r) {
-				if (guide.trunks().reserved(x, z, Math.min(40, r + r/2))) return true;
-				if (mesh != null && mesh.intersects(x-r,z-r,x+r,z+r)) return true;
-				double coast = guide.coast(x,z);
-				// Include possible submerged stacks even if no original lattice point hit their cap.
-				return coast >= -60-r && coast <= 80+r
-						&& com.yourname.radaraddon.worldgen.continent.CoastArchetype.kind(guide,x,z)
-						== com.yourname.radaraddon.worldgen.continent.CoastArchetype.CAPE;
-			}
+	@Override public boolean feature(WonderMesh mesh, int x, int z, int r) {
+		if (guide.trunks().reserved(x, z, Math.min(40, r + r/2))) return true;
+		if (mesh != null && mesh.intersects(x-r,z-r,x+r,z+r)) return true;
+		double coast = guide.coast(x,z);
+		// Include possible submerged stacks even if no original lattice point hit their cap.
+		return coast >= -60-r && coast <= 80+r
+				&& com.yourname.radaraddon.worldgen.continent.CoastArchetype.kind(guide,x,z)
+				== com.yourname.radaraddon.worldgen.continent.CoastArchetype.CAPE;
+	}
 
-			@Override public int surface(int x, int z, int estimate) {
-				if (mesh != null) {
-					var column = mesh.column(x,z);
-					if (column != null) estimate = column.surface(estimate);
-				}
-				var bed = ocean(x,z);
-				if (bed != null) estimate = bed.limit(estimate);
-				if (guide.nearWater(x,z)) {
-					double[] r = river.get();
-					if (guide.water(x,z,r)) {
-						if (r[0] < 0) estimate = (int)Math.floor(r[1]);
-						else if (r[0] < r[3]) estimate = Math.max(estimate,(int)Math.floor(ContinentShaping.waterBankTop(r)));
-					}
-				}
-				return (int)Math.round(ContinentShaping.trunkTop(guide,x,z,estimate));
+	@Override public int surface(WonderMesh mesh, int x, int z, int estimate) {
+		if (mesh != null) {
+			var column = mesh.column(x,z);
+			if (column != null) estimate = column.surface(estimate);
+		}
+		var bed = ocean(x,z);
+		if (bed != null) estimate = bed.limit(estimate);
+		if (guide.nearWater(x,z)) {
+			double[] r = river.get();
+			if (guide.water(x,z,r)) {
+				if (r[0] < 0) estimate = (int)Math.floor(r[1]);
+				else if (r[0] < r[3]) estimate = Math.max(estimate,(int)Math.floor(ContinentShaping.waterBankTop(r)));
 			}
-		};
+		}
+		return (int)Math.round(ContinentShaping.trunkTop(guide,x,z,estimate));
 	}
 
 	private ContinentShaping.Bed ocean(int x, int z) {
@@ -158,8 +155,8 @@ public final class DhGroundContinent {
 
 	private short riverWater(int x, int z, WonderMesh mesh) {
 		if (weight(x, z) != 1) return DhGroundTile.NO_WATER;
-		int w = com.yourname.radaraddon.worldgen.continent.ContinentSurface.riverWater(guide, x, z);
-		if (w != com.yourname.radaraddon.worldgen.continent.ContinentSurface.NO_WATER) return (short) w;
+		int w = ContinentSurface.riverWater(guide, x, z);
+		if (w != ContinentSurface.NO_WATER) return (short) w;
 		int local = mesh == null ? 0 : mesh.water(x, z);
 		return local == 0 ? DhGroundTile.NO_WATER : (short) local;
 	}
@@ -195,7 +192,7 @@ public final class DhGroundContinent {
 			short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell + cell / 2, mesh);
 			if (w != DhGroundTile.NO_WATER) { hw[DhGroundTile.at(i, j)] = w; found = true; }
 		}
-		DhGroundFine fine = tile.fine;
+		DhGroundFine fine = found ? DhGroundWater.channelSplits(tile, cw, hw) : tile.fine;
 		short[] wx = fine == null ? null : new short[fine.edgeX.length], wz = fine == null ? null : new short[fine.edgeZ.length];
 		if (fine != null) {
 			java.util.Arrays.fill(wx, DhGroundTile.NO_WATER);
@@ -203,18 +200,29 @@ public final class DhGroundContinent {
 			for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j <= DhGroundTile.N; j++) if (fine.hasEdgeX(i, j)) {
 				int k = DhGroundFine.edgeXAt(i, j);
 				short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell, mesh);
+				if (fine != tile.fine && fine.edgeX[k] == DhGroundTile.NONE)
+					fine.edgeX[k] = channelEdge(x0 + i * cell + cell / 2, z0 + j * cell, w, DhGroundFine.guessEdgeX(tile, i, j));
 				wx[k] = w == DhGroundTile.NO_WATER ? DhGroundWater.seaTop(fine.edgeX[k], tile.sea) : w;
 				found |= w != DhGroundTile.NO_WATER;
 			}
 			for (int i = 0; i <= DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) if (fine.hasEdgeZ(i, j)) {
 				int k = DhGroundFine.edgeZAt(i, j);
 				short w = riverWater(x0 + i * cell, z0 + j * cell + cell / 2, mesh);
+				if (fine != tile.fine && fine.edgeZ[k] == DhGroundTile.NONE)
+					fine.edgeZ[k] = channelEdge(x0 + i * cell, z0 + j * cell + cell / 2, w, DhGroundFine.guessEdgeZ(tile, i, j));
 				wz[k] = w == DhGroundTile.NO_WATER ? DhGroundWater.seaTop(fine.edgeZ[k], tile.sea) : w;
 				found |= w != DhGroundTile.NO_WATER;
 			}
 		}
 		if (found && fine != null) tile = tile.withFine(fine.withWater(wx, wz));
 		return found ? tile.withWater(cw, hw) : tile;
+	}
+
+	// Sample only the immutable river guide, never an additional chunk, density column or biome.
+	private short channelEdge(int x, int z, short water, int guess) {
+		if (water == DhGroundTile.NO_WATER) return (short) guess;
+		int bed = ContinentSurface.waterBed(guide, x, z);
+		return (short) (bed == ContinentSurface.NO_WATER ? guess : bed);
 	}
 
 	/** Stable across restart: full persisted guide + polygon + effective shaping settings, never guide.id or server epoch. */

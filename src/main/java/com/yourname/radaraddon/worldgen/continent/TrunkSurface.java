@@ -42,7 +42,29 @@ final class TrunkSurface {
         int across=(int)Math.round(((z-s.z0())*dx-(x-s.x0())*dz)/length);
         int along=(int)Math.round(length*s.projection(x,z));
         if(s.span()!=null && !elevated) {
-            ContinentBridgeKit.place(chunk,s.span(),x,z,along,across,ground);
+            int laneTop=ground-s.y0()>12 ? s.y0()+(s.rail()?8:6) : ground;
+            ContinentBridgeKit.place(chunk,s.span(),x,z,along,across,laneTop);
+            if(s.span().kind()==TrunkBridgeSpan.H2 && Math.abs(across)<=2) {
+                // Inverse projection can skip one (station,side) on an oblique grid.
+                // Forward projection assigns exactly one column to each warning light.
+                int tower=s.span().nearestPier(along);
+                if(Math.abs(tower-along)<=1) {
+                    boolean inverse=along==tower && Math.abs(across)==1;
+                    boolean lamp=false;
+                    for(int side=-1;side<=1;side+=2)
+                        lamp|=s.x0()+Math.round((dx*tower-dz*side)/length)==x &&
+                                s.z0()+Math.round((dz*tower+dx*side)/length)==z;
+                    if(lamp!=inverse) {
+                        int top=s.span().topY();
+                        if(lamp && chunk.getBlockState(p.set(x,top-2,z)).isAir())
+                            chunk.setBlockState(p,ContinentBridgeKit.state(BridgeMaterial.GUARD),false);
+                        chunk.setBlockState(p.set(x,top-1,z),ContinentBridgeKit.state(
+                                lamp?BridgeMaterial.GLASS:BridgeMaterial.GUARD),false);
+                        chunk.setBlockState(p.set(x,top,z),lamp?ContinentBridgeKit.state(BridgeMaterial.RED)
+                                :Blocks.AIR.defaultBlockState(),false);
+                    }
+                }
+            }
             return true;
         }
         int y=s.height(x,z),side=Math.abs(across);
@@ -67,7 +89,10 @@ final class TrunkSurface {
                     side==0 && (s.station()+along)%12<5 ? Blocks.WHITE_CONCRETE : Blocks.DEEPSLATE_TILES;
         }
         put(chunk,p,x,y,z,surface);
-        for(int h=y+1;h<=Math.max(y+5,ground);h++) {
+        // Keep the original ridge when a full 1:2 cut would exceed the surveyed shoulder.
+        int ceiling=y+(s.rail()?8:6);
+        if(!ContinentTrunkNet.covered(s,x,z,ground)) ceiling=Math.max(ceiling,ground);
+        for(int h=y+1;h<=ceiling;h++) {
             if(!chunk.getBlockState(p.set(x,h,z)).isAir()) put(chunk,p,x,h,z,Blocks.AIR);
         }
         return true;

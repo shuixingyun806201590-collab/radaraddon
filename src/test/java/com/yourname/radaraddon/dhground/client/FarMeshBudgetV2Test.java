@@ -12,6 +12,91 @@ import static org.junit.Assert.*;
 import static com.yourname.radaraddon.dhground.DhGroundTile.*;
 
 public class FarMeshBudgetV2Test {
+    private static int[] strips(TrunkBridgeSpan span,int distance) {
+        var page=new DhGroundProxyGeometry(0,-distance,true,false,k->null);
+        new DhGroundBridgeProxy(page).bake(new TrunkBridgeSpan[]{span});
+        int[] words=page.finish()[0].words();
+        assertTrue(words.length<=4*DhGroundBridgeProxy.MAX_QUADS);
+        for(int i=0;i<words.length;i+=4) {
+            words[i]-=distance<<16;
+            words[i+1]-=distance<<16;
+        }
+        return words;
+    }
+
+    // Check the packed coordinates and quarter-block widths consumed by far_mesh.vsh.
+    private static void beam(int[] words,int x,int y,int z,int u,int v,int w,int quarters,int rgb) {
+        for(int i=0;i<words.length;i+=4) {
+            if(words[i]!=(x&65535|z<<16) || words[i+1]!=(u&65535|w<<16))continue;
+            if(words[i+2]!=(y*4&65535|v*4<<16))continue;
+            if(words[i+3]==(224+quarters<<24|rgb))return;
+        }
+        fail("Missing beam from "+x+","+y+","+z+" to "+u+","+v+","+w);
+    }
+
+    @Test public void pairedCableTowersKeepOpenCentresAndExactStayAnchors() {
+        for(int length:new int[]{164,181,607}) {
+            var s=new TrunkBridgeSpan(0,0,length,0,108,65,TrunkBridgeSpan.H2);
+            int[] words=strips(s,1000);
+            assertEquals(75*4,words.length);
+            for(int i=0;i<words.length;i+=4) {
+                assertFalse("no centre pier",words[i]==words[i+1] && (words[i]>>16)==0);
+                assertTrue((short)(words[i+2]>>16)<=4*148);
+            }
+            for(int tower=0;tower<2;tower++) {
+                int x=s.pierAlong(tower);
+                beam(words,x,134,-3,x,134,3,6,0xbbb9b2);
+                beam(words,x,145,-1,x,145,1,6,0xbbb9b2);
+                for(int side:new int[]{-1,1}) {
+                    beam(words,x,40,3*side,x,108,6*side,12,0xbbb9b2);
+                    beam(words,x,108,6*side,x,147,side,8,0xbbb9b2);
+                    beam(words,x,147,side,x,148,side,4,0xdf4239);
+                    for(int dir:new int[]{-1,1})for(int j=0;j<7;j++) {
+                        int h=20+3*j,offset=TrunkBridgeSpan.towerSide(h);
+                        beam(words,x,108+h,side*offset,x+dir*TrunkBridgeSpan.stayArm(j),110,side*6,1,0xdbdcda);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test public void distantCablesThinWithoutMovingOuterAnchor() {
+        var span=new TrunkBridgeSpan(0,0,180,0,90,65,TrunkBridgeSpan.H2);
+        for(int distance:new int[]{1500,1501,3000,3001}) {
+            int[] words=strips(span,distance);
+            int perFan=distance<=1500?7:distance<=3000?4:3;
+            assertEquals((19+perFan*8)*4,words.length);
+            int outer=TrunkBridgeSpan.stayArm(6);
+            beam(words,45,128,1,45+outer,92,6,1,0xdbdcda);
+            beam(words,135,128,-1,135-outer,92,-6,1,0xdbdcda);
+        }
+    }
+
+    @Test public void bothRailSpansHaveOneBlockChordsAndEightMetreWarrenPanels() {
+        for(int type:new int[]{TrunkBridgeSpan.R1,TrunkBridgeSpan.R2}) {
+            for(int length:new int[]{64,117,224}) {
+                var s=new TrunkBridgeSpan(0,0,length,0,100,45,type);
+                int[] words=strips(s,1000);
+                for(int i=3;i<words.length;i+=4) {
+                    int rgb=words[i]&0xffffff;
+                    assertTrue(rgb==0x525960 || rgb==0xbbb9b2);
+                }
+                for(int side:new int[]{-1,1}) {
+                    int z=side*s.deckHalfWidth();
+                    beam(words,0,107,z,length,107,z,4,0x525960);
+                    for(int a=0;a<length;a+=8) {
+                        int b=Math.min(length,a+8);
+                        int step=b%16;
+                        int h=107-Math.round(7*Math.min(step,16-step)/8f);
+                        beam(words,a,a%16==0?107:100,z,b,h,z,4,0x525960);
+                    }
+                }
+            }
+            for(int distance:new int[]{1000,1700,3300})for(int n:new int[]{241,607,2000,13500})
+                assertTrue(strips(new TrunkBridgeSpan(0,0,n,0,100,45,type),distance).length<=300);
+        }
+    }
+
     @Test public void bridgeTypesFitInOneExistingPage() {
         var page=new DhGroundProxyGeometry(0,0,true,false,k->null);
         var proxy=new DhGroundBridgeProxy(page);

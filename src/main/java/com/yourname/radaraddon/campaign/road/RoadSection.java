@@ -122,11 +122,12 @@ public final class RoadSection {
                 }
                 if (lateral < hard || shared) {
                     for (int yy = y; yy <= top; yy++) {
+                        if (!shared && kit.get(yy) != null) continue;
                         int cls = ground.classify(x, yy, z);
                         if (cls == RoadGroundProbe.KEEP) return false;
                         if (cls != RoadGroundProbe.AIR || yy <= over) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                     }
-                    if (slab) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
+                    if (slab && kit.get(y) == null) buf = add(buf, n++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
                     if (trees) for (int yy = top + 1; yy <= y + p.treeHeight; yy++)
                         if (kit.get(yy) == null && ground.tree(x, yy, z)) buf = add(buf, n++, x, yy, z, RoadKind.OP_CLEAR, lateral);
                 }
@@ -411,7 +412,6 @@ public final class RoadSection {
             // hard footprint: bridges 9-wide deck + a rail column each side, ground roads pavement + shoulders (RD-3: + verge);
             // soft footprint beyond it (RD-3): stepped batter and felled trees, skipped column by column instead of blocking the section
             TrunkBridgeSpan bridge = RoadKind.elevated(k) && p.v9Bridges ? line.bridges().span[i] : null;
-            if (bridge != null && bridge.kind() == TrunkBridgeSpan.H2) k = RoadKind.STRAIT;
             int hard = bridge != null ? bridge.deckHalfWidth() : RoadKind.elevated(k) ? hw + 3 : hw + sh;
             int soft = hard + (RoadKind.elevated(k) ? (trees ? p.treeReach : 0) : Math.max(bat ? p.cutWiden + p.batterCols() : 0, trees ? p.treeReach : 0));
             if (bridge != null) soft = Math.max(soft, bridge.halfWidth());

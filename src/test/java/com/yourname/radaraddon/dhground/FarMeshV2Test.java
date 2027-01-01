@@ -2,6 +2,7 @@ package com.yourname.radaraddon.dhground;
 
 import com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan;
 import com.yourname.radaraddon.worldgen.continent.WonderLandmark;
+import com.yourname.radaraddon.worldgen.continent.WonderMesh;
 import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import net.minecraft.network.FriendlyByteBuf;
@@ -18,17 +19,17 @@ public class FarMeshV2Test {
                 new short[256],new byte[2*DhGroundColours.SAMPLES],null,corners);
     }
 
-    private static final DhGroundEnvelope.Field PLAIN = new DhGroundEnvelope.Field() {
-        public boolean feature(int x,int z,int r) { return false; }
-        public int surface(int x,int z,int estimate) { return estimate; }
+    private static final DhGroundEnvelope PLAIN = new DhGroundEnvelope() {
+        public boolean feature(WonderMesh mesh,int x,int z,int r) { return false; }
+        public int surface(WonderMesh mesh,int x,int z,int estimate) { return estimate; }
     };
 
     @Test public void quietWaterAndPlainsHaveNoSecondarySamples() {
         for (int tier=0; tier<TIERS; tier++) {
-            assertNull(DhGroundEnvelope.refine(plateau(tier,72),null,PLAIN));
+            assertNull(DhGroundEnvelope.refine(plateau(tier,72),null,PLAIN,null));
             var floor=plateau(tier,20);
             floor.heights[at(1,1)]=43;
-            assertNull(DhGroundEnvelope.refine(floor,null,PLAIN));
+            assertNull(DhGroundEnvelope.refine(floor,null,PLAIN,null));
         }
     }
 
@@ -38,15 +39,15 @@ public class FarMeshV2Test {
             int c=tile.cell(), peakX=c*3+c/4, peakZ=c*3+c/4;
             tile.heights[at(1,1)]=125;
             tile.corners[5*CORNERS+6]=137;
-            DhGroundEnvelope.Field field = new DhGroundEnvelope.Field() {
-                public boolean feature(int x,int z,int r) {
+            DhGroundEnvelope field = new DhGroundEnvelope() {
+                public boolean feature(WonderMesh mesh,int x,int z,int r) {
                     return Math.max(Math.abs(x-peakX),Math.abs(z-peakZ))<=r;
                 }
-                public int surface(int x,int z,int estimate) {
+                public int surface(WonderMesh mesh,int x,int z,int estimate) {
                     return x==peakX && z==peakZ ? 159 : estimate;
                 }
             };
-            var fine=tile.withFine(DhGroundEnvelope.refine(tile,null,field));
+            var fine=tile.withFine(DhGroundEnvelope.refine(tile,null,field,null));
             assertTrue(fine.fine.split(1,1));
             assertTrue(fine.fine.split(3,3));
             assertTrue(fine.fine.split(4,5));

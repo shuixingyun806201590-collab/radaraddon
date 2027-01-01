@@ -2049,39 +2049,23 @@ public final class DhGroundMesh {
 	/** Longest: buffer made or reused, bound and uploaded, unbound (ns); most vertices in one part. */
 	private static final long[] STEP_MOST = new long[4];
 	/** Buffers of swapped-out parts, used again (not deleted and made anew every swap). */
-	private static final java.util.ArrayDeque<RetiredBuffer> VB_FREE = new java.util.ArrayDeque<>();
+	private static final java.util.ArrayDeque<DhGroundRetiredBuffer> VB_FREE = new java.util.ArrayDeque<>();
 	// One fence per retirement batch, shared by its pooled buffers. A zero-time
 	// poll never waits on the GPU; allocate a fresh VBO if the oldest is busy.
 	private static final boolean INDEXED = !Boolean.getBoolean("radar.farmesh.opt.noIndexed");
 	private static final boolean FENCED_REUSE = !Boolean.getBoolean("radar.farmesh.opt.noFencedReuse");
 	private static long fenceBusy, fenceFailed, fenceReused, retireErrors;
-	private static void retirementError(RuntimeException ex) {
+	static void retirementError(RuntimeException ex) {
 		if (++retireErrors == 1) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: GPU retirement failed; not reusing the affected buffer", ex);
 	}
 	private static void closeRetiredBuffer(DhGroundTerrainBuffer buffer) {
 		try { buffer.close(); }
 		catch (RuntimeException ex) { retirementError(ex); }
 	}
-	private static final class RetireFence {
-		long sync;
-		int refs;
-		boolean ready;
-		long lastBusyFrame = Long.MIN_VALUE;
-		RetireFence(long sync) { this.sync=sync; }
-		void release() {
-			if (--refs == 0 && sync != 0) {
-				long retiredSync=sync;
-				sync=0;
-				try { org.lwjgl.opengl.GL32.glDeleteSync(retiredSync); }
-				catch (RuntimeException ex) { retirementError(ex); }
-			}
-		}
-	}
-	private record RetiredBuffer(DhGroundTerrainBuffer buffer, long frame, RetireFence fence) {}
 	private static DhGroundTerrainBuffer takeRetired() {
-		RetiredBuffer old=VB_FREE.peek();
+		DhGroundRetiredBuffer old=VB_FREE.peek();
 		if (old==null || frames-old.frame()<VB_WAIT) return null;
-		RetireFence fence=old.fence();
+		DhGroundRetireFence fence=old.fence();
 		if (fence!=null && !fence.ready) {
 			if (fence.lastBusyFrame == frames) return null;
 			int result;
@@ -2105,7 +2089,7 @@ public final class DhGroundMesh {
 		return old.buffer();
 	}
 	private static void drainRetired() {
-		RetiredBuffer old;
+		DhGroundRetiredBuffer old;
 		while ((old=VB_FREE.poll())!=null) {
 			closeRetiredBuffer(old.buffer());
 			if(old.fence()!=null) old.fence().release();
@@ -2513,7 +2497,7 @@ public final class DhGroundMesh {
 	}
 	private static void close(java.util.List<DhGroundMeshPart> parts, boolean recycle) {
 		if (parts == null) return;
-		RetireFence fence=null;
+		DhGroundRetireFence fence=null;
 		boolean attempted=false;
 		for (DhGroundMeshPart p : parts) {
 			if (p == null) continue;
@@ -2523,13 +2507,13 @@ public final class DhGroundMesh {
 					long sync=0;
 					try { sync=org.lwjgl.opengl.GL32.glFenceSync(org.lwjgl.opengl.GL32.GL_SYNC_GPU_COMMANDS_COMPLETE,0); }
 					catch (RuntimeException ex) { retirementError(ex); }
-					if(sync!=0) fence=new RetireFence(sync);
+					if(sync!=0) fence=new DhGroundRetireFence(sync);
 					else fenceFailed++;
 				}
 				// Fence allocation failure: delete rather than guess GPU completion.
 				if(FENCED_REUSE && fence==null) { closeRetiredBuffer(p.buffer); continue; }
 				if(fence!=null) fence.refs++;
-				VB_FREE.add(new RetiredBuffer(p.buffer,frames,fence));
+				VB_FREE.add(new DhGroundRetiredBuffer(p.buffer,frames,fence));
 			} else closeRetiredBuffer(p.buffer);
 		}
 	}

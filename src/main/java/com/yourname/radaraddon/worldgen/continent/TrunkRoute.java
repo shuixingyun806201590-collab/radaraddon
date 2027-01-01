@@ -8,21 +8,81 @@ final class TrunkRoute {
     private final int a,b,last;
     private final int[] x,z,y,end,depth;
     private final boolean[] water;
+    private static final int PARALLEL = 18, CABLE_OFFSET = 36, TAPER = 4;
     private final double nx,nz;
+    private final int[] tx,tz;
 
     TrunkRoute(int a,int b,int[] x,int[] z,int[] y,double nx,double nz) {
         this.a=a; this.b=b; this.x=x; this.z=z; this.y=y;
         this.nx=nx; this.nz=nz;
         last=x.length-1;
         end=new int[last]; depth=new int[last]; water=new boolean[last];
+        tx=x.clone(); tz=z.clone();
+        ordinaryOffset();
+    }
+
+    private void ordinaryOffset() {
+        for(int i=1;i<last;i++) {
+            tx[i]=x[i]+(int)round(nx*PARALLEL);
+            tz[i]=z[i]+(int)round(nz*PARALLEL);
+        }
+    }
+
+    int railX(int i) {return tx[i];}
+    int railZ(int i) {return tz[i];}
+
+    int farBank(int[] wet,int i) {
+        int j=i+1;
+        while(j<last && (wet[j]!=0 || j+1<last && wet[j+1]!=0)) j++;
+        return j;
+    }
+
+    /** Translate the actual chord, including diagonal bridges. Four 32 m stations ease each
+     * approach back to the ordinary rail offset. Adjacent bridge ramps share their transition. */
+    boolean separate(int[] wet) {
+        ordinaryOffset();
+        int prior=0;
+        double ux=nx*PARALLEL,uz=nz*PARALLEL;
+        for(int i=1;i<last;) {
+            if(wet[i]==0) {i++;continue;}
+            int j=farBank(wet,i);
+            double dx=x[j]-x[i],dz=z[j]-z[i],len=hypot(dx,dz);
+            // Even a shorter diagonal crossing must keep both rail bearings outside
+            // the lower road's flyover zone. A route-wide translation loses width on a bend.
+            boolean cable=round(len)>=TrunkBridgeSpan.MIN_CABLE_LENGTH;
+            if(j<last && (cable || (dx*nz-dz*nx)*PARALLEL<len*17.5)) {
+                int offset=cable?CABLE_OFFSET:PARALLEL;
+                double vx=-dz*offset/len,vz=dx*offset/len;
+                // If two tapers overlap, interpolate directly between the two spans.
+                boolean overlap=prior>0 && i-prior<2*TAPER;
+                int start=overlap?prior:max(i-TAPER,0);
+                for(int k=max(1,start);k<i;k++) {
+                    double t=ContinentShaping.smoothstep(start,i,k);
+                    tx[k]=x[k]+(int)round(vx*t+(1-t)*(overlap?ux:nx*PARALLEL));
+                    tz[k]=z[k]+(int)round(vz*t+(1-t)*(overlap?uz:nz*PARALLEL));
+                }
+                for(int k=i;k<=j;k++) {
+                    tx[k]=x[k]+(int)round(vx);
+                    tz[k]=z[k]+(int)round(vz);
+                }
+                ux=vx;uz=vz;prior=j;
+                for(int k=j+1;k<min(j+TAPER,last);k++) {
+                    double t=ContinentShaping.smoothstep(j,min(j+TAPER,last),k);
+                    tx[k]=x[k]+(int)round(vx*(1-t)+nx*PARALLEL*t);
+                    tz[k]=z[k]+(int)round(vz*(1-t)+nz*PARALLEL*t);
+                }
+            }
+            i=j;
+        }
+        return prior!=0;
     }
 
     boolean crossings(int[] wet,int[] bottom,boolean[] openWater,WonderLayout wonders) {
         for(int i=0;i<last;) {
             if(wet[i]==0) { i++;continue; }
-            int j=i+1,level=wet[i],bed=bottom[i];
-            while(j<last && (wet[j]!=0 || j+1<last && wet[j+1]!=0)) {
-                level=max(level,wet[j]); bed=min(bed,bottom[j]); j++;
+            int j=farBank(wet,i),level=wet[i],bed=bottom[i];
+            for(int k=i+1;k<j;k++) {
+                level=max(level,wet[k]); bed=min(bed,bottom[k]);
             }
             if(i==0 || j==last) return false;
             // A bridge is straight. Reject a chord through protected rock even if the surveyed banks are clear.
@@ -35,7 +95,7 @@ final class TrunkRoute {
             for(int k=i;k<j;k++) if(openWater[k]) gorge=false;
             // Only the navigable main span needs shipping clearance. A short rail truss
             // over a stream shares its road alignment, not a deep-water approach ramp.
-            int clearance=!gorge && span>=110?65:10;
+            int clearance=!gorge && span>=TrunkBridgeSpan.MIN_CABLE_LENGTH?65:10;
             int deck=max(max(y[i],y[j]),level+clearance);
             if(deck>245) return false;
             for(int k=i;k<=j;k++) y[k]=deck;
@@ -101,7 +161,7 @@ final class TrunkRoute {
 
     boolean surveyArch(int i,int[] road,ContinentGuideBuilder.Ground survey) {
         int[] rail=new int[4];
-        for(int k=0;k<4;k++) rail[k]=survey.top(x[i+k]+(int)round(nx*18),z[i+k]+(int)round(nz*18));
+        for(int k=0;k<4;k++) rail[k]=survey.top(tx[i+k],tz[i+k]);
         int drop=min(relief(road,i),relief(rail,0));
         int deck=max(max(road[i],road[i+3]),max(rail[0],rail[3]));
         int low=min(min(road[i],road[i+3]),min(rail[0],rail[3]));
@@ -132,10 +192,7 @@ final class TrunkRoute {
         boolean rail=roads!=null;
         int[] ax=x,az=z,h=y;
         if(rail) {
-            ax=x.clone();az=z.clone();h=y.clone();
-            for(int i=1;i<last;i++) {
-                ax[i]+=(int)round(nx*18); az[i]+=(int)round(nz*18);
-            }
+            ax=tx;az=tz;h=y.clone();
             // Check actual projected pavement, including unrelated routes and diagonal approaches.
             // Raise the two endpoints together. A span is one rigid edge, never two independent ramps.
             for(int i=0;i<last;) {

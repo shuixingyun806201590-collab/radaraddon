@@ -154,30 +154,38 @@ public final class ContinentTrunkNet {
 
     double bank(int x,int z,double top) {
         TrunkSegment road=nearest(x,z,32,false),rail=nearest(x,z,32,true);
-        // The surface mesh includes elevated approaches. Only the feet touch the terrain.
-        if(rail!=null && rail.span()==null && paved(rail,x,z)) return rail.height(x,z);
-        if(road!=null && road.span()==null && paved(road,x,z)) return road.height(x,z);
+        // Keep the natural summit over covered cuts. Elevated decks still occupy the surface mesh.
+        if(paved(rail,x,z) && rail.span()==null && !covered(rail,x,z,top)) return rail.height(x,z);
+        if(paved(road,x,z) && road.span()==null && !covered(road,x,z,top)) return road.height(x,z);
         return earthwork(road,rail,x,z,top);
     }
 
     static double earthwork(TrunkSegment road,TrunkSegment rail,int x,int z,double top) {
         if(flyover(road,rail,x,z)) rail=null;
-        double a=weight(road,x,z),b=weight(rail,x,z);
-        if(a+b==0) return top;
-        double yr=a==0 ? 0 : road.height(x,z),yt=b==0 ? 0 : rail.height(x,z);
-        double blend=a==1 ? yr : b==1 ? yt : (yr*a+yt*b)/(a+b);
-        // Ease high approaches off the ground instead of building vertical walls at both abutments.
-        double rise=blend-top;
-        return top+rise*Math.max(a,b)*(1-ContinentShaping.smoothstep(5,15,rise));
+        double a=slope(road,x,z,top), b=slope(rail,x,z,top);
+        // Do not let the opposite shoulder fill a bridge opening or move the other pavement.
+        if(paved(road,x,z)) return top+a;
+        if(paved(rail,x,z)) return top+b;
+        return top+(Math.abs(a)>=Math.abs(b)?a:b);
+    }
+
+    static boolean covered(TrunkSegment s,int x,int z,double top) {
+        return s.span()==null && top-s.height(x,z)>12;
+    }
+
+    /** A metre of rise needs two metres beyond the shoulder. The deepest open cut
+     * needs 24 m and fits the 32 m column index. Taller fills taper into pier approaches. */
+    private static double slope(TrunkSegment s,int x,int z,double top) {
+        if(s==null || s.span()!=null) return 0;
+        double rise=s.height(x,z)-top;
+        if(rise < -12 || rise>=16) return 0;
+        double run=Math.max(0,Math.sqrt(s.distance2(x,z))-s.half());
+        if(rise<0) return Math.min(0,rise+run*.5);
+        return Math.max(0,Math.min(rise,16-rise)-run*.5);
     }
 
     static boolean flyover(TrunkSegment road,TrunkSegment rail,int x,int z) {
         return road!=null && rail!=null && road.distance2(x,z)<13*13 && rail.height(x,z)>=road.height(x,z)+8;
-    }
-
-    private static double weight(TrunkSegment s,int x,int z) {
-        if(s==null || s.span()!=null) return 0;
-        return 1-ContinentShaping.smoothstep(s.half()+.5,30,Math.sqrt(s.distance2(x,z)));
     }
 
     /** A bounded strategic overlay. Merge collinear runs, never merge away bridge endpoints. */

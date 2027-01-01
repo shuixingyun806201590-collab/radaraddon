@@ -34,10 +34,12 @@ public final class ContinentBridgeKit {
         if (Math.abs(along - span.nearestPier(along)) <= 4) {
             while (water + 1 < deck && !chunk.getFluidState(q.set(x, water + 1, z)).isEmpty()) water++;
         }
-        kit.draw(span, along, lateral, deck, ground, water, facing(span.x1() - span.x0(), span.z1() - span.z0()));
-        // A bank may project through the last few metres of the deck. Only trim the travel lane.
-        if (Math.abs(lateral) < span.deckHalfWidth()) {
-            for (int y = deck + 1; y <= ground && y < chunk.getMaxBuildHeight(); y++) {
+        kit.draw(span, along, lateral, deck, ground, water, facing(span.x1() - span.x0(), span.z1() - span.z0()),
+                span.kind() == H2 ? kit.stayColumn(span, along, x, z) : 0);
+        // Clear through the truss, including its open triangular side panels.
+        if (Math.abs(lateral) <= span.deckHalfWidth()) {
+            int clearance = span.rail() ? 7 : 6;
+            for (int y = deck + 1; y <= Math.min(ground,deck+clearance) && y < chunk.getMaxBuildHeight(); y++) {
                 chunk.setBlockState(q.set(x, y, z), Blocks.AIR.defaultBlockState(), false);
             }
         }
@@ -71,6 +73,12 @@ public final class ContinentBridgeKit {
 
     /** Absolute block Y values. The local deck can follow the grade of a branch line. */
     public void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing) {
+        // Branch layouts are expressed in the straightened centreline coordinate system.
+        draw(span, along, lateral, deck, ground, water, facing,
+                span.kind() == H2 ? stayColumn(span, along, along, lateral) : 0);
+    }
+
+    private void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing, long stays) {
         Arrays.fill(data, 0, used, null);
         base = Math.min(deck, ground + 1);
         low = deck + 1;
@@ -84,45 +92,52 @@ public final class ContinentBridgeKit {
         int dist = Math.abs(offset);
         int edge = span.deckHalfWidth();
 
-        // Only grounded, dry abutments may fill the full width. No dams across shallow channels.
-        if (end <= 1 && lat <= edge && water <= ground && deck - ground <= 7) fill(base, deck - 1, POLISHED);
+        if (end <= 1 && lat <= edge && span.kind() != H3 && span.kind() != R3) {
+            // Keep the passage between the bearings open on tall approaches.
+            if (water <= ground && deck - ground <= 4) fill(base, deck - 1, POLISHED);
+            else {
+                if (lat == edge - 1 || lat == edge - 2) fill(base, deck - 3, POLISHED);
+                fill(deck - 2, deck - 1, POLISHED);
+            }
+        }
         if (dist <= 4) pier(span.kind(), deck, ground, water, dist, lat);
         switch (span.kind()) {
             case H1 -> concreteBox(deck, water, offset, lat, facing);
-            case H2 -> cableBridge(span, along, deck, offset, lat, facing);
+            case H2 -> cableBridge(deck, offset, lat, facing, stays);
             case H3, R3 -> canyon(span, along, deck, end, lat, facing);
-            case R1 -> masonryArch(span, along, deck, water, lat, facing);
-            case R2 -> warren(span, along, deck, lat, facing);
+            case R1, R2 -> {
+                if (lat <= edge) {
+                    put(deck - 1, WEB);
+                    put(deck, CAP);
+                    if (lat == edge) {
+                        int step = along % 16;
+                        put(deck + 7 - Math.round(7 * Math.min(step,16-step) / 8f), CAP);
+                        put(deck + 7, CAP);
+                    }
+                }
+                return;
+            }
             default -> throw new IllegalArgumentException("Unknown bridge " + span.kind());
         }
         if (lat > edge) return;
         if (span.rail()) {
-            // Gravel always has solid backing. Leave the centre clear for Create track and slope Beziers.
-            if (lat <= 2) put(deck - 1, span.kind() == R1 ? POLISHED : STEEL);
-            if (lat < edge) put(deck, lat <= 1 ? BALLAST : CAP);
-            if (span.kind() != R2) {
-                if (lat == edge) {
-                    put(deck, span.kind() == R1 ? POLISHED : STEEL);
-                    put(deck + 1, BridgeMaterial.bars(facing));
-                }
-                int pitch = span.kind() == R1 ? 20 : 18;
-                if (along % pitch == (len % pitch) / 2) {
-                    if (lat == edge) fill(deck + 1, deck + 7, BARS);
-                    put(deck + 8, BridgeMaterial.bars(facing + 1));
-                }
-                if (lat == 0) put(deck + 7, BridgeMaterial.bars(facing));
+            put(deck - 1, STEEL);
+            put(deck, lat <= 1 ? BALLAST : CAP);
+            if (lat == edge) put(deck + 1, SLAB);
+        } else if (lat < edge) {
+            put(deck, lat == 0 && along % 7 < 3 ? WHITE : ASPHALT);
+            if (span.kind() == H2 && lat == 0 && end > 0 && along % 18 == 0) {
+                fill(deck + 1, deck + 3, POST);
+                put(deck + 4, ROD);
             }
+        } else if (span.kind() == H2) {
+            put(deck, GUARD);
+            if (along % 12 == 0) fill(deck + 1, deck + 2, POLISHED);
+            else put(deck + 1, SLAB);
         } else {
-            boolean ocean = span.kind() == H2;
-            if (lat < edge) {
-                boolean dashed = along % 7 < 3;
-                boolean stripe = ocean ? lat == 0 || (lat == 3 && dashed) : lat == 0 && dashed;
-                put(deck, stripe ? WHITE : ASPHALT);
-            } else if (!ocean || dist > 2) {
-                put(deck, POLISHED);
-                put(deck + 1, GUARD);
-                if (end > 1 && end % 12 == 0 && get(deck + 2) == null) put(deck + 2, WARM);
-            }
+            put(deck, POLISHED);
+            put(deck + 1, GUARD);
+            if (end > 1 && end % 12 == 0 && get(deck + 2) == null) put(deck + 2, WARM);
         }
     }
 
@@ -137,9 +152,10 @@ public final class ContinentBridgeKit {
         int breadth = kind == H2 ? 4 : kind == H1 ? 2 : 3;
         int bevel = Math.max(0, lat - (width - breadth));
         if (dist + bevel <= breadth) {
-            fill(base, foot - 1, STEEL);
-            put(foot, CAP);
-            if (kind != H1 && dist + bevel < breadth) put(foot + 1, STEEL);
+            BridgeMaterial toe = kind == R1 || kind == R2 ? CAP : STEEL;
+            fill(base, foot - 1, toe);
+            put(foot, kind == H2 ? STEEL : CAP);
+            if (kind != H1 && dist + bevel < breadth) put(foot + 1, toe);
         }
         int depth = deck - foot;
         switch (kind) {
@@ -153,24 +169,14 @@ public final class ContinentBridgeKit {
                 }
             }
             case H2 -> {
-                if (dist <= 3 && lat <= 7) fill(foot + 1, foot + 3, CAP);
-                if (dist <= 1 && lat >= 5 && lat <= 7) fill(foot + 3, deck - 2, STEEL);
-                if (dist <= 2 && lat >= 4 && lat <= 8) fill(deck - 6, deck - 2, CAP);
-            }
-            case R1 -> {
-                if (lat <= 2) for (int y = foot + 1; y <= deck - 9; y++) {
-                    int w = y <= foot + 3 || y >= deck - 12 ? 2 : 1;
-                    if (dist <= w) put(y, y == foot + 3 || y == deck - 11 ? POLISHED : lat == 2 ? MASONRY : TUFF);
+                if (dist <= 1) for (int y = foot + 1; y < deck; y++) {
+                    int side = 3 + Math.round(3f * (y-foot) / depth);
+                    if (lat == side || lat == side + 1) put(y, POLISHED);
                 }
             }
-            case R2 -> {
-                // The waterline nose recedes as it climbs up to the bearing.
-                if (dist <= 2) {
-                    int retreat = Math.max(0, lat - 3);
-                    int cap = deck - 2 - (int) Math.ceil(retreat * Math.max(1, depth - 2) / 3.0);
-                    fill(foot + 1, cap - 1, STEEL);
-                    if (cap >= foot + 1) put(cap, CAP);
-                }
+            case R1, R2 -> {
+                if (dist <= 1 && lat <= 1) fill(foot + 1, deck - 3, POLISHED);
+                if (dist <= 2 && lat <= (kind == R1 ? 3 : 4)) put(deck - 2, CAP);
             }
         }
     }
@@ -188,46 +194,78 @@ public final class ContinentBridgeKit {
         put(keel, dist == 0 || lat == 5 ? POLISHED : corbel(facing + (offset > 0 ? 2 : 0)));
     }
 
-    private void cableBridge(TrunkBridgeSpan span, int along, int deck, int offset, int lat, int facing) {
+    // Project only the endpoints. Rounding each inverse-transformed column separately
+    // would duplicate and omit cells on oblique spans. Reuse both tower masks per worker.
+    private static final int RADIUS = 42, SIDE = RADIUS * 2 + 1;
+    private TrunkBridgeSpan lastSpan;
+    private long[] stayMasks;
+
+    long stayColumn(TrunkBridgeSpan span, int along, int x, int z) {
+        if (Math.abs(along-span.nearestPier(along)) > RADIUS) return 0;
+        double dx = span.x1() - span.x0(), dz = span.z1() - span.z0();
+        double len = Math.hypot(dx,dz);
+        if (len < MIN_CABLE_LENGTH - .5) return 0;
+        dx /= len;
+        dz /= len;
+        if (lastSpan != span) {
+            if (stayMasks == null) stayMasks = new long[2 * SIDE * SIDE];
+            else Arrays.fill(stayMasks, 0);
+            for (int tower = 0; tower < 2; tower++) {
+                double px = span.pierAlong(tower)*dx, pz = span.pierAlong(tower)*dz;
+                for (int dir=-1; dir<=1; dir+=2) for (int side=-1; side<=1; side+=2) {
+                    for (int i=0; i<STAYS; i++) {
+                        int h=stayHeight(i), r=side*(towerSide(h)+1), arm=dir*stayArm(i);
+                        raster(tower, px-Math.round(px), pz-Math.round(pz),
+                                -r*dz, r*dx, h, arm*dx-side*6*dz, arm*dz+side*6*dx);
+                    }
+                }
+            }
+            lastSpan = span;
+        }
+        int tower = along*2 <= span.length() ? 0 : 1;
+        int u = x-span.x0()-(int)Math.round(span.pierAlong(tower)*dx);
+        int v = z-span.z0()-(int)Math.round(span.pierAlong(tower)*dz);
+        if (Math.abs(u)>RADIUS || Math.abs(v)>RADIUS) return 0;
+        return stayMasks[(tower*SIDE + u+RADIUS)*SIDE + v+RADIUS];
+    }
+
+    // Integer 3-D Bresenham raster. One thin pane per dominant-axis step.
+    private void raster(int tower,double px,double pz,double x0,double z0,int h,double x1,double z1) {
+        int x=(int)Math.round(px+x0), z=(int)Math.round(pz+z0);
+        int dx=(int)Math.round(px+x1)-x, dz=(int)Math.round(pz+z1)-z;
+        int n=Math.max(h-2,Math.max(Math.abs(dx),Math.abs(dz)));
+        for(int t=0; t<=n; t++) {
+            int u=x+Math.floorDiv(dx*t+n/2,n), v=z+Math.floorDiv(dz*t+n/2,n);
+            int y=h-((h-2)*t+n/2)/n;
+            stayMasks[(tower*SIDE + u+RADIUS)*SIDE + v+RADIUS] |= 1L << y;
+        }
+    }
+
+    private void cableBridge(int deck, int offset, int lat, int facing, long column) {
         int dist = Math.abs(offset);
-        if (lat <= 6) {
+        if (lat <= 5) {
             put(deck - 1, POLISHED);
             if (lat <= 4) {
                 if (lat == 4 || dist <= 2) put(deck - 2, GREY);
                 put(deck - BOX_DEPTH, lat < 4 ? GREY : corbel(facing + (offset > 0 ? 2 : 0)));
             }
         }
-        if (dist <= 2) {
-            // Two open A legs with a high transverse tie; the outer ribs step back above the tie.
-            for (int h = -1; h < TOWER_HEIGHT; h++) {
+        if (dist <= 1) {
+            for (int h = 0; h < TOWER_HEIGHT; h++) {
                 int side = towerSide(h);
-                if (Math.abs(lat - side) <= 1 && dist <= (h < 35 ? 2 : 1))
-                    put(deck + h, dist == 2 || lat > side ? POLISHED : GREY);
+                if (lat == side || lat == side + 1) put(deck + h, dist == 0 ? GUARD : POLISHED);
+                if ((h == 26 || h == 37) && lat < side) put(deck + h, GUARD);
             }
-            if (dist <= 1 && lat <= towerSide(35)) fill(deck + 34, deck + 35, GREY);
-            if (dist == 0 && lat == 1) put(deck + TOWER_HEIGHT, RED);
-            if (dist <= 1) return;
-        }
-        if (lat < 1 || lat > 6) return;
-        // The two fans mirror each other. Clip the exact line against a column's half-cell
-        // boundaries rather than sampling once per metre (steep inner stays would break apart).
-        int reach = span.pierAlong(0) - 1;
-        int stays = Math.max(4, Math.min(12, reach / 7));
-        for (int i = 1; i <= stays; i++) {
-            int arm = 5 + (int) Math.round((reach - 5.0) * i / stays);
-            if (dist > arm) continue;
-            int rise = 35 + 21 * i / stays;
-            int lowH = Math.max(2, (int) Math.round(2 + (rise - 2) * (arm - dist - .5) / (arm - 1)));
-            int highH = (int) Math.round(2 + (rise - 2) * (arm - dist + .5) / (arm - 1));
-            for (int h = lowH; h <= highH; h++) {
-                int side = 6 - (int) Math.round((6.0 - towerSide(rise)) * (h - 2) / (rise - 2));
-                if (side == lat && get(deck + h) == null) put(deck + h, h == lowH ? BridgeMaterial.bars(facing) : CABLE);
+            if (dist == 0 && lat == 1) {
+                put(deck + TOWER_HEIGHT - 1, GLASS);
+                put(deck + TOWER_HEIGHT, RED);
             }
         }
-    }
-
-    private static int towerSide(int h) {
-        return 7 - (int) Math.round(Math.max(0, h - 8) * 6.0 / (TOWER_HEIGHT - 9));
+        if ((column & 4) != 0) fill(deck, deck + 1, POLISHED);
+        for (; column != 0; column &= column - 1) {
+            int y = deck + Long.numberOfTrailingZeros(column);
+            if (get(y) == null) put(y, CABLE);
+        }
     }
 
     private void canyon(TrunkBridgeSpan span, int along, int deck, int end, int lat, int facing) {
@@ -241,9 +279,9 @@ public final class ContinentBridgeKit {
         }
         if (lat == 2 || lat == 3) {
             if (steel) {
-                put(rib, COPPER);
-                put(rib - 1, along % 6 == 0 ? WEATHERED : STEEL);
-                put(rib - 2, COPPER);
+                put(rib, CAP);
+                put(rib - 1, along % 6 == 0 ? BRACE : STEEL);
+                put(rib - 2, CAP);
             } else {
                 fill(rib - 1, rib, POLISHED);
                 put(rib - 2, corbel(facing + (along * 2 > len ? 0 : 2)));
@@ -255,65 +293,9 @@ public final class ContinentBridgeKit {
                 int drop = Math.max(0, deck - 2 - rib);
                 int from = Math.max(rib + 1, deck - 2 - (step + 1) * drop / 6);
                 int to = deck - 2 - step * drop / 6;
-                fill(from, to, BridgeMaterial.bars(facing));
+                fill(from, to, CAP);
             }
         }
         if (lat < 2 && end % 12 == 0) put(rib - 1, steel ? STEEL : GREY);
-    }
-
-    private void masonryArch(TrunkBridgeSpan span, int along, int deck, int water, int lat, int facing) {
-        if (lat > 3) return;
-        int len = span.length(), left = 0, right = len;
-        if (span.pierCount() > 0) {
-            int first = span.pierAlong(0), pitch = span.pierPitch();
-            int k = Math.floorDiv(along - first, pitch);
-            if (k >= 0) left = span.pierAlong(k);
-            if (k + 1 < span.pierCount()) right = span.pierAlong(k + 1);
-        }
-        int d = Math.min(along - left, right - along);
-        double radius = Math.max(1, (right - left - 3) * .5);
-        double dx = Math.min(radius, Math.abs(along - (left + right) * .5));
-        int soffit = deck - 3 - (int) Math.round(radius - Math.sqrt(radius * radius - dx * dx));
-        int bottom = Math.max(water + 2, soffit);
-        if (bottom > deck - 1) return;
-        // Recess the spandrel by one, with both the extrados and the intrados projecting.
-        // The narrow window through each pier head is real air, seen from either side.
-        for (int y = bottom; y < deck - 1; y++) {
-            if (d == 0 && along != 0 && along != len && y >= deck - 8 && y <= deck - 4) continue;
-            if (y == soffit) put(y, lat == 3 || dx < 2 ? POLISHED :
-                    corbel(facing + (along - left < right - along ? 2 : 0)));
-            else if (y == soffit + 1) put(y, MASONRY);
-            else if (y == soffit + 2) put(y, lat == 3 ? POLISHED : TUFF);
-            else if (lat <= 2) put(y, d == 1 ? POLISHED : MASONRY);
-        }
-        put(deck - 1, POLISHED);
-    }
-
-    private void warren(TrunkBridgeSpan span, int along, int deck, int lat, int facing) {
-        if (lat > 4) return;
-        int len = Math.max(1, span.length());
-        int panels = 2 * Math.max(1, (int) Math.round(len / 14.0));
-        double u = (double) along * panels / len;
-        int k = (int) Math.floor(u);
-        double ramp = (k & 1) == 0 ? u - k : 1 - (u - k);
-        int height = 1 + (int) Math.round(9 * ramp);
-        boolean joint = Math.abs(u - Math.rint(u)) <= 1.01 * panels / len;
-        boolean upper = ((int) Math.round(u) & 1) != 0;
-        boolean portal = Math.abs(u - Math.rint(u)) <= .51 * panels / len && upper;
-        if (portal) put(deck + 10, STEEL);
-        if (lat != 4) {
-            if (lat == 3 || joint) put(deck - 1, STEEL);
-            if (lat == 0) put(deck + 8, BridgeMaterial.bars(facing));
-            if (portal && lat == 0) put(deck + 9, BARS);
-            return;
-        }
-        fill(deck - 1, deck + 1, joint && !upper ? COPPER : STEEL);
-        if (along >= len / panels && len - along >= len / panels)
-            put(deck + 10, joint && upper ? COPPER : STEEL);
-        fill(deck + Math.max(2, height - 1), deck + Math.min(9, height + 1), BridgeMaterial.bars(facing));
-        if (joint) {
-            if (upper) fill(deck + 9, deck + 10, portal ? COPPER : WEATHERED);
-            else put(deck + 2, WEATHERED);
-        }
     }
 }

@@ -236,7 +236,7 @@ public final class DhGroundMaker {
 		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make((x, z) -> ground(x, z, mesh), plain, ADAPTIVE_EDGE_OFF, true, true, splits) : null;
 		if (splits.size() > SPLITS_KEPT) splits.clear();
 		if (continent.v9() && DhGroundConfig.meshAdaptive()) {
-			fine = DhGroundEnvelope.refine(plain, fine, continent.envelope(mesh));
+			fine = DhGroundEnvelope.refine(plain, fine, continent, mesh);
 		}
 		if (fine != null) {
 			ADAPTIVE_TILES.incrementAndGet();

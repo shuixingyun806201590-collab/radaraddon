@@ -6,7 +6,14 @@ package com.yourname.radaraddon.worldgen.continent;
  */
 public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int depth, int kind) {
     public static final int H1 = 1, H2 = 2, H3 = 3, R1 = 4, R2 = 5, R3 = 6;
-    public static final int TOWER_HEIGHT = 60, BOX_DEPTH = 3;
+    public static final int TOWER_HEIGHT = 40, BOX_DEPTH = 3, MIN_CABLE_LENGTH = 164;
+
+    public static final int STAYS = 7;
+    public static int stayArm(int i) { return 10 + 5 * i; }
+    public static int stayHeight(int i) { return 20 + 3 * i; }
+    public static int towerSide(int h) {
+        return 6 - (int) Math.round(Math.max(0, h - 7) * 5.0 / (TOWER_HEIGHT - 7));
+    }
 
     /** sea also covers a broad navigable channel. Deep dry cuts have priority over length alone. */
     public static int classify(boolean rail, int length, int depth, boolean sea) {
@@ -14,7 +21,7 @@ public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int dep
             if (!sea && depth >= 24 && length >= 60 && length <= 140) return R3;
             return (sea && length >= 90) || length > 120 ? R2 : R1;
         }
-        if (sea && length >= 110) return H2;
+        if (sea && length >= MIN_CABLE_LENGTH) return H2;
         return !sea && depth >= 24 && length >= 48 && length <= 120 ? H3 : H1;
     }
 
@@ -33,8 +40,7 @@ public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int dep
 
     public int deckHalfWidth() {
         return switch (kind) {
-            case H1, H3 -> 5;
-            case H2 -> 6;
+            case H1, H2, H3 -> 5;
             case R2 -> 4;
             default -> 3;
         };
@@ -43,8 +49,8 @@ public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int dep
     public int topY() {
         return deckY + switch (kind) {
             case H2 -> TOWER_HEIGHT;
-            case R2 -> 10;
-            case R1, R3 -> 8;
+            case R1, R2 -> 7;
+            case R3 -> 8;
             default -> 2;
         };
     }

@@ -65,7 +65,11 @@ public class TrunkNetworkTest {
             int n=(int)Math.ceil(Math.hypot(s.x1()-s.x0(),s.z1()-s.z0()));
             if(s.span()!=null) {
                 assertEquals(s.y0(),s.y1());
-                if(s.span().kind()==TrunkBridgeSpan.H2) assertTrue(s.y0()-3-63>=60);
+                if(s.span().kind()==TrunkBridgeSpan.H2) {
+                    assertTrue(s.y0()-3-63>=60);
+                    assertTrue(s.span().length()>=TrunkBridgeSpan.MIN_CABLE_LENGTH);
+                    for(var r:net.lines()) if(r.rail()) assertFalse(TrunkPlanner.conflicts(s,r));
+                }
             }
             for(int i=0;i<=n;i++) {
                 int u=s.x0()+(s.x1()-s.x0())*i/n,v=s.z0()+(s.z1()-s.z0())*i/n;
@@ -110,6 +114,67 @@ public class TrunkNetworkTest {
         shortRiver.emit(lines,null);
         assertEquals(TrunkBridgeSpan.H1,lines.get(1).span().kind());
         assertEquals(74,lines.get(1).y0());
+    }
+
+    @Test public void cableFanClearanceIncludesUnrelatedCrossingAndNearParallelRail() {
+        var b=new TrunkBridgeSpan(0,0,196,0,128,60,TrunkBridgeSpan.H2);
+        var road=new TrunkSegment(0,0,196,0,128,128,64,false,b);
+        var clear=new TrunkSegment(-30,26,240,26,128,128,64,true,null);
+        var tooClose=new TrunkSegment(-30,25,240,25,128,128,64,true,null);
+        var crossing=new TrunkSegment(84,-80,112,94,144,144,0,true,null);
+        assertFalse(TrunkPlanner.conflicts(road,clear));
+        assertTrue(TrunkPlanner.conflicts(road,tooClose));
+        assertTrue(TrunkPlanner.conflicts(road,crossing));
+        for(var risk:List.of(tooClose,crossing)) {
+            var lines=new ArrayList<>(List.of(road,clear,risk));
+            TrunkPlanner.protectCables(lines);
+            assertEquals(TrunkBridgeSpan.H1,lines.get(0).span().kind());
+            assertEquals(road.y0(),lines.get(0).y0());
+            assertEquals(road.station(),lines.get(0).station());
+            assertSame(risk,lines.get(2));
+        }
+    }
+
+    @Test public void obliqueChannelUsesChordNormalAndSmoothApproaches() {
+        int[] x=new int[21],z=new int[21],y=new int[21],wet=new int[20];
+        for(int i=0;i<x.length;i++) {x[i]=i*32;z[i]=Math.max(0,Math.min(6,i-7))*16;y[i]=70;}
+        Arrays.fill(wet,7,13,63);
+        var route=new TrunkRoute(0,1,x,z,y,0,1);
+        assertTrue(route.separate(wet));
+        assertEquals(18,route.railZ(3)-z[3]);
+        assertEquals(18,route.railZ(17)-z[17]);
+        for(int k=4;k<=7;k++) {
+            double dx=route.railX(k)-x[k]-route.railX(k-1)+x[k-1];
+            double dz=route.railZ(k)-z[k]-route.railZ(k-1)+z[k-1];
+            assertTrue(Math.hypot(dx,dz)<9);
+        }
+        assertTrue(route.crossings(wet,new int[20],new boolean[20],WonderLayout.forGuide(flat(ContinentTrunkNet.EMPTY))));
+        var lines=new ArrayList<TrunkSegment>();
+        route.emit(lines,null);
+        int n=lines.size();
+        route.emit(lines,new ContinentTrunkNet(lines));
+        TrunkPlanner.protectCables(lines);
+        var road=lines.get(7);
+        var rail=lines.get(7+n);
+        assertEquals(TrunkBridgeSpan.H2,road.span().kind());
+        assertEquals(TrunkBridgeSpan.R2,rail.span().kind());
+        assertEquals(36,Math.sqrt(road.distance2(rail.x0(),rail.z0())),1);
+        assertEquals(36,Math.sqrt(road.distance2(rail.x1(),rail.z1())),1);
+        assertEquals(rail.x0()-road.x0(),rail.x1()-road.x1());
+        assertEquals(rail.z0()-road.z0(),rail.z1()-road.z1());
+    }
+
+    @Test public void everyOpenCutAndFillUsesTwoHorizontalBlocksPerVerticalBlock() {
+        for(boolean rail:new boolean[]{false,true}) {
+            var s=new TrunkSegment(0,0,96,0,80,80,0,rail,null);
+            var net=new ContinentTrunkNet(List.of(s));
+            for(int side:new int[]{-1,1}) for(int step=0;step<=25;step++) {
+                int z=side*(step+s.half());
+                assertEquals(Math.max(72,80-.5*step),net.bank(35,z,72),1e-9);
+                assertEquals(Math.min(92,80+.5*step),net.bank(35,z,92),1e-9);
+                assertEquals(155,net.bank(35,z,155),1e-9);
+            }
+        }
     }
 
     @Test public void teeHeightAndRailVeto() {

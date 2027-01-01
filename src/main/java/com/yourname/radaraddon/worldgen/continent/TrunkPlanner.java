@@ -83,7 +83,39 @@ final class TrunkPlanner {
         for(TrunkRoute r:routes) r.emit(segments,null);
         ContinentTrunkNet roads=new ContinentTrunkNet(segments);
         for(TrunkRoute r:routes) r.emit(segments,roads);
+        protectCables(segments);
         return new ContinentTrunkNet(segments);
+    }
+
+    /** Exact 2D clearance after projecting every route, including rails of unrelated corridors. */
+    static void protectCables(List<TrunkSegment> lines) {
+        for(int i=0;i<lines.size();i++) {
+            TrunkSegment s=lines.get(i);
+            TrunkBridgeSpan span=s.span();
+            if(span==null || span.kind()!=TrunkBridgeSpan.H2) continue;
+            boolean safe=span.length()>=TrunkBridgeSpan.MIN_CABLE_LENGTH;
+            for(int k=0;safe && k<lines.size();k++) {
+                TrunkSegment r=lines.get(k);
+                if(r.rail() && conflicts(s,r)) safe=false;
+            }
+            if(safe) continue;
+            // Keep the existing grade, navigation clearance and approaches. Only the superstructure changes.
+            TrunkBridgeSpan plain=new TrunkBridgeSpan(s.x0(),s.z0(),s.x1(),s.z1(),s.y0(),span.depth(),TrunkBridgeSpan.H1);
+            lines.set(i,new TrunkSegment(s.x0(),s.z0(),s.x1(),s.z1(),s.y0(),s.y1(),s.station(),false,plain));
+        }
+    }
+
+    private static double side(TrunkSegment a,int x,int z) {
+        return (double)(a.x1()-a.x0())*(z-a.z0())-(double)(a.z1()-a.z0())*(x-a.x0());
+    }
+
+    static boolean conflicts(TrunkSegment a,TrunkSegment b) {
+        final int gap=26;
+        if(max(a.x0(),a.x1())+gap<=min(b.x0(),b.x1()) || min(a.x0(),a.x1())-gap>=max(b.x0(),b.x1())
+            || max(a.z0(),a.z1())+gap<=min(b.z0(),b.z1()) || min(a.z0(),a.z1())-gap>=max(b.z0(),b.z1())) return false;
+        if(a.distance2(b.x0(),b.z0())<gap*gap || a.distance2(b.x1(),b.z1())<gap*gap
+            || b.distance2(a.x0(),a.z0())<gap*gap || b.distance2(a.x1(),a.z1())<gap*gap) return true;
+        return side(a,b.x0(),b.z0())*side(a,b.x1(),b.z1())<0 && side(b,a.x0(),a.z0())*side(b,a.x1(),a.z1())<0;
     }
 
     private static void join(int[] group,int a,int b) {
@@ -133,25 +165,45 @@ final class TrunkPlanner {
         boolean[] openWater=new boolean[steps];
         for(int i=0;i<=steps;i++) {
             y[i]=land(x[i],z[i]);
-            if(i==steps) break;
-            bottom[i]=y[i];
-            // Check both rights of way, including narrow streams that fall between two grid points.
-            for(int j=0;j<=8;j++) for(int lane=0;lane<=1;lane++) {
-                int u=x[i]+(int)round((x[i+1]-x[i])*j/8.+nx*18*lane);
-                int v=z[i]+(int)round((z[i+1]-z[i])*j/8.+nz*18*lane);
-                if(g.coast(u,v)<5) {openWater[i]=true;wet[i]=max(63,wet[i]);bottom[i]=min(40,bottom[i]);}
-                if(g.nearWater(u,v) && g.water(u,v,water) && water[0]<7) {
-                    openWater[i]|=water[5]!=1;
-                    wet[i]=max(wet[i],(int)water[2]);
-                    bottom[i]=min(bottom[i],(int)floor(water[1]));
-                }
-            }
+            if(i<steps) bottom[i]=y[i];
         }
         TrunkRoute route=new TrunkRoute(a,b,x,z,y,nx,nz);
+        surveyWater(route,x,z,wet,bottom,openWater,false);
+        // A displaced rail can move a bank. Only extend the wet mask, so even an oblique
+        // channel converges in at most one pass per additional station.
+        while(route.separate(wet) && surveyWater(route,x,z,wet,bottom,openWater,true)) {
+            if(wet[0]!=0 || wet[steps-1]!=0) return false;
+        }
         if(!route.crossings(wet,bottom,openWater,wonders)) return false;
         if(survey!=null) route.markDry(g,wet);
         routes.add(route);
         return true;
+    }
+
+    private boolean surveyWater(TrunkRoute route,int[] x,int[] z,int[] wet,int[] bottom,boolean[] open,boolean chords) {
+        boolean extended=false;
+        for(int i=0;i<wet.length;) {
+            int j=chords && wet[i]!=0?route.farBank(wet,i):i+1;
+            for(int lane=0;lane<2;lane++) {
+                int x0=lane==0?x[i]:route.railX(i),z0=lane==0?z[i]:route.railZ(i);
+                int dx=(lane==0?x[j]:route.railX(j))-x0,dz=(lane==0?z[j]:route.railZ(j))-z0;
+                int n=(j-i)*8;
+                for(int k=0;k<=n;k++) {
+                    int at=min(i+k/8,j-1);
+                    int u=x0+(int)round(dx*k/(double)n),v=z0+(int)round(dz*k/(double)n);
+                    boolean dry=wet[at]==0;
+                    if(g.coast(u,v)<5) {open[at]=true;wet[at]=max(63,wet[at]);bottom[at]=min(40,bottom[at]);}
+                    if(g.nearWater(u,v) && g.water(u,v,water) && water[0]<7) {
+                        open[at]|=water[5]!=1;
+                        wet[at]=max(wet[at],(int)water[2]);
+                        bottom[at]=min(bottom[at],(int)floor(water[1]));
+                    }
+                    extended|=dry && wet[at]!=0;
+                }
+            }
+            i=j;
+        }
+        return extended;
     }
 
     private void surveyCuts() {

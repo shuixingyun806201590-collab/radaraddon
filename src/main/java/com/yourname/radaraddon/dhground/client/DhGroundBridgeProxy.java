@@ -11,7 +11,8 @@ import static com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan.*;
  */
 final class DhGroundBridgeProxy {
     static final int MAX_QUADS = 75;
-    private static final int STONE = 0xa99e87, CONCRETE = 0xbbb9b2, STEEL = 0x525960;
+    private static final int CONCRETE = 0xbbb9b2, STEEL = 0x525960;
+    private static final int CABLE = 0xdbdcda, RED = 0xdf4239;
     private final DhGroundProxyGeometry page;
     private TrunkBridgeSpan span;
     private int length, deck, half, base;
@@ -57,17 +58,18 @@ final class DhGroundBridgeProxy {
         half = s.deckHalfWidth();
         quads = 0;
         page.reserve(s.x0(), s.z0(), s.x1(), s.z1(), s.halfWidth() + 8);
-        line(0, deck, 0, length, deck, 0, 202 + half*2, s.rail() ? 0x686157 : 0x373a3d);
+        boolean trussed = s.kind() == R1 || s.kind() == R2;
+        line(0, deck, 0, length, deck, 0, 202 + half*2, trussed ? STEEL : s.rail() ? 0x686157 : 0x373a3d);
         for (int side = -1; side <= 1; side += 2) {
             beam(0, deck-1, side*half, length, deck-1, side*half, 2.3, s.rail() ? STEEL : 0x908f8d);
+            if (s.kind() == H2 || trussed) continue;
             int offset = side * (s.rail() ? 1 : half);
-            beam(0, deck+.28, offset, length, deck+.28, offset, .62, s.rail() ? 0xb6ada2 : CONCRETE);
+            beam(0, deck+.28, offset, length, deck+.28, offset, .62, s.kind() == R3 ? 0xb6ada2 : CONCRETE);
         }
         switch (s.kind()) {
             case H2 -> stays();
             case H3, R3 -> ribs();
-            case R1 -> arcade();
-            case R2 -> truss();
+            case R1, R2 -> truss();
             default -> piers(30);
         }
         return quads;
@@ -85,24 +87,25 @@ final class DhGroundBridgeProxy {
     }
 
     private void stays() {
-        int top = span.topY();
+        // Block coordinates, not the top face of the deck. With all seven stays,
+        // 3 deck strips + 2 towers * (8 structure + 28 stays) = 75 strips.
+        int road = span.deckY(), top = span.topY();
         for (int tower = 0; tower < 2; tower++) {
             int x = span.pierAlong(tower);
-            pier(x, CONCRETE);
             for (int side = -1; side <= 1; side += 2) {
-                beam(x, deck-4, side*7, x, top, side, 3.0, CONCRETE);
-                beam(x, base, side*7, x, deck-4, side*7, 3.5, 0x969795);
+                int foot = side * towerSide(0);
+                beam(x, base, side*3, x, road, foot, 3.0, CONCRETE);
+                beam(x, road, foot, x, top-1, side, 2.0, CONCRETE);
+                beam(x, top-1, side, x, top, side, 1.0, RED);
                 for (int dir = -1; dir <= 1; dir += 2) {
-                    int run = Math.min(length/4 - 2, dir < 0 ? x : length - x);
-                    int count = spacing == 1 ? 6 : spacing == 2 ? 4 : 3;
-                    for (int k = 1; k <= count; k++) {
-                        int y = deck + 32 + 24*k/count;
-                        beam(x, y, side*2, x + dir*run*k/count, deck+.5, side*6, .53, 0xd5cfc2);
+                    for (int i = 0; i < STAYS; i += spacing) {
+                        int h = stayHeight(i);
+                        beam(x, road+h, side*towerSide(h), x+dir*stayArm(i), road+2, side*6, .25, CABLE);
                     }
                 }
             }
-            beam(x, top-9, -3, x, top-9, 3, 2, CONCRETE);
-            beam(x, top, -1, x, top, 1, 1.25, 0xc34835);
+            beam(x, road+26, -towerSide(26), x, road+26, towerSide(26), 1.5, CONCRETE);
+            beam(x, road+37, -towerSide(37), x, road+37, towerSide(37), 1.5, CONCRETE);
         }
     }
 
@@ -119,35 +122,23 @@ final class DhGroundBridgeProxy {
         }
     }
 
-    private void arcade() {
-        int start = 0, piers = Math.min(7, span.pierCount());
-        for (int i = 0; i <= piers; i++) {
-            int end = i < piers ? span.pierAlong(i) : length;
-            if (i < piers) pier(end, STONE);
-            int parts = Math.min(7, (MAX_QUADS - 5 - 2*piers)/(piers+1));
-            double radius = Math.min(10.0, (end-start)*.5);
-            double x = start, y = deck - 2 - radius;
-            for (int k = 1; k <= parts; k++) {
-                double angle = k * Math.PI / parts;
-                double nx = start + (end-start)*.5*(1-Math.cos(angle));
-                double ny = deck - 2 - radius*(1-Math.sin(angle));
-                beam(x, y, 0, nx, ny, 0, 3.0, STONE);
-                x = nx; y = ny;
-            }
-            start = end;
-        }
-    }
-
     private void truss() {
-        piers(10);
-        int pitch = 7*spacing;
-        int panels = Math.min((MAX_QUADS-quads-2)/2, Math.max(4, (length+pitch/2)/pitch));
+        // Keep 8 m joints on the block grid. Only exceptionally long spans need
+        // a coarser multiple to keep both sides in the same fixed-size page.
+        int pairs = (MAX_QUADS-quads-2)/2;
+        int limit = pairs - Math.min(4, span.pierCount());
+        int pitch = 8 * Math.max(spacing, 1+(length-1)/(8*limit));
+        piers(Math.min(10, pairs - (length+pitch-1)/pitch));
+        int top = span.topY(), bottom = span.deckY();
         for (int side = -1; side <= 1; side += 2) {
             int r = side*half;
-            beam(0, deck+9, r, length, deck+9, r, 1.55, STEEL);
-            for (int k = 0; k < panels; k++) {
-                int a = length*k/panels, b = length*(k+1)/panels;
-                beam(a, deck + (k%2)*9, r, b, deck + (1-k%2)*9, r, 1.25, STEEL);
+            beam(0, top, r, length, top, r, 1.0, STEEL);
+            for (int a = 0; a < length; a += pitch) {
+                boolean down = (a/pitch & 1) == 0;
+                int b = Math.min(length, a+pitch);
+                int step = down ? b-a : pitch-(b-a);
+                int end = top - Math.round((top-bottom) * step / (float)pitch);
+                beam(a, down ? top : bottom, r, b, end, r, 1.0, STEEL);
             }
         }
     }

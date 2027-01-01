@@ -22,7 +22,7 @@ final class RoadBridgeLayout {
                 if (line.kind[j] != RoadKind.BRIDGE) { j++; continue; }
                 int next = j;
                 while (next < end && line.kind[next + 1] == RoadKind.BRIDGE) next++;
-                if (Math.hypot(line.x[next] - line.x[j], line.z[next] - line.z[j]) >= 110) {
+                if (Math.hypot(line.x[next] - line.x[j], line.z[next] - line.z[j]) >= TrunkBridgeSpan.MIN_CABLE_LENGTH) {
                     run(line, start, j - 1, false);
                     run(line, j, next, true);
                     start = next + 1;
