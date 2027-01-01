@@ -1,0 +1,107 @@
+package com.yourname.radaraddon.client.radio;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.init.ModSounds;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.Locale;
+import java.util.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** 仅客户端本地通联。两类电台取各自最近点，轮流占用一条语音通道。 */
+@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
+public final class RadioBlockAmbientAudio {
+    private static final SoundEvent[] CLIPS = new SoundEvent[RadioAmbientProgram.CLIPS];
+    static {
+        for (int i = 0; i < CLIPS.length; i++) {
+            String id = String.format(Locale.ROOT, "radio_ambient.contact_%02d", i + 1);
+            CLIPS[i] = SoundEvent.createVariableRangeEvent(new ResourceLocation(RadarAddonMod.MOD_ID, id));
+        }
+    }
+
+    private static final int OPEN = 0, SPEECH = 1, CLOSE = 2;
+    private static final RadioAmbientSources SOURCES = new RadioAmbientSources();
+    private static ClientLevel level;
+    private static RadioAmbientProgram program;
+    private static RadioAmbientSound current;
+    private static int quiet, scanDelay, phase, age;
+    private static boolean hall, preferHall;
+
+    private RadioBlockAmbientAudio() {}
+
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        clear(Minecraft.getInstance());
+    }
+
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        var mc = Minecraft.getInstance();
+        if (mc.level != level || mc.player == null) {
+            if (level != null) clear(mc);
+            if (mc.player == null || !VsPhysics.isLiveLevel(mc.level)) return;
+            level = mc.level;
+            program = new RadioAmbientProgram(new Random());
+        }
+        if (level == null || mc.isPaused() || !mc.gameRenderer.getMainCamera().isInitialized()) return;
+        if (quiet > 0 && --quiet > 0) return;
+        if (--scanDelay <= 0) {
+            scanDelay = 10;
+            SOURCES.scan(level, mc.gameRenderer.getMainCamera().getPosition());
+            if (current != null && !current.selected(SOURCES)) {
+                finish(mc);
+                return;
+            }
+        }
+        if (current == null) {
+            if (!SOURCES.found(false) && !SOURCES.found(true)) return;
+            hall = SOURCES.found(true) && (preferHall || !SOURCES.found(false));
+            preferHall = !hall;
+            play(mc, OPEN, ModSounds.RADIO_PTT_ON.get());
+            return;
+        }
+        if (current.interrupted) {
+            finish(mc);
+            return;
+        }
+        // 原版会延迟释放短音轨，开键录音只有 0.28 秒。
+        if (mc.getSoundManager().isActive(current) && (phase != OPEN || ++age < 7)) return;
+        if (phase == OPEN) {
+            mc.getSoundManager().stop(current);
+            play(mc, SPEECH, CLIPS[program.take()]);
+        } else if (phase == SPEECH) {
+            play(mc, CLOSE, ModSounds.RADIO_PTT_OFF.get());
+        } else {
+            finish(mc);
+        }
+    }
+
+    private static void play(Minecraft mc, int next, SoundEvent sound) {
+        phase = next;
+        age = 0;
+        current = new RadioAmbientSound(level, SOURCES, hall, phase != SPEECH, sound);
+        if (!current.isStopped()) mc.getSoundManager().play(current);
+    }
+
+    private static void finish(Minecraft mc) {
+        if (current != null) mc.getSoundManager().stop(current);
+        current = null;
+        scanDelay = 0;
+        quiet = program.pauseTicks();
+    }
+
+    private static void clear(Minecraft mc) {
+        if (current != null) mc.getSoundManager().stop(current);
+        current = null;
+        level = null;
+        program = null;
+        quiet = scanDelay = 0;
+        preferHall = false;
+    }
+}

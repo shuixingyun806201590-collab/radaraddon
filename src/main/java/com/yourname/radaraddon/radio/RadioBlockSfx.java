@@ -88,10 +88,7 @@ public final class RadioBlockSfx {
                 14.0, 1.0f, "tune:" + display.asLong(), 100);
     }
 
-    /**
-     * 军用/民用对讲机风格：按下开机咔嗒，松开 Roger beep。
-     * 素材来自 BigSoundBank CC0（Midland G7 start + 短 beep）。
-     */
+    /** 与电台环境通话共用同一组按下和松开声。 */
     public static void playPtt(ServerLevel level, BlockPos display, boolean on) {
         String key = "ptt:" + display.asLong() + ":" + on;
         playNearBlock(level, display,

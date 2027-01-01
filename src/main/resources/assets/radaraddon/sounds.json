@@ -550,6 +550,26 @@
     ],
     "subtitle": "subtitles.radaraddon.radio_tune"
   },
+  "radio_ambient.contact_01": {"sounds": [{"name": "radaraddon:radio_ambient/contact_01", "attenuation_distance": 16}]},
+  "radio_ambient.contact_02": {"sounds": [{"name": "radaraddon:radio_ambient/contact_02", "attenuation_distance": 16}]},
+  "radio_ambient.contact_03": {"sounds": [{"name": "radaraddon:radio_ambient/contact_03", "attenuation_distance": 16}]},
+  "radio_ambient.contact_04": {"sounds": [{"name": "radaraddon:radio_ambient/contact_04", "attenuation_distance": 16}]},
+  "radio_ambient.contact_05": {"sounds": [{"name": "radaraddon:radio_ambient/contact_05", "attenuation_distance": 16}]},
+  "radio_ambient.contact_06": {"sounds": [{"name": "radaraddon:radio_ambient/contact_06", "attenuation_distance": 16}]},
+  "radio_ambient.contact_07": {"sounds": [{"name": "radaraddon:radio_ambient/contact_07", "attenuation_distance": 16}]},
+  "radio_ambient.contact_08": {"sounds": [{"name": "radaraddon:radio_ambient/contact_08", "attenuation_distance": 16}]},
+  "radio_ambient.contact_09": {"sounds": [{"name": "radaraddon:radio_ambient/contact_09", "attenuation_distance": 16}]},
+  "radio_ambient.contact_10": {"sounds": [{"name": "radaraddon:radio_ambient/contact_10", "attenuation_distance": 16}]},
+  "radio_ambient.contact_11": {"sounds": [{"name": "radaraddon:radio_ambient/contact_11", "attenuation_distance": 16}]},
+  "radio_ambient.contact_12": {"sounds": [{"name": "radaraddon:radio_ambient/contact_12", "attenuation_distance": 16}]},
+  "radio_ambient.contact_13": {"sounds": [{"name": "radaraddon:radio_ambient/contact_13", "attenuation_distance": 16}]},
+  "radio_ambient.contact_14": {"sounds": [{"name": "radaraddon:radio_ambient/contact_14", "attenuation_distance": 16}]},
+  "radio_ambient.contact_15": {"sounds": [{"name": "radaraddon:radio_ambient/contact_15", "attenuation_distance": 16}]},
+  "radio_ambient.contact_16": {"sounds": [{"name": "radaraddon:radio_ambient/contact_16", "attenuation_distance": 16}]},
+  "radio_ambient.contact_17": {"sounds": [{"name": "radaraddon:radio_ambient/contact_17", "attenuation_distance": 16}]},
+  "radio_ambient.contact_18": {"sounds": [{"name": "radaraddon:radio_ambient/contact_18", "attenuation_distance": 16}]},
+  "radio_ambient.contact_19": {"sounds": [{"name": "radaraddon:radio_ambient/contact_19", "attenuation_distance": 16}]},
+  "radio_ambient.contact_20": {"sounds": [{"name": "radaraddon:radio_ambient/contact_20", "attenuation_distance": 16}]},
   "radio_ptt_on": {
     "sounds": [
       {
