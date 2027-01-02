@@ -17,9 +17,15 @@ public final class DualTurretFeed extends ItemStackHandler {
     private final Item loose, box, grenade;
     private final IntConsumer changed;
     private int belt;
+    private final boolean grenadesOnly;
 
     public DualTurretFeed(Item loose, Item box, Item grenade, IntConsumer changed) {
-        super(2);
+        this(loose, box, grenade, changed, false);
+    }
+
+    DualTurretFeed(Item loose, Item box, Item grenade, IntConsumer changed, boolean grenadesOnly) {
+        super(grenadesOnly ? 1 : 2);
+        this.grenadesOnly = grenadesOnly;
         this.loose = loose;
         this.box = box;
         this.grenade = grenade;
@@ -35,9 +41,13 @@ public final class DualTurretFeed extends ItemStackHandler {
         return type == CannonAmmo.HEI && !shift ? GL : MG;
     }
 
+    private boolean permits(int index, CannonAmmo type) {
+        return grenadesOnly ? index == 0 && accepts(GL, type) : accepts(index, type);
+    }
+
     private int space(int index, ItemStack offer) {
         if (offer.isEmpty() || offer.getCount() != 1 || !(offer.getItem() instanceof CannonSupplyItem supply)
-                || !accepts(index, supply.type) || (index == MG && belt > 0)) return 0;
+                || !permits(index, supply.type) || (index == MG && belt > 0)) return 0;
         ItemStack old = getStackInSlot(index);
         if (old.isEmpty()) return AircraftCannonRules.CAPACITY;
         return old.is(offer.getItem()) ? AircraftCannonRules.CAPACITY - CannonSupplyItem.rounds(old) : 0;
@@ -47,6 +57,7 @@ public final class DualTurretFeed extends ItemStackHandler {
         if (!(s.getItem() instanceof CannonSupplyItem)) return -1;
         int n = CannonSupplyItem.rounds(s);
         if (n == 0) return -1;
+        if (grenadesOnly) return space(0, s) >= n ? 0 : -1;
         if (space(GL, s) >= n) return GL;
         return space(MG, s) >= n ? MG : -1;
     }
@@ -84,7 +95,8 @@ public final class DualTurretFeed extends ItemStackHandler {
         if (index == MG && belt > 0) return true;
         ItemStack stack = getStackInSlot(index);
         if (stack.getItem() instanceof CannonSupplyItem supply)
-            return accepts(index, supply.type) && CannonSupplyItem.rounds(stack) > 0;
+            return permits(index, supply.type) && CannonSupplyItem.rounds(stack) > 0;
+        if (grenadesOnly) return false;
         return index == GL ? stack.is(grenade) : stack.is(loose) || (stack.is(box) && !stack.isDamaged());
     }
 
@@ -119,8 +131,8 @@ public final class DualTurretFeed extends ItemStackHandler {
 
     @Override public void deserializeNBT(CompoundTag tag) {
         CompoundTag safe = tag.copy();
-        safe.putInt("Size", 2);
+        safe.putInt("Size", grenadesOnly ? 1 : 2);
         super.deserializeNBT(safe);
-        belt = Math.max(0, Math.min(BreadHmgRules.BELT - 1, tag.getInt("ammo")));
+        belt = grenadesOnly ? 0 : Math.max(0, Math.min(BreadHmgRules.BELT - 1, tag.getInt("ammo")));
     }
 }

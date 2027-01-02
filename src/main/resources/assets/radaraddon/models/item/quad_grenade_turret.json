@@ -1,0 +1,124 @@
+{
+  "parent": "radaraddon:custom/quad_grenade_turret",
+  "display": {
+    "gui": {
+      "rotation": [
+        25,
+        135,
+        0
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ],
+      "translation": [
+        0.4,
+        0.36,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        15,
+        135,
+        0
+      ],
+      "scale": [
+        0.41978,
+        0.41978,
+        0.41978
+      ],
+      "translation": [
+        0,
+        0.30284,
+        0.0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        135,
+        0
+      ],
+      "scale": [
+        0.21138,
+        0.21138,
+        0.21138
+      ],
+      "translation": [
+        0,
+        1.91968,
+        0.0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        12,
+        52,
+        0
+      ],
+      "scale": [
+        0.29455,
+        0.29455,
+        0.29455
+      ],
+      "translation": [
+        0,
+        -0.66427,
+        -1.7
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        64,
+        46,
+        0
+      ],
+      "scale": [
+        0.23517,
+        0.23517,
+        0.23517
+      ],
+      "translation": [
+        0,
+        2.41343,
+        0.0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        12,
+        52,
+        0
+      ],
+      "scale": [
+        0.29455,
+        0.29455,
+        0.29455
+      ],
+      "translation": [
+        0,
+        -0.66427,
+        -1.7
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        64,
+        46,
+        0
+      ],
+      "scale": [
+        0.23517,
+        0.23517,
+        0.23517
+      ],
+      "translation": [
+        0,
+        2.41343,
+        0.0
+      ]
+    }
+  }
+}

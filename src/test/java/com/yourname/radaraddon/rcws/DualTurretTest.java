@@ -184,4 +184,115 @@ public class DualTurretTest {
             } finally { b.release(); }
         }
     }
+
+    private static DualTurretFeed quadFeed() {
+        return new DualTurretFeed(Items.ARROW, Items.CHEST, Items.SNOWBALL, i -> {}, true);
+    }
+
+    @Test public void quadGrenadesOnly() throws Exception {
+        var state = turretState();
+        set(DualTurretBlock.class, state.getBlock(), "quad", true);
+        assertTrue(new DualTurretArmType().canCreatePoint(null, BlockPos.ZERO, state));
+        var f = quadFeed();
+        assertEquals(1, f.getSlots());
+        for (var type : CannonAmmo.values()) {
+            var offer = box(type);
+            boolean hei = type == CannonAmmo.HEI;
+            assertEquals(hei ? 0 : -1, f.slot(offer));
+            assertEquals(hei, f.insertItem(0, offer, true).isEmpty());
+            assertFalse(f.ready(0));
+            if (!hei) {
+                assertSame(offer, f.insertItem(0, offer, false));
+                assertEquals(0, f.refill(0, offer));
+            }
+        }
+        assertEquals(-1, f.slot(new ItemStack(Items.SNOWBALL)));
+        var full = box(CannonAmmo.HEI);
+        // Synthetic supplies cannot be copied by the frozen offline registry.
+        assertTrue(f.insertItem(0, full, true).isEmpty());
+        f.setStackInSlot(0, full);
+        assertEquals(-1, f.slot(full));
+        f.consume(0);
+        assertEquals(249, CannonSupplyItem.rounds(f.getStackInSlot(0)));
+        assertSame(full, f.insertItem(0, full, false));
+        var partial = box(CannonAmmo.HEI);
+        set(ItemStack.class, partial, "item", full.getItem());
+        set(ItemStack.class, partial, "delegate", Holder.Reference.createIntrusive(
+                BuiltInRegistries.ITEM.holderOwner(), full.getItem()));
+        partial.getOrCreateTag().putInt("ammo", 1);
+        assertTrue(f.insertItem(0, partial, true).isEmpty());
+        assertEquals(249, CannonSupplyItem.rounds(f.getStackInSlot(0)));
+    }
+
+    @Test public void quadSequenceCooldownAndReload() throws Exception {
+        var f = quadFeed();
+        var stack = box(CannonAmmo.HEI);
+        stack.getOrCreateTag().putInt("ammo", 8);
+        f.setStackInSlot(0, stack);
+        var q = new QuadTurretCycle();
+        assertFalse(q.tick(0, f, i -> true));
+        assertFalse(q.tick(15, f, i -> false));
+        int count = 0;
+        for (int tick = 0; tick < 55; tick++) {
+            int next = count % 4;
+            boolean fired = q.tick(1 + tick % 15, f, barrel -> {
+                assertEquals(next, barrel);
+                return true;
+            });
+            assertEquals(tick < 40 && tick % 5 == 0, fired);
+            if (fired) count++;
+            if (tick == 11) {
+                var tag = new net.minecraft.nbt.CompoundTag();
+                q.save(tag);
+                q = new QuadTurretCycle();
+                q.load(tag);
+            }
+        }
+        assertEquals(8, count);
+        assertTrue(f.getStackInSlot(0).isEmpty());
+        q.kick(2);
+        assertTrue(q.recoil(2, 0) > 0);
+        assertEquals(0, q.recoil(1, 0), 0);
+        for (int t=0; t<5; t++) q.advance();
+        assertEquals(0, q.recoil(2, 0), 0);
+    }
+
+    @Test public void quadArcAndFourMuzzles() {
+        var spec = RcwsBallistics.QUAD_GL;
+        var dir = DualTurretEntity.axis(0, -QuadTurretCycle.ELEVATION);
+        Vec3 center = new Vec3(.5, QuadTurretCycle.PIVOT_Y, QuadTurretCycle.PIVOT_Z);
+        for (int i = 0; i < 4; i++) {
+            var a = DualTurretEntity.quadMuzzle(BlockPos.ZERO, 0, i).subtract(center).scale(16);
+            assertEquals(i % 2 == 0 ? 1.75 : -1.75, a.x, 1e-6);
+            assertEquals(7.47, a.dot(dir), 1e-6);
+            assertEquals(i < 2 ? 1.29 : -1.29, a.dot(DualTurretEntity.axis(0, -145)), 1e-6);
+            var b = DualTurretEntity.quadMuzzle(BlockPos.ZERO, 90, i);
+            assertEquals(.5 + a.x / 16, b.z, 1e-6);
+            byte code = (byte)(RcwsRound.QUAD_FIRST+i);
+            var buf = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                RcwsShotPacket.encode(new RcwsShotPacket(1, code, Vec3.ZERO, 0,39,-28,11,123), buf);
+                var p = RcwsShotPacket.decode(buf);
+                assertEquals(123, p.source);
+                assertEquals(i, p.weapon-RcwsRound.QUAD_FIRST);
+                assertSame(spec, RcwsRound.spec(p.weapon));
+                assertTrue(RcwsRound.grenade(p.weapon));
+                assertEquals(0, buf.readableBytes());
+            } finally { buf.release(); }
+        }
+        var pos = RcwsBallistics.Vec3d.ZERO;
+        var vel = new RcwsBallistics.Vec3d(0,dir.y,dir.z).scale(spec.speedMps());
+        double traveled = 0, peak = 0;
+        for (int i=0; i<spec.lifeTicks(); i++) {
+            var s = RcwsBallistics.advance(pos,vel,spec,traveled);
+            assertFalse(s.expired());
+            pos=s.pos();
+            vel=s.vel();
+            traveled=s.traveled();
+            peak=Math.max(peak,pos.y());
+            if (pos.y() <= 0) break;
+        }
+        assertTrue(pos.y() <= 0 && peak > 52 && peak < 56);
+        assertTrue(-pos.z() > 150 && -pos.z() < 158);
+    }
 }

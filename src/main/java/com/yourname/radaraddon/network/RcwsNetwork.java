@@ -12,7 +12,7 @@ public final class RcwsNetwork {
 
     /** 3: RcwsActionPacket ops 8-11 (world aim / stabiliser / lock offset, server-owned aim); op 0 retired. */
     // 4: exact moving-station menu identity and direct operation of the legacy green station.
-    private static final String PROTOCOL = "5";
+    private static final String PROTOCOL = "6";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "rcws"),

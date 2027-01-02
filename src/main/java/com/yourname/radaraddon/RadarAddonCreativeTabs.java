@@ -82,7 +82,7 @@ public final class RadarAddonCreativeTabs {
 				RadarAddonMod.AMMO_MAGAZINE_ITEM, RadarAddonMod.MISSILE_FUELER_ITEM,
 				RadarAddonMod.CANNON_TURRET_ITEM, RadarAddonMod.MG_RCWS_ITEM,
 				RadarAddonMod.HEAVY_RCWS_ITEM, RadarAddonMod.HEAVY_RCWS_BARREL_ITEM,
-				RadarAddonMod.DUAL_TURRET_ITEM, RadarAddonMod.TURRET_FRAGMENT,
+				RadarAddonMod.DUAL_TURRET_ITEM, RadarAddonMod.QUAD_TURRET_ITEM, RadarAddonMod.TURRET_FRAGMENT,
 				RadarAddonMod.SHIP_RECYCLE_BIN_ITEM,
 				RadarAddonMod.COMPANY_HALL_ITEM, RadarAddonMod.INDUSTRY_GATE_ITEM,
 				RadarAddonMod.ENGINE_TELEGRAPH_ITEM, RadarAddonMod.STEERING_GEAR_ITEM, RadarAddonMod.HOVER_YAW_ITEM,

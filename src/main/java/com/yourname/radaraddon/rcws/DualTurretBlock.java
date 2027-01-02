@@ -23,8 +23,13 @@ public final class DualTurretBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     private static final VoxelShape SHAPE = box(0, 0, 0, 16, 14, 16);
 
-    public DualTurretBlock() {
+    final boolean quad;
+
+    public DualTurretBlock() { this(false); }
+
+    public DualTurretBlock(boolean quad) {
         super(Properties.of().strength(4, 8).sound(SoundType.METAL).noOcclusion());
+        this.quad = quad;
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
@@ -39,7 +44,7 @@ public final class DualTurretBlock extends BaseEntityBlock {
     @Override public RenderShape getRenderShape(BlockState s) { return RenderShape.ENTITYBLOCK_ANIMATED; }
     @Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) { return new DualTurretEntity(p, s); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level w, BlockState s, BlockEntityType<T> type) {
-        return createTickerHelper(type, RadarAddonMod.DUAL_TURRET_BE.get(), DualTurretEntity::tick);
+        return createTickerHelper(type, quad ? RadarAddonMod.QUAD_TURRET_BE.get() : RadarAddonMod.DUAL_TURRET_BE.get(), DualTurretEntity::tick);
     }
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                           InteractionHand hand, BlockHitResult hit) {

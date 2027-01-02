@@ -2015,6 +2015,13 @@ public class RadarAddonMod {
       "amphibious_dual_turret", com.yourname.radaraddon.rcws.DualTurretBlock::new);
    public static final RegistryObject<Item> DUAL_TURRET_ITEM = ITEMS.register(
       "amphibious_dual_turret", () -> new BlockItem(DUAL_TURRET.get(), new Item.Properties()));
+   public static final RegistryObject<net.minecraft.world.level.block.Block> QUAD_TURRET = BLOCKS.register(
+      "quad_grenade_turret", () -> new com.yourname.radaraddon.rcws.DualTurretBlock(true));
+   public static final RegistryObject<Item> QUAD_TURRET_ITEM = ITEMS.register(
+      "quad_grenade_turret", () -> new BlockItem(QUAD_TURRET.get(), new Item.Properties()));
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.rcws.DualTurretEntity>> QUAD_TURRET_BE =
+      BLOCK_ENTITIES.register("quad_grenade_turret", () -> BlockEntityType.Builder.of(
+         com.yourname.radaraddon.rcws.DualTurretEntity::new, QUAD_TURRET.get()).build(null));
    public static final RegistryObject<Item> TURRET_FRAGMENT = ITEMS.register(
       "turret_fragment_round", () -> new Item(new Item.Properties()));
    public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.rcws.DualTurretEntity>> DUAL_TURRET_BE =

@@ -12,6 +12,10 @@ public final class RcwsBallistics {
     public static final Spec DUAL_MG = new Spec(600, 0, 240);
     public static final Spec DUAL_GL = new Spec(90, 14, 256);
 
+    public static final Spec QUAD_GL = new Spec(48, 14, 384);
+
+    public static boolean grenade(Spec spec) { return spec == DUAL_GL || spec == QUAD_GL; }
+
     private RcwsBallistics() {}
 
     public record Spec(double speedMps, double gravity, double rangeBlocks) {

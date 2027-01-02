@@ -39,9 +39,9 @@ public final class RcwsTracerRenderer {
         boolean dual = RcwsRound.dual(pkt.weapon);
         if (dual && mc.level != null) {
             BlockPos source = BlockPos.of(pkt.source);
-            boolean gl = pkt.weapon == RcwsRound.DUAL_GL;
+            boolean gl = RcwsRound.grenade(pkt.weapon);
             if (mc.level.hasChunkAt(source) && mc.level.getBlockEntity(source) instanceof DualTurretEntity be)
-                be.animate(gl);
+                be.animateShot(pkt.weapon);
             HitSfxClient.turret(pkt.origin, gl, false);
             if (!gl) return; // The aircraft trace packet owns the machine-gun streak.
         }
@@ -67,7 +67,7 @@ public final class RcwsTracerRenderer {
         while (it.hasNext()) {
             RcwsTrace t = it.next();
             if (t.id == pkt.roundId) {
-                if (t.spec == RcwsBallistics.DUAL_GL) {
+                if (RcwsBallistics.grenade(t.spec)) {
                     it.remove();
                     return;
                 }
@@ -115,7 +115,7 @@ public final class RcwsTracerRenderer {
                 it.remove();
                 continue;
             }
-            if (t.spec == RcwsBallistics.DUAL_GL) {
+            if (RcwsBallistics.grenade(t.spec)) {
                 grenades = true;
                 continue;
             }

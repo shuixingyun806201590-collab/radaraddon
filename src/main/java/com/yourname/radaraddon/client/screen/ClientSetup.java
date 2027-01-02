@@ -241,6 +241,8 @@ public class ClientSetup {
                 com.yourname.radaraddon.campaign.client.CampaignVehicleRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.DUAL_TURRET_BE.get(),
                 com.yourname.radaraddon.client.DualTurretRenderer::new);
+        event.registerBlockEntityRenderer(RadarAddonMod.QUAD_TURRET_BE.get(),
+                com.yourname.radaraddon.client.QuadTurretRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.RCWS_BE.get(),
                 com.yourname.radaraddon.client.RcwsStationRenderer::new);
         event.registerBlockEntityRenderer(RadarAddonMod.CANNON_TURRET_BE.get(),

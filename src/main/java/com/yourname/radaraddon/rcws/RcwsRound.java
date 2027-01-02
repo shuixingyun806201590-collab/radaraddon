@@ -9,8 +9,13 @@ public final class RcwsRound {
 
     public static final byte DUAL_MG = 2, DUAL_GL = 3;
 
+    // Four contiguous codes carry the fired barrel even if the observer joined mid-cycle.
+    public static final byte QUAD_FIRST = 4;
+    public static boolean quad(byte weapon) { return weapon >= QUAD_FIRST && weapon < QUAD_FIRST + 4; }
+    public static boolean grenade(byte weapon) { return weapon == DUAL_GL || quad(weapon); }
+
     public static boolean dual(byte weapon) {
-        return weapon == DUAL_MG || weapon == DUAL_GL;
+        return weapon == DUAL_MG || grenade(weapon);
     }
 
     public final int id;
@@ -59,6 +64,7 @@ public final class RcwsRound {
     }
 
     public static RcwsBallistics.Spec spec(byte weapon) {
+        if (quad(weapon)) return RcwsBallistics.QUAD_GL;
         if (weapon == DUAL_MG) return RcwsBallistics.DUAL_MG;
         if (weapon == DUAL_GL) return RcwsBallistics.DUAL_GL;
         return weapon == MG ? RcwsBallistics.MG : RcwsBallistics.CANNON;

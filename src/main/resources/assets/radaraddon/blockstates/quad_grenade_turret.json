@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "radaraddon:block/quad_grenade_turret"
+    }
+  }
+}

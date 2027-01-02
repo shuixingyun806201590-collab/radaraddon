@@ -127,8 +127,14 @@ public final class RcwsRoundService {
 
     public static boolean launchDual(ServerLevel level, BlockPos source, Vec3 localTip, Vec3 tip, Vec3 dir, Vec3 right,
                                      Vec3 inherited, long ship, boolean grenade) {
+        return launchTurret(level, source, localTip, tip, dir, right, inherited, ship,
+                grenade ? RcwsRound.DUAL_GL : RcwsRound.DUAL_MG);
+    }
+
+    static boolean launchTurret(ServerLevel level, BlockPos source, Vec3 localTip, Vec3 tip, Vec3 dir, Vec3 right,
+                                Vec3 inherited, long ship, byte weapon) {
         if (!Double.isFinite(tip.lengthSqr()) || Math.abs(tip.x) > 8e6 || Math.abs(tip.z) > 8e6) return false;
-        byte weapon = grenade ? RcwsRound.DUAL_GL : RcwsRound.DUAL_MG;
+        boolean grenade = RcwsRound.grenade(weapon);
         Vec3 velocity = dir.scale(RcwsRound.spec(weapon).speedMps()).add(inherited == null ? Vec3.ZERO : inherited);
         if (!Double.isFinite(velocity.lengthSqr())) return false;
         String dim = dimOf(level);
@@ -146,7 +152,7 @@ public final class RcwsRoundService {
     }
 
     private static void dualImpact(ServerLevel level, RcwsRound round, Vec3 at, WorldShipRayHit hit, HitSfxMaterial material) {
-        boolean gl = round.weapon == RcwsRound.DUAL_GL;
+        boolean gl = RcwsRound.grenade(round.weapon);
         sendImpact(level, round, at, gl ? RcwsImpactPacket.DUAL_GL : RcwsImpactPacket.DUAL_MG);
         DualCannonFx.impact(level, round.id, gl, round.ownShip, at, mc(round.velMps), hit, material);
         if (!gl) return;
@@ -244,7 +250,7 @@ public final class RcwsRoundService {
             }
         }
         Vec3 end = block ? hit.location() : p1;
-        float dmg = round.weapon == RcwsRound.MG ? 4.0F : round.weapon == RcwsRound.DUAL_GL ? 12.0F : 8.0F;
+        float dmg = round.weapon == RcwsRound.MG ? 4.0F : RcwsRound.grenade(round.weapon) ? 12.0F : 8.0F;
         Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies, round.learnShot);
         if (body != null) {
             if (RcwsRound.dual(round.weapon)) {

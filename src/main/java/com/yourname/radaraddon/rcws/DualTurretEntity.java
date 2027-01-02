@@ -29,10 +29,9 @@ import net.minecraftforge.items.IItemHandler;
 
 public final class DualTurretEntity extends BlockEntity {
     public static final double AXIS = 9.0 / 16;
-    private final DualTurretFeed feed = new DualTurretFeed(
-            MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(),
-            MianbaosModernwarfareModItems.AMMOBOX_1.get(), RadarAddonMod.TURRET_FRAGMENT.get(), this::changed);
-    private LazyOptional<IItemHandler> items = LazyOptional.of(() -> feed);
+    private final DualTurretFeed feed;
+    private final QuadTurretCycle quad;
+    private LazyOptional<IItemHandler> items;
     private final DualTurretCycle cycle = new DualTurretCycle();
     private final IntPredicate launcher = this::launch;
     private final AABB bounds;
@@ -40,7 +39,13 @@ public final class DualTurretEntity extends BlockEntity {
     private final long[] loadSoundAt = new long[2];
 
     public DualTurretEntity(BlockPos pos, BlockState state) {
-        super(RadarAddonMod.DUAL_TURRET_BE.get(), pos, state);
+        super(((DualTurretBlock)state.getBlock()).quad ? RadarAddonMod.QUAD_TURRET_BE.get()
+                : RadarAddonMod.DUAL_TURRET_BE.get(), pos, state);
+        quad = ((DualTurretBlock)state.getBlock()).quad ? new QuadTurretCycle() : null;
+        feed = new DualTurretFeed(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(),
+                MianbaosModernwarfareModItems.AMMOBOX_1.get(), RadarAddonMod.TURRET_FRAGMENT.get(),
+                this::changed, quad != null);
+        items = LazyOptional.of(() -> feed);
         bounds = new AABB(pos).inflate(1.35);
     }
 
@@ -55,11 +60,16 @@ public final class DualTurretEntity extends BlockEntity {
     public float pitch() { return pitch; }
     public float mgRecoil(float partial) { return cycle.recoil(0, partial); }
     public float glRecoil(float partial) { return cycle.recoil(1, partial); }
-    public void animate(boolean grenade) { if (level != null && level.isClientSide) cycle.kick(grenade ? 1 : 0); }
+    public float barrelRecoil(int barrel, float partial) { return quad.recoil(barrel, partial); }
+    public void animateShot(byte weapon) {
+        if (level == null || !level.isClientSide) return;
+        if (quad != null && RcwsRound.quad(weapon)) quad.kick(weapon - RcwsRound.QUAD_FIRST);
+        else if (quad == null && !RcwsRound.quad(weapon)) cycle.kick(RcwsRound.grenade(weapon) ? 1 : 0);
+    }
 
     /** Relative to the placed facing, degrees clockwise and positive down. */
     public void setTargetPose(float yaw, float pitch) {
-        if (!(level instanceof ServerLevel server) || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
+        if (quad != null || !(level instanceof ServerLevel server) || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
         float y = Mth.wrapDegrees(yaw), p = Mth.clamp(pitch, -60, 12);
         if (this.yaw == y && this.pitch == p) return;
         this.yaw = y;
@@ -71,11 +81,17 @@ public final class DualTurretEntity extends BlockEntity {
     public boolean fireMg() { return fire(0); }
     public boolean fireGl() { return fire(1); }
     private boolean fire(int slot) {
-        return !isRemoved() && level instanceof ServerLevel && VsPhysics.isLiveLevel(level)
+        return quad == null && !isRemoved() && level instanceof ServerLevel && VsPhysics.isLiveLevel(level)
                 && cycle.fire(slot, feed, launcher);
     }
 
     static void tick(Level level, BlockPos pos, BlockState state, DualTurretEntity be) {
+        if (be.quad != null) {
+            if (level.isClientSide) be.quad.advance();
+            else if (level instanceof ServerLevel && VsPhysics.isLiveLevel(level))
+                be.quad.tick(level.getBestNeighborSignal(pos), be.feed, be.launcher);
+            return;
+        }
         be.cycle.advance();
         if (!(level instanceof ServerLevel) || !VsPhysics.isLiveLevel(level)) return;
         int mask = DualTurretCycle.selection(level.getBestNeighborSignal(pos));
@@ -97,14 +113,24 @@ public final class DualTurretEntity extends BlockEntity {
                 .add(axis(heading, pitch).scale(((gl ? 16.4 : 23.66) - recoil)/16));
     }
 
+    static Vec3 quadMuzzle(BlockPos pos, float heading, int barrel) {
+        float p = -QuadTurretCycle.ELEVATION;
+        Vec3 right = axis(heading + 90, 0);
+        return Vec3.atBottomCenterOf(pos).add(0, QuadTurretCycle.PIVOT_Y, 0)
+                .add(axis(heading, 0).scale(.5 - QuadTurretCycle.PIVOT_Z))
+                .add(right.scale(((barrel & 1) == 0 ? 1.75 : -1.75) / 16))
+                .add(axis(heading, p - 90).scale((barrel < 2 ? 1.29 : -1.29) / 16))
+                .add(axis(heading, p).scale(7.47 / 16));
+    }
+
     private boolean launch(int slot) {
         ServerLevel server = (ServerLevel)level;
         boolean gl = slot == 1;
         float h = heading();
-        Vec3 tip = muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
+        Vec3 tip = quad != null ? quadMuzzle(worldPosition, h, slot) : muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
         Vec3 localTip = tip;
         Vec3 right = axis(h + 90, 0);
-        Vec3 dir = axis(h, pitch);
+        Vec3 dir = axis(h, quad != null ? -QuadTurretCycle.ELEVATION : pitch);
         Object ship = VsPhysics.shipAt(server, worldPosition);
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return false;
         if (ship != null) {
@@ -113,6 +139,9 @@ public final class DualTurretEntity extends BlockEntity {
             right = VsPhysics.directionToWorld(ship, right, false);
         }
         if (tip == null || dir == null || !(dir.lengthSqr() > 1e-8)) return false;
+        if (quad != null) return RcwsRoundService.launchTurret(server, worldPosition, localTip, tip, dir.normalize(), right,
+                VsPhysics.pointVelocity(ship, tip), ship == null ? 0 : VsPhysics.shipId(ship),
+                (byte)(RcwsRound.QUAD_FIRST + slot));
         return RcwsRoundService.launchDual(server, worldPosition, localTip, tip, dir.normalize(), right,
                 VsPhysics.pointVelocity(ship, tip), ship == null ? 0 : VsPhysics.shipId(ship), gl);
     }
@@ -128,14 +157,14 @@ public final class DualTurretEntity extends BlockEntity {
         var anchor = ShipAnchor.at(server, Vec3.atCenterOf(worldPosition));
         if (anchor == null) return;
         loadSoundAt[slot] = server.getGameTime() + 12;
-        var profile = slot == DualTurretFeed.GL ? AircraftCannonProfile.SINGLE_40 : AircraftCannonProfile.HMG_127;
+        var profile = quad != null || slot == DualTurretFeed.GL ? AircraftCannonProfile.SINGLE_40 : AircraftCannonProfile.HMG_127;
         new CannonAudioPacket(server.dimension().location(), worldPosition.asLong(), profile,
                 CannonAudioPacket.LOAD, anchor).broadcast(server);
     }
 
     void refill(Player player, ItemStack stack) {
         if (!(stack.getItem() instanceof CannonSupplyItem supply)) return;
-        int taken = feed.refill(DualTurretFeed.manualSlot(supply.type, player.isShiftKeyDown()), stack);
+        int taken = feed.refill(quad != null ? 0 : DualTurretFeed.manualSlot(supply.type, player.isShiftKeyDown()), stack);
         if (taken == 0 || player.getAbilities().instabuild) return;
         int left = CannonSupplyItem.rounds(stack) - taken;
         if (left == 0) stack.shrink(1);
@@ -143,7 +172,7 @@ public final class DualTurretEntity extends BlockEntity {
     }
 
     void unload(Player player) {
-        for (int i = 0; i < 2; i++) give(player, feed.unload(i));
+        for (int i = 0; i < feed.getSlots(); i++) give(player, feed.unload(i));
         for (ItemStack s = feed.drainBelt(); !s.isEmpty(); s = feed.drainBelt()) give(player, s);
     }
 
@@ -152,7 +181,7 @@ public final class DualTurretEntity extends BlockEntity {
     }
 
     void dropContents() {
-        for (int i=0; i<2; i++) Block.popResource(level, worldPosition, feed.unload(i));
+        for (int i=0; i<feed.getSlots(); i++) Block.popResource(level, worldPosition, feed.unload(i));
         for (ItemStack s = feed.drainBelt(); !s.isEmpty(); s = feed.drainBelt()) Block.popResource(level, worldPosition, s);
     }
 
@@ -167,7 +196,7 @@ public final class DualTurretEntity extends BlockEntity {
         super.saveAdditional(t);
         t.merge(getUpdateTag());
         t.put("inventory", feed.serializeNBT());
-        cycle.save(t);
+        if (quad != null) quad.save(t); else cycle.save(t);
     }
     @Override public void load(CompoundTag t) {
         super.load(t);
@@ -175,7 +204,7 @@ public final class DualTurretEntity extends BlockEntity {
         pitch = Mth.clamp(t.getFloat("pitch"), -60, 12);
         if (t.contains("inventory")) {
             feed.deserializeNBT(t.getCompound("inventory"));
-            cycle.load(t);
+            if (quad != null) quad.load(t); else cycle.load(t);
         }
     }
 }

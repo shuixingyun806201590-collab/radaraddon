@@ -36,7 +36,7 @@ final class DualGrenadeRenderer {
             var out = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             PoseStack pose = event.getPoseStack();
             for (RcwsTrace t : rounds) {
-                if (t.spec != RcwsBallistics.DUAL_GL) continue;
+                if (!RcwsBallistics.grenade(t.spec)) continue;
                 var v = RcwsBallistics.stepVel(t.vel, t.spec);
                 double speed = Math.sqrt(v.x()*v.x() + v.y()*v.y() + v.z()*v.z());
                 if (!(speed > 1e-6)) continue;
@@ -60,7 +60,7 @@ final class DualGrenadeRenderer {
             RenderSystem.depthMask(false);
             var wisps = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             for (RcwsTrace t : rounds) {
-                if (t.spec != RcwsBallistics.DUAL_GL) continue;
+                if (!RcwsBallistics.grenade(t.spec)) continue;
                 var v = RcwsBallistics.stepVel(t.vel, t.spec);
                 double dt = event.getPartialTick() / 20.0;
                 Vec3 a = new Vec3(t.pos.x()-eye.x+v.x()*dt, t.pos.y()-eye.y+v.y()*dt, t.pos.z()-eye.z+v.z()*dt);
