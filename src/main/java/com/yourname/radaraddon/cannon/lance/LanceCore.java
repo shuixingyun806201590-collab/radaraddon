@@ -23,6 +23,7 @@ public final class LanceCore {
     private int coolTotal;
     private double heatAtStop;
     private int noPowerTicks;
+    private boolean latchNoPower;
     private int stageIndex;
     private int lastRadiators = 1;
 
@@ -55,9 +56,10 @@ public final class LanceCore {
         LanceStep out = new LanceStep();
         LancePhase before = phase;
         int stageBefore = phase.beam() ? stageIndex : 0;
+        if (!trigger) latchNoPower = false;
         switch (phase) {
             case IDLE:
-                if (trigger) {
+                if (trigger && !latchNoPower) {
                     phase = LancePhase.CHARGING;
                     chargeTicks = 0;
                     noPowerTicks = 0;
@@ -111,6 +113,7 @@ public final class LanceCore {
             noPowerTicks = 0;
         } else if (++noPowerTicks >= LanceTuning.NO_POWER_ABORT_TICKS) {
             out.noPower = true;
+            latchNoPower = true;
             abortCharge(out);
             return;
         }
@@ -147,6 +150,7 @@ public final class LanceCore {
         }
         if (!energy.take(LanceTuning.fireFePerTick(stageIndex))) {
             out.noPower = true;
+            latchNoPower = true;
             stop(out);
             return;
         }

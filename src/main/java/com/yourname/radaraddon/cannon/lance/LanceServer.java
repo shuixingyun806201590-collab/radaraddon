@@ -91,6 +91,12 @@ public final class LanceServer {
         }
         LanceCore.Energy energy = energyOf(poce);
         LanceStep step = r.core.tick(trigger, r.layout.radiators, energy);
+        if (step.noPower && now - r.lastInvalidNote > 20) {
+            r.lastInvalidNote = now;
+            Object ship = VsPhysics.shipAt(sl, poce.blockPosition());
+            Vec3 at = ship == null ? poce.position() : VsPhysics.pointToWorld(ship, poce.position(), false);
+            if (at != null) sl.playSound(null, at.x, at.y, at.z, SoundEvents.DISPENSER_FAIL, SoundSource.BLOCKS, 0.9f, 0.75f);
+        }
         if (coolKey != null) {
             int owed = r.core.pendingCool();
             if (owed > 0) COOL.put(coolKey, new LanceCoolMemo(now + owed, r.core.pendingCoolTotal(), r.core.heat()));

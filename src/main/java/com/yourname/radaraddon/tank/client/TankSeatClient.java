@@ -58,6 +58,17 @@ public final class TankSeatClient {
     static boolean beyond;
     static Vec3 trackPoint(){return lock==null?null:lock.point();}
     static boolean selected(boolean lower,int index){return ((lower?secondaryMask:primaryMask)&(1<<index))!=0;}
+    private static int scrollMask(java.util.List<com.yourname.radaraddon.tank.TankWeaponEntry> list, int mask, int idx) {
+        if (!list.get(idx).key().startsWith("g/")) return 1 << idx;
+        boolean hasGroup = false;
+        for (int i = 0; i < list.size() && i < 16; i++) {
+            if ((mask & (1 << i)) != 0 && list.get(i).key().startsWith("g/")) {
+                hasGroup = true;
+                break;
+            }
+        }
+        return (hasGroup && Integer.bitCount(mask) > 1) ? mask : (1 << idx);
+    }
     public static void layout(com.yourname.radaraddon.tank.TankBlueprintPacket p){
         if(state!=null && state.token()==p.token() && station!=p.station()){
             oldOptic=optic();
@@ -368,11 +379,11 @@ public final class TankSeatClient {
             int dir = event.getScrollDelta() > 0 ? -1 : 1;
             if (slot == 1 && !state.primaryWeapons().isEmpty()) {
                 primaryIdx = Math.floorMod(primaryIdx + dir, state.primaryWeapons().size());
-                if(!state.primaryWeapons().get(primaryIdx).key().startsWith("g/"))primaryMask=1<<primaryIdx;
+                primaryMask = scrollMask(state.primaryWeapons(), primaryMask, primaryIdx);
                 announce("主武器切换：" + state.primaryWeapons().get(primaryIdx).label());
             } else if (slot == 2 && !state.secondaryWeapons().isEmpty()) {
                 secondaryIdx = Math.floorMod(secondaryIdx + dir, state.secondaryWeapons().size());
-                if(!state.secondaryWeapons().get(secondaryIdx).key().startsWith("g/"))secondaryMask=1<<secondaryIdx;
+                secondaryMask = scrollMask(state.secondaryWeapons(), secondaryMask, secondaryIdx);
                 announce("副武器切换：" + state.secondaryWeapons().get(secondaryIdx).label());
             }
             event.setCanceled(true);
