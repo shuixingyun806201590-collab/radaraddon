@@ -9,7 +9,7 @@ import java.util.List;
  */
 public final class StructureScan {
     public static final int UNKNOWN=-1, AIR=0, SOLID=1, PART=2, WALL=3, EXCLUDED=4;
-    public static final int SUPPORT_RADIUS=8, MIN_BLOCKS=6, MAX_BLOCKS=144;
+    public static final int SUPPORT_RADIUS=3, MIN_BLOCKS=6, MAX_BLOCKS=144;
     // Bound per-job storage and work even for an entirely solid region.
     private static final int MAX_CELLS=8192, MAX_READS=32768, COLUMN_DEPTH=24;
     private static final long[] NONE=new long[0];

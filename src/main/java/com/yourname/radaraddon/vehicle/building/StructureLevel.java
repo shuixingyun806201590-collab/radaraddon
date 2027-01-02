@@ -83,6 +83,7 @@ final class StructureLevel implements StructureSite {
             CampaignScars.noteBreak(level,positions[i],states[i]);
             level.setBlock(positions[i],Blocks.AIR.defaultBlockState(),FLAGS);
         }
+        var sweep=new HashSet<Long>();
         for (int i=0;i<n;i++) {
             if (!surface[i]) continue;
             BlockPos p=positions[i];
@@ -91,6 +92,16 @@ final class StructureLevel implements StructureSite {
             if (n<MIN_BLOCKS)
                 level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK,states[i]),
                         p.getX()+.5,p.getY()+.5,p.getZ()+.5,7,.2,.25,.2,.09);
+            for (Direction d:SIDES) {
+                BlockPos near=p.relative(d);
+                if (!mine.contains(near.asLong()) && sweep.add(near.asLong())) {
+                    var nearState=level.getBlockState(near);
+                    if (rules.looseAttachment(near,nearState)) {
+                        CampaignScars.noteBreak(level,near,nearState);
+                        level.destroyBlock(near,false);
+                    }
+                }
+            }
         }
         return true;
     }

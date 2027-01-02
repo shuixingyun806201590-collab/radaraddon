@@ -37,18 +37,22 @@ public class StructureScanTest {
         world.put(key(0,0,0),SOLID);
         for (int y=1;y<=6;y++) world.put(key(0,y,0),WALL);
         for (int y:new int[]{3,6})
-            for (int x=-2;x<=2;x++)
-                for (int z=-2;z<=2;z++) world.putIfAbsent(key(x,y,z),PART);
+            for (int x=-1;x<=1;x++)
+                for (int z=-1;z<=1;z++) world.putIfAbsent(key(x,y,z),PART);
         assertTrue(run(0,2,0,3).clusters().isEmpty());
-        assertTrue(run(2,6,2,4).clusters().isEmpty());
+        assertTrue(run(1,6,1,4).clusters().isEmpty());
+        // A long 5-block cantilever beyond SUPPORT_RADIUS must detach even when the pillar stands.
+        for (int x=2;x<=5;x++) world.put(key(x,6,0),PART);
+        assertFalse(run(5,6,0,4).clusters().isEmpty());
+        for (int x=2;x<=5;x++) world.remove(key(x,6,0));
         world.remove(key(0,1,0));
         var fallen=run(0,2,0,3);
         assertEquals(1,fallen.clusters().size());
         var fragment=fallen.clusters().get(0);
-        assertEquals(53,fragment.size());
+        assertEquals(21,fragment.size());
         assertEquals(.5,fragment.cx(),1e-7);
         assertEquals(.5,fragment.cz(),1e-7);
-        assertEquals(53*3,fragment.relative(-2,2,-2).length);
+        assertEquals(21*3,fragment.relative(-1,2,-1).length);
         assertEquals(0,fallen.continuation().length);
         assertArrayEquals(fragment.blocks(),run(0,2,0,2048).clusters().get(0).blocks());
     }

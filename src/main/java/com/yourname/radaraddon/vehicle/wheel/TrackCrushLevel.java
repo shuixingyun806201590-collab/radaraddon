@@ -96,10 +96,9 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		boolean air = st.isAir();
 		boolean fragile = fragile(st, giant);
         boolean solid = !air && (fragile || !st.getCollisionShape(level,p).isEmpty());
-        // Only a stock sign may carry text data. Never exempt containers, machinery or modded sign entities.
-        boolean sign = st.getBlock() instanceof SignBlock && st.is(BlockTags.ALL_SIGNS)
-                && BuiltInRegistries.BLOCK.getKey(st.getBlock()).getNamespace().equals("minecraft");
-		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity() && !sign, solid,
+        // Allow vanilla furniture/containers/beds/signs to be crushed; keep modded machinery and unbreakable blocks exempt.
+        boolean keepEntity = st.hasBlockEntity() && !vanillaFurniture(st, level, p);
+		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), keepEntity, solid,
 				st.getDestroySpeed(level,p), fragile ? 1 : thick, terrain(st) || giant && natural(st),
 				giant && armored(st) || guarded(p), st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST),fragile);
     }
@@ -123,7 +122,12 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
         if (state.isAir() || armored(state)) return false;
         if (giant && (state.is(BlockTags.SLABS) || state.is(BlockTags.STAIRS) || state.is(BlockTags.TRAPDOORS)
                 || state.is(BlockTags.DOORS) || state.is(BlockTags.BUTTONS) || state.is(Tags.Blocks.GLASS)
-                || state.is(Blocks.GLASS) || state.getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock)) return true;
+                || state.is(Blocks.GLASS) || state.getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock
+                || state.is(BlockTags.BEDS) || state.is(BlockTags.WOOL_CARPETS) || state.is(BlockTags.BANNERS)
+                || state.is(Blocks.LANTERN) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.HAY_BLOCK)
+                || state.is(Blocks.CRAFTING_TABLE) || state.is(Blocks.BARREL) || state.is(Blocks.CHEST)
+                || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.FURNACE) || state.is(Blocks.SMOKER)
+                || state.is(Blocks.BLAST_FURNACE))) return true;
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return state.is(Blocks.IRON_BARS) || state.is(Blocks.GLASS_PANE) || state.getBlock() instanceof IronBarsBlock
                 || state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS)
@@ -143,14 +147,61 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 				|| state.is(Blocks.DIRT_PATH) || state.is(Blocks.FARMLAND) || CampaignNatural.groundOrDeposit(state);
 	}
 
+	/** Vanilla furniture/containers/beds/signs that can be crushed or swept during building collapse. */
+	public static boolean vanillaFurniture(BlockState state, ServerLevel level, BlockPos pos) {
+		if (state.isAir() || armored(state)) return false;
+		if (!BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("minecraft")) return false;
+		if (state.is(Blocks.BEACON) || state.is(Blocks.CONDUIT) || state.is(Blocks.SPAWNER)
+				|| state.is(Blocks.END_PORTAL) || state.is(Blocks.END_GATEWAY) || state.is(Blocks.COMMAND_BLOCK)
+				|| state.is(Blocks.CHAIN_COMMAND_BLOCK) || state.is(Blocks.REPEATING_COMMAND_BLOCK)
+				|| state.is(Blocks.STRUCTURE_BLOCK) || state.is(Blocks.JIGSAW)) return false;
+		float h = state.getDestroySpeed(level, pos);
+		return h >= 0 && h <= TrackCrush.HARDNESS_MAX;
+	}
+
+	/** Hanging/decor blocks or vanilla furniture that should be swept when their supporting structure detaches. */
+	public boolean looseAttachment(BlockPos pos, BlockState state) {
+		if (!loaded(pos.getX(), pos.getY(), pos.getZ()) || state.isAir() || !state.getFluidState().isEmpty()
+				|| terrain(state) || natural(state) || armored(state) || guardedOrShip(pos)) return false;
+		if (state.hasBlockEntity()) return vanillaFurniture(state, level, pos);
+		if (state.is(BlockTags.BEDS) || state.is(BlockTags.WOOL_CARPETS) || state.is(BlockTags.BANNERS)
+				|| state.is(BlockTags.ALL_SIGNS) || state.is(BlockTags.BUTTONS) || state.is(BlockTags.PRESSURE_PLATES)
+				|| state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.SOUL_TORCH)
+				|| state.is(Blocks.SOUL_WALL_TORCH) || state.is(Blocks.LANTERN) || state.is(Blocks.SOUL_LANTERN)
+				|| state.is(Blocks.LADDER) || state.is(Blocks.FLOWER_POT) || state.is(Blocks.CRAFTING_TABLE)
+				|| state.is(Blocks.HAY_BLOCK) || state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES)) {
+			float h = state.getDestroySpeed(level, pos);
+			return h >= 0 && h <= TrackCrush.HARDNESS_MAX;
+		}
+		return false;
+	}
+
+	private boolean nearNaturalLeaves(BlockPos pos) {
+		var p = new BlockPos.MutableBlockPos();
+		for (int dy = 0; dy <= 2; dy++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					if (dx == 0 && dy == 0 && dz == 0) continue;
+					p.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
+					if (!loaded(p.getX(), p.getY(), p.getZ())) continue;
+					var st = level.getBlockState(p);
+					if (st.is(BlockTags.LEAVES) && (!st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+							|| !st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/** Adjacent structural failures have a tighter material filter than direct contact. */
 	public boolean structure(BlockPos pos, BlockState state) {
 		if (!loaded(pos.getX(), pos.getY(), pos.getZ()) || state.isAir() || state.hasBlockEntity()
 				|| !state.getFluidState().isEmpty() || state.isSignalSource() || armored(state)
 				|| state.is(Blocks.PISTON) || state.is(Blocks.STICKY_PISTON) || state.is(Blocks.PISTON_HEAD)
 				|| state.is(Blocks.REDSTONE_LAMP) || state.is(Blocks.TNT) || state.is(BlockTags.RAILS)
-				|| terrain(state) || natural(state) || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
-				|| CampaignNatural.treeName(state) || CampaignNatural.plant(state)) return false;
+				|| terrain(state) || natural(state) || state.is(BlockTags.LEAVES)
+				|| (state.is(BlockTags.LOGS) && nearNaturalLeaves(pos))
+				|| CampaignNatural.plant(state)) return false;
 		double hardness = state.getDestroySpeed(level, pos);
 		return hardness >= 0 && hardness <= TrackCrush.HARDNESS_MAX && !state.getCollisionShape(level, pos).isEmpty()
 				&& !guardedOrShip(pos);

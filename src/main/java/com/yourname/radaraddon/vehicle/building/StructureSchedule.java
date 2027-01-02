@@ -10,7 +10,7 @@ import static com.yourname.radaraddon.vehicle.building.StructureScan.*;
 /** Single queue across dimensions. Each call to tick runs on the server thread. */
 final class StructureSchedule {
     static final int CLUSTERS_PER_TICK=3, CELLS_PER_TICK=256, MAX_ACTIVE_ENTITIES=24;
-    static final int MAX_DEPTH=4, READS_PER_TICK=4096, MAX_PENDING=4096, JOBS_PER_TICK=48;
+    static final int MAX_DEPTH=10, READS_PER_TICK=4096, MAX_PENDING=4096, JOBS_PER_TICK=48;
     private final TreeSet<StructureJob> queue=new TreeSet<>();
     private final Map<StructureSite,Map<Long,StructureJob>> index=new IdentityHashMap<>();
     private long serial, last=Long.MIN_VALUE;
