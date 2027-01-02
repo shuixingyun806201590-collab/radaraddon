@@ -541,7 +541,9 @@ public final class TurretSoftLift {
 			for (BlockPos p : BlockPos.betweenClosed(bp.offset(-4, -3, -4), bp.offset(4, 3, 4))) {
 				if (!sl.isLoaded(p) || !(sl.getBlockEntity(p) instanceof TurretRingBlockEntity ring)
 						|| ring.active() || ring.stowing() || ring.ringSize() != size) continue;
-				Vec3 at = ship == null ? ring.pivotCentre() : VsPhysics.pointToWorld(ship, ring.pivotCentre(), false);
+				// Measure against the seated rotor, not the assembly anchor above the frame.
+				Vec3 socket = ring.pivotCentre().add(0, ring.isHalfHeight() ? -1.5 : -1.0, 0);
+				Vec3 at = ship == null ? socket : VsPhysics.pointToWorld(ship, socket, false);
 				if (at != null && at.distanceToSqr(turretCenter) < bestDistSq) {
 					bestDistSq = at.distanceToSqr(turretCenter);
 					bestRing = ring;
