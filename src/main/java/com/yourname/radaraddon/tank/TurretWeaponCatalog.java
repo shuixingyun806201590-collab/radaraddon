@@ -18,7 +18,9 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import rbasamoyai.createbigcannons.munitions.autocannon.AutocannonCartridgeItem;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -198,16 +200,15 @@ public final class TurretWeaponCatalog {
 					if (be instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity breech) {
 						for (var round : breech.getInputBuffer()) {
 							if (round.isEmpty()) continue;
-							ResourceLocation id = ForgeRegistries.ITEMS.getKey(round.getItem());
-							if (id != null) return formatShellName(id.getPath());
+							return roundLabel(round);
 						}
 						var magazine = breech.getMagazine();
 						if (!(magazine.getItem() instanceof AutocannonAmmoContainerItem)) return "EMPTY";
-						var feed = AutocannonAmmoContainerItem.shouldPullTracer(magazine)
-								? AutocannonAmmoContainerItem.getTracerAmmoStack(magazine)
-								: AutocannonAmmoContainerItem.getMainAmmoStack(magazine);
-						ResourceLocation next = ForgeRegistries.ITEMS.getKey(feed.getItem());
-						return feed.isEmpty() || next == null ? "EMPTY" : formatShellName(next.getPath());
+						var main = AutocannonAmmoContainerItem.getMainAmmoStack(magazine);
+						var tracer = AutocannonAmmoContainerItem.getTracerAmmoStack(magazine);
+						if (!tracer.isEmpty() && (main.isEmpty() || AutocannonAmmoContainerItem.shouldPullTracer(magazine)))
+							return roundLabel(tracer);
+						return roundLabel(main);
 					}
 					if (!(be instanceof rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity bore)) continue;
 					Object raw = bore.cannonBehavior();
@@ -230,6 +231,13 @@ public final class TurretWeaponCatalog {
 			if (anyLance) return "BEAM CAP";
 		}
 		return "";
+	}
+
+	private static String roundLabel(ItemStack round) {
+		if (round.getItem() instanceof AutocannonCartridgeItem) round = AutocannonCartridgeItem.getProjectileStack(round);
+		if (round.isEmpty()) return "EMPTY";
+		ResourceLocation id = ForgeRegistries.ITEMS.getKey(round.getItem());
+		return id == null ? "" : formatShellName(id.getPath().replace("_autocannon_round", ""));
 	}
 
 	private static String formatShellName(String path) {
