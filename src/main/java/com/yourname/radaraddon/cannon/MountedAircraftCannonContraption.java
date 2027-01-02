@@ -270,7 +270,7 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
     @Override public float maximumElevation(ControlPitchContraption controller) { return 90; }
     @Override public float getWeightForStress() { return 2; }
     @Override public Vec3 getInteractionVec(PitchOrientedContraptionEntity mount) {
-        return mount.toGlobalVector(Vec3.atCenterOf(CELL), 1f);
+        return com.yourname.radaraddon.contraption.weapon.TaovCompanionPose.toGlobalVector(mount, Vec3.atCenterOf(CELL), 1f);
     }
     @Override public ICannonContraptionType getCannonType() { return CBCCannonContraptionTypes.AUTOCANNON; }
     @Override public ContraptionType getType() { return RadarAddonContraptionTypes.MOUNTED_AIRCRAFT_CANNON; }

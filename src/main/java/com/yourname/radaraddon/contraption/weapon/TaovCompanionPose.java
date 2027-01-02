@@ -6,15 +6,55 @@ import com.simibubi.create.content.contraptions.StructureTransform;
 import com.simibubi.create.foundation.utility.VecHelper;
 import com.verr1.taov.blocks.cannon_companion.CannonCompanionBlockEntity;
 import com.verr1.taov.mixinduck.ICannonAccess;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 
 /** TAOV's render frame also owns aim, hit testing and collision. Assembly placement stays unchanged. */
 public final class TaovCompanionPose {
     private static final String TYPE="com.verr1.taov.blocks.cannon_companion.CannonCompanionContraptionEntity";
     private static final TaovCompanionFieldCache FIELDS=new TaovCompanionFieldCache();
+    private static final Map<PitchOrientedContraptionEntity, Vec3> MOUNT_OFFSETS=Collections.synchronizedMap(new WeakHashMap<>());
     private TaovCompanionPose() {}
+
+    /** Record mountPos - companionPivot for multi-mount CBC barrels orbiting a TAOV companion turret. */
+    private static void syncMountOffsets(CannonCompanionBlockEntity turret, boolean multi) {
+        var level=turret.getLevel();
+        if(level==null || !multi)return;
+        var pivot=turret.getBlockPos();
+        var offsets=turret.getMountPos();
+        if(offsets==null || offsets.isEmpty() || offsets.size()>12)return;
+        for(var offset:offsets){
+            if(offset==null || Math.abs(offset.getX())>12 || Math.abs(offset.getZ())>12 || offset.getY()!=0)continue;
+            var pos=pivot.offset(offset);
+            if(!level.hasChunkAt(pos) || !(level.getBlockEntity(pos) instanceof ICannonAccess other))continue;
+            var barrel=other.taov$getContraption();
+            if(barrel==null || barrel.isRemoved())continue;
+            if(offset.getX()==0 && offset.getZ()==0) MOUNT_OFFSETS.remove(barrel);
+            else MOUNT_OFFSETS.put(barrel, new Vec3(offset.getX(), 0.0, offset.getZ()));
+            if(barrel instanceof com.verr1.taov.mixinduck.IPitchOrientedAccess access)
+                access.taov$setPivotOffset(-offset.getX(),-offset.getZ());
+        }
+    }
+
+    /** Orbital pivot shift for a multi-mount CBC contraption orbiting a TAOV companion turret. */
+    public static Vec3 orbitalShift(PitchOrientedContraptionEntity entity, float partial) {
+        Vec3 mountOffset=MOUNT_OFFSETS.get(entity);
+        if(mountOffset==null || mountOffset.lengthSqr()<1e-8)return Vec3.ZERO;
+        float yawAngle=-Mth.lerp(partial, entity.prevYaw, entity.yaw)+entity.getYawOffset();
+        if(!Float.isFinite(yawAngle))return Vec3.ZERO;
+        return VecHelper.rotate(mountOffset, yawAngle, Direction.Axis.Y).subtract(mountOffset);
+    }
+
+    /** Global (shipyard/world) point for a CBC contraption, including TAOV multi-mount orbital pivot shift. */
+    public static Vec3 toGlobalVector(PitchOrientedContraptionEntity entity, Vec3 local, float partial) {
+        return entity.toGlobalVector(local, partial).add(orbitalShift(entity, partial));
+    }
     public static boolean companion(AbstractContraptionEntity entity) {return entity.getClass().getName().equals(TYPE);}
     // Read both ends of CBC's own interpolation; a second chase on the housing lags during turns.
     public static void clientFrame(AbstractContraptionEntity shell) throws ReflectiveOperationException {
@@ -40,6 +80,8 @@ public final class TaovCompanionPose {
                     || !(level.getBlockEntity(pos) instanceof ICannonAccess other))continue;
             var barrel=other.taov$getContraption();
             if(barrel==null || barrel.isRemoved())continue;
+            if(offset.getX()==0 && offset.getZ()==0) MOUNT_OFFSETS.remove(barrel);
+            else MOUNT_OFFSETS.put(barrel, new Vec3(offset.getX(), 0.0, offset.getZ()));
             if(barrel instanceof com.verr1.taov.mixinduck.IPitchOrientedAccess access)
                 access.taov$setPivotOffset(-offset.getX(),-offset.getZ());
             if(offsets.size()==4 && offsets.contains(new BlockPos(0,0,3)) && offsets.contains(new BlockPos(0,0,-2))
@@ -65,6 +107,7 @@ public final class TaovCompanionPose {
         if(position==null || !entity.level().hasChunkAt(position))return false;
         if(!(entity.level().getBlockEntity(position) instanceof CannonCompanionBlockEntity controller)
                 || !controller.isAttachedTo(entity))return false;
+        syncMountOffsets(controller, f.multi.getBoolean(entity));
         BlockPos mountPosition=position.relative(controller.leftDirection());
         if(!entity.level().hasChunkAt(mountPosition))return false;
         if(!(entity.level().getBlockEntity(mountPosition) instanceof ICannonAccess mount))return false;

@@ -282,8 +282,15 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         mountedAction(server, entity, transform, CannonAudioPacket.LOAD);
     }
 
+    private static Vec3 mountBase(Entity mount) {
+        Vec3 base = mount.position();
+        return mount instanceof rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity poce
+                ? base.add(com.yourname.radaraddon.contraption.weapon.TaovCompanionPose.orbitalShift(poce, 1f))
+                : base;
+    }
+
     private void mountedAction(ServerLevel server, Entity mount, MountedCannonTransform transform, int cue) {
-        Vec3 local = mount.position().add(0,.5,0).add(transform.rotate(RackVisualShift.offset(this),1));
+        Vec3 local = mountBase(mount).add(0,.5,0).add(transform.rotate(RackVisualShift.offset(this),1));
         boolean yard = VsPhysics.isShipyardBlock(server, mount.blockPosition());
         Object ship = yard ? VsPhysics.shipAt(server, mountAnchor) : null;
         if (yard && ship == null) return;
@@ -445,7 +452,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         if (carrier == null && yard) return;
         Object ship = mount == null || yard ? carrier : null;
         if (mount != null) {
-            var pose = CannonPose.mounted(mount.position(), local.subtract(Vec3.atLowerCornerOf(worldPosition)),
+            var pose = CannonPose.mounted(mountBase(mount), local.subtract(Vec3.atLowerCornerOf(worldPosition)),
                     axis, right, transform);
             local = pose.tip();
             axis = pose.forward();
