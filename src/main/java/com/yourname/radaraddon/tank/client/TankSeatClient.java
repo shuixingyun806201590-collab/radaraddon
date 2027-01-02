@@ -26,6 +26,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Method;
 
@@ -38,13 +39,16 @@ public final class TankSeatClient {
 
     static final TankAim AIM = new TankAim();
     static final TankScopeMotion MOTION = new TankScopeMotion();
-    private static final TankKeys[] AMMO = {TankKeys.AMMO_1, TankKeys.AMMO_2, TankKeys.AMMO_3, TankKeys.AMMO_4};
+    private static final long RMB_SHORT_NS = 180_000_000L;
     private static TankStatePacket state, pending;
     private static ClientLevel level;
     private static CameraType before;
     private static int pendingAge;
     private static long lastFrame;
     private static boolean blocked, cameraFailure;
+    private static boolean commanderRoof, cursorUnlocked;
+    private static int roofOffset; // 0 = center, -1 = left, 1 = right
+    private static int primaryIdx, secondaryIdx;
     private static Method rotate;
     static int messageTime, laseTime, inspectionTime;
     static String message;
@@ -64,6 +68,11 @@ public final class TankSeatClient {
     public static double scopeBlend() { return active() ? (AIM.panoramic() ? 1.0 : MOTION.blend(System.nanoTime())) : 0.0; }
     public static boolean fullyScoped() { return active() && scopeBlend() >= 0.999; }
     public static boolean transitioning() { double b = scopeBlend(); return active() && b > 0.001 && b < 0.999; }
+    public static boolean commanderRoof() { return active() && !scoped() && commanderRoof; }
+    public static int roofOffset() { return roofOffset; }
+    public static boolean cursorUnlocked() { return active() && fullyScoped() && cursorUnlocked; }
+    public static int primaryIdx() { return primaryIdx; }
+    public static int secondaryIdx() { return secondaryIdx; }
     public static int channel() { return AIM.channel(); }
     public static float viewYaw() { return AIM.viewYaw(); }
     public static float viewPitch() { return AIM.viewPitch(); }
@@ -91,6 +100,11 @@ public final class TankSeatClient {
             double yaw = bore.horizontalDistanceSqr() > 1e-6 ? Math.toDegrees(Math.atan2(-bore.x, bore.z)) : snapshot.hullYaw();
             AIM.reset(yaw, Math.toDegrees(Math.atan2(-bore.y, bore.horizontalDistance())));
             MOTION.reset();
+            commanderRoof = false;
+            roofOffset = 0;
+            primaryIdx = 0;
+            secondaryIdx = 0;
+            setCursorUnlocked(mc, false);
             blocked = true;
             lastFrame = 0;
             messageTime = laseTime = 0;
@@ -103,11 +117,25 @@ public final class TankSeatClient {
         applyPerspective(mc);
     }
 
+    private static void setCursorUnlocked(Minecraft mc, boolean unlock) {
+        if (cursorUnlocked == unlock) return;
+        cursorUnlocked = unlock;
+        if (mc == null || mc.getWindow() == null) return;
+        long win = mc.getWindow().getWindow();
+        if (win != 0L) {
+            GLFW.glfwSetInputMode(win, GLFW.GLFW_CURSOR, unlock ? GLFW.GLFW_CURSOR_NORMAL : GLFW.GLFW_CURSOR_DISABLED);
+        }
+    }
+
     private static void close(Minecraft mc) {
+        setCursorUnlocked(mc, false);
         if (before != null) mc.options.setCameraType(before);
         state = pending = null;
         before = null;
         level = null;
+        commanderRoof = false;
+        roofOffset = 0;
+        primaryIdx = secondaryIdx = 0;
         AIM.reset(0, 0);
         MOTION.reset();
         TankKeys.clear();
@@ -128,7 +156,7 @@ public final class TankSeatClient {
         MOTION.updateHold(down, now);
     }
 
-    private static int readKeys() {
+    private static int readKeys(Minecraft mc) {
         if (TankKeys.exit()) return EXIT;
         int bits = 0;
         if (TankKeys.FORWARD.down()) bits |= FORWARD;
@@ -148,6 +176,14 @@ public final class TankSeatClient {
         }
         if (TankKeys.CHANNEL.pressed()) AIM.cycleChannel();
         if (TankKeys.ZOOM.pressed()) AIM.cycleZoom();
+        if (TankKeys.ROOF_OFFSET.pressed() && !scoped()) {
+            roofOffset = (roofOffset == 0) ? -1 : (roofOffset == -1 ? 1 : 0);
+            String posName = roofOffset == 0 ? "居中" : (roofOffset < 0 ? "左侧" : "右侧");
+            announce("车长视角位置：" + posName);
+        }
+        boolean wantCursor = fullyScoped() && TankKeys.CURSOR_ALT.held() && mc.screen == null && mc.isWindowActive();
+        setCursorUnlocked(mc, wantCursor);
+
         AIM.freeLook(TankKeys.FREE.held());
         if (AIM.free()) bits |= FREE;
         if (AIM.panoramic()) bits |= CITV;
@@ -161,14 +197,20 @@ public final class TankSeatClient {
             bits |= LASE;
             laseTime = 20;
         }
-        if (TankKeys.FIRE.down()) bits |= FIRE;
-        if (TankKeys.SECONDARY.down()) bits |= SECONDARY;
-        if (TankKeys.SMOKE.pressed()) bits |= SMOKE;
-        for (int i = 0; i < AMMO.length; ++i) {
-            if (!AMMO[i].pressed()) continue;
-            if (TankAim.accepts(state.caliber(), i + 1)) bits |= AMMO1 << i;
-            else announce("当前主炮不支持此弹种");
+        if (!cursorUnlocked && TankKeys.FIRE.down()) bits |= FIRE;
+        if (scoped()) {
+            TankKeys.SECONDARY.clearRelease();
+            if (!cursorUnlocked && TankKeys.SECONDARY.down()) bits |= SECONDARY;
+        } else {
+            if (TankKeys.SECONDARY.consumeShortRelease(RMB_SHORT_NS)) {
+                commanderRoof = !commanderRoof;
+                announce(commanderRoof ? "车长顶视视角（按 H 切换中/左/右）" : "第三人称视角");
+            }
+            if (TankKeys.SECONDARY.held() && TankKeys.SECONDARY.heldNanos() >= RMB_SHORT_NS) {
+                bits |= SECONDARY;
+            }
         }
+        if (TankKeys.SMOKE.pressed()) bits |= SMOKE;
         return bits;
     }
 
@@ -186,25 +228,28 @@ public final class TankSeatClient {
         }
         if (messageTime > 0) --messageTime;
         if (laseTime > 0) --laseTime;
-        if (inspectionTime > 0 && (state.caliber() > 0 || state.horizontalCannon())) --inspectionTime;
+        if (inspectionTime > 0 && (state.caliber() > 0 || !state.primaryWeapons().isEmpty())) --inspectionTime;
         boolean suspend = mc.screen != null || !mc.isWindowActive() || mc.getCameraEntity() != mc.player;
         int bits;
         if (suspend) {
+            setCursorUnlocked(mc, false);
             TankKeys.clear();
             AIM.freeLook(false);
             bits = BRAKE;
         } else {
             if (blocked) TankKeys.releaseVanilla(mc);
-            bits = readKeys();
+            bits = readKeys(mc);
         }
         blocked = suspend;
         applyPerspective(mc);
-        TankNetwork.sendToServer(new TankInputPacket(state.token(), bits, AIM.yaw(), AIM.pitch(), viewYaw(), viewPitch()));
+        TankNetwork.sendToServer(new TankInputPacket(state.token(), bits, AIM.yaw(), AIM.pitch(), viewYaw(), viewPitch(),
+                primaryIdx, secondaryIdx));
         TankAudio.tick(state, AIM.scoped());
     }
 
     public static boolean mouse(double yaw, double pitch) {
         if (!active()) return false;
+        if (cursorUnlocked) return true;
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getCameraEntity() != mc.player || !mc.isWindowActive()) return false;
         AIM.freeLook(TankKeys.FREE.held());
@@ -220,6 +265,24 @@ public final class TankSeatClient {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void scroll(InputEvent.MouseScrollingEvent event) {
         if (!scoped() || !TankKeyContext.TANK_SEAT.isActive()) return;
+        if (cursorUnlocked && state != null) {
+            Minecraft mc = Minecraft.getInstance();
+            int guiW = mc.getWindow().getGuiScaledWidth();
+            int guiH = mc.getWindow().getGuiScaledHeight();
+            double mx = mc.mouseHandler.xpos() * guiW / Math.max(1, mc.getWindow().getScreenWidth());
+            double my = mc.mouseHandler.ypos() * guiH / Math.max(1, mc.getWindow().getScreenHeight());
+            int slot = TankHud.hoveredWeaponSlot(mx, my, guiW, guiH);
+            int dir = event.getScrollDelta() > 0 ? -1 : 1;
+            if (slot == 1 && !state.primaryWeapons().isEmpty()) {
+                primaryIdx = Math.floorMod(primaryIdx + dir, state.primaryWeapons().size());
+                announce("主武器切换：" + state.primaryWeapons().get(primaryIdx).label());
+            } else if (slot == 2 && !state.secondaryWeapons().isEmpty()) {
+                secondaryIdx = Math.floorMod(secondaryIdx + dir, state.secondaryWeapons().size());
+                announce("副武器切换：" + state.secondaryWeapons().get(secondaryIdx).label());
+            }
+            event.setCanceled(true);
+            return;
+        }
         AIM.wheel((int)Math.signum(event.getScrollDelta()));
         event.setCanceled(true);
     }
@@ -293,9 +356,9 @@ public final class TankSeatClient {
     }
 
     /** Use only the rendered seat translation. Rotating the sight direction here would undo stabilization. */
-    static Vec3 renderOffset(float partial) {
+    public static Vec3 renderOffset(float partial) {
         Minecraft mc = Minecraft.getInstance();
-        if (state.ship() <= 0 || !(mc.player.getVehicle() instanceof TankSeatEntity seat)) return Vec3.ZERO;
+        if (state == null || state.ship() <= 0 || !(mc.player.getVehicle() instanceof TankSeatEntity seat)) return Vec3.ZERO;
         var cell = seat.seatCell();
         if (cell == null) return Vec3.ZERO;
         var ship = VsPhysics.clientShip(mc.level, state.ship());

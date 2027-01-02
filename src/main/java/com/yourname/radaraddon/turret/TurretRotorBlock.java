@@ -162,9 +162,24 @@ public class TurretRotorBlock extends Block implements EntityBlock {
 	@Override
 	@SuppressWarnings("deprecation")
 	public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-		if (!level.isClientSide() && hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty()) {
-			player.displayClientMessage(Component.translatable("message.radaraddon.turret_rotor.tip", ringSize, ringSize), true);
-			return InteractionResult.CONSUME;
+		if (hand == InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty()) {
+			if (!level.isClientSide()) {
+				BlockPos below = pos.below();
+				if (level.getBlockEntity(below) instanceof TurretRingBlockEntity ring) {
+					if (player instanceof net.minecraft.server.level.ServerPlayer sp) ring.requestToggle(sp);
+					return InteractionResult.CONSUME;
+				}
+				if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+					var lifted = TurretSoftLift.liftFromWorld(sl, pos, ringSize, facingOf(state), null, 0.0, List.of());
+					if (lifted != null) {
+						player.displayClientMessage(Component.literal("已将 " + ringSize + "×" + ringSize
+								+ " 预制炮塔转为软物理吊装状态（可用物理枪或吊钩起吊，靠近座圈 2m 自动吸附；右键内环可方块化）"), true);
+						return InteractionResult.CONSUME;
+					}
+				}
+				player.displayClientMessage(Component.translatable("message.radaraddon.turret_rotor.tip", ringSize, ringSize), true);
+			}
+			return InteractionResult.sidedSuccess(level.isClientSide());
 		}
 		return InteractionResult.PASS;
 	}

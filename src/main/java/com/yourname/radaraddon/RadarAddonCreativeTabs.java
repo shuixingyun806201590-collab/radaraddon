@@ -329,7 +329,10 @@ public final class RadarAddonCreativeTabs {
 				|| "turret_ring".equals(path)
 				|| "turret_ring_part".equals(path)
 				|| "turret_trunnion".equals(path)
-				|| "turret_elevation".equals(path);
+				|| "turret_elevation".equals(path)
+				|| "crew_seat_driver".equals(path)
+				|| "crew_seat_gunner".equals(path)
+				|| "crew_seat_commander".equals(path);
 	}
 
 	@SafeVarargs

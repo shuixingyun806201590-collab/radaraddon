@@ -4206,5 +4206,7 @@
   "block.radaraddon.turret_rotor_5x5": "5×5 炮塔内环（转盘）",
   "message.radaraddon.turret_rotor.tip": "%s×%s 炮塔内环：在地面用强力胶搭好炮塔后，将同尺寸车体座圈外框靠近（6 格内）并右键外框即可自动吸附安装",
   "message.radaraddon.turret_ring.docked": "已自动吸附安装 %s×%s 预制炮塔：%s 个方块",
-  "message.radaraddon.turret_ring.dock_blocked": "座圈上方空间被方块阻挡，无法吸附安装预制炮塔"
+  "message.radaraddon.turret_ring.dock_blocked": "座圈上方空间被方块阻挡，无法吸附安装预制炮塔",
+  "key.radaraddon.tank.roof_offset": "切换车长视角位置 (中/左/右)",
+  "key.radaraddon.tank.cursor_alt": "炮镜内呼出鼠标切换武器"
 }

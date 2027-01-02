@@ -36,18 +36,55 @@ public final class LanceEnergyAttach {
         if (own.getEnergyStored() >= own.getMaxEnergyStored() / 2) return;
         Level level = mount.getLevel();
         if (level == null || level.isClientSide) return;
-        BlockPos pos = mount.getBlockPos();
-        for (Direction d : Direction.values()) {
-            int room = Math.min(own.room(), LanceTuning.MAX_RECEIVE_FE);
-            if (room <= 0) return;
-            BlockPos n = pos.relative(d);
-            if (!level.isLoaded(n)) continue;
-            BlockEntity be = level.getBlockEntity(n);
-            if (be == null || be instanceof CannonMountBlockEntity) continue;
-            IEnergyStorage src = be.getCapability(ForgeCapabilities.ENERGY, d.getOpposite()).resolve().orElse(null);
-            if (src == null || !src.canExtract()) continue;
-            int got = src.extractEnergy(room, false);
-            if (got > 0) own.receiveEnergy(got, false);
+        if (mount instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring) {
+            for (BlockPos cell : ring.footprint()) {
+                if (pullNeighbors(level, cell, own)) return;
+            }
+            for (BlockPos liveCell : ring.liveCells()) {
+                if (pullFromPos(level, liveCell, null, own)) return;
+                if (pullNeighbors(level, liveCell, own)) return;
+            }
+            if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+                Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, ring.getBlockPos());
+                if (ship != null) {
+                    com.yourname.radaraddon.crew.CrewShipScan.forEach(sl, ship, be -> {
+                        if (own.getEnergyStored() >= own.getMaxEnergyStored() / 2) return;
+                        if (be == null || be == mount || be instanceof CannonMountBlockEntity) return;
+                        pullFromBe(be, null, own);
+                    });
+                }
+            }
+            return;
         }
+        pullNeighbors(level, mount.getBlockPos(), own);
+    }
+
+    private static boolean pullNeighbors(Level level, BlockPos pos, LanceEnergyStorage own) {
+        for (Direction d : Direction.values()) {
+            if (pullFromPos(level, pos.relative(d), d.getOpposite(), own)) return true;
+        }
+        return false;
+    }
+
+    private static boolean pullFromPos(Level level, BlockPos n, Direction side, LanceEnergyStorage own) {
+        int room = Math.min(own.room(), LanceTuning.MAX_RECEIVE_FE);
+        if (room <= 0) return true;
+        if (!level.isLoaded(n)) return false;
+        BlockEntity be = level.getBlockEntity(n);
+        if (be == null || be instanceof CannonMountBlockEntity) return false;
+        return pullFromBe(be, side, own);
+    }
+
+    private static boolean pullFromBe(BlockEntity be, Direction side, LanceEnergyStorage own) {
+        int room = Math.min(own.room(), LanceTuning.MAX_RECEIVE_FE);
+        if (room <= 0) return true;
+        IEnergyStorage src = be.getCapability(ForgeCapabilities.ENERGY, side).resolve().orElse(null);
+        if (src == null && side != null) {
+            src = be.getCapability(ForgeCapabilities.ENERGY, null).resolve().orElse(null);
+        }
+        if (src == null || !src.canExtract()) return false;
+        int got = src.extractEnergy(room, false);
+        if (got > 0) own.receiveEnergy(got, false);
+        return own.getEnergyStored() >= own.getMaxEnergyStored() / 2;
     }
 }

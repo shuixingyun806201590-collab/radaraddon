@@ -79,6 +79,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private net.minecraft.core.Direction dockRotorFacing = net.minecraft.core.Direction.NORTH;
 
 	/** Live CBC cannon assembled directly on this horizontal turret ring (no trunnion required). */
+
+	@Nullable
+	private UUID mergeConfirmBy;
+	private long mergeConfirmUntil = Long.MIN_VALUE;
+
 	private final List<RingMountedCannon> mountedCannons = new ArrayList<>();
 	@Nullable
 	private UUID toggleBy;
@@ -453,6 +458,21 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	/** A player's click: activated / stowed from this block entity's next tick (as Create's bearing). */
 	public void requestToggle(@Nullable ServerPlayer player) {
+		if (active && !stowing && player != null && level instanceof ServerLevel sl
+				&& com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition) != null) {
+			long now = sl.getGameTime();
+			if (!player.getUUID().equals(mergeConfirmBy) || now > mergeConfirmUntil) {
+				mergeConfirmBy = player.getUUID();
+				mergeConfirmUntil = now + 100L;
+				player.displayClientMessage(
+						net.minecraft.network.chat.Component.literal("炮塔动态结构合并进VS结构可能会卡掉原VS结构的方块，若确认请再次点击座圈方块")
+								.withStyle(net.minecraft.ChatFormatting.RED),
+						true);
+				return;
+			}
+			mergeConfirmBy = null;
+			mergeConfirmUntil = Long.MIN_VALUE;
+		}
 		toggleNextTick = true;
 		toggleBy = player == null ? null : player.getUUID();
 	}
@@ -1101,31 +1121,20 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 	}
 
-    /** Occupied crew seats replace clicks/redstone on crew-equipped turrets; the existing safe stow path does the work. */
+    /** Occupied seats auto-assemble the turret if stowed, and NEVER auto-stow on dismount (turret stays dynamic). */
     private void crewTick(ServerLevel sl) {
         long now = sl.getGameTime();
         if (crewReadyAt == Long.MIN_VALUE) crewReadyAt = now + TurretCrewRules.LOAD_GRACE;
         boolean occupied = crewOccupancy.occupied(sl, this);
-        if (ringSize() > 1 && crewAutomatic && !occupied && !active && crewOccupancy.known()) {
-            crewAutomatic = false;
-            setChanged();
+        if (!occupied) {
+            return;
         }
-        if (!crewAutomatic && (occupied || ringSize() == 1 && crewOccupancy.hasSeats())) {
-            crewAutomatic = true;
-            setChanged();
-        }
-        if (occupied) crewEmptyAt = Long.MIN_VALUE;
-        else if (crewEmptyAt == Long.MIN_VALUE) crewEmptyAt = now;
-        boolean known = occupied || crewOccupancy.known() && now >= crewReadyAt && (!active || part() != null);
-        if (ringSize() > 1 && !occupied && redstonePowered) return;
-        int action = TurretCrewRules.action(crewAutomatic, known, occupied, active, stowing,
-                crewEmptyAt == Long.MIN_VALUE ? 0 : now - crewEmptyAt);
-        if (action == TurretCrewRules.CANCEL_STOW) {
+        if (stowing) {
             stowing = false;
             if (servo != null) servo.setTarget(0, servo.value(0));
             commanded();
-        } else if ((action == TurretCrewRules.ASSEMBLE || action == TurretCrewRules.STOW) && now >= crewRetryAt) {
-            crewRetryAt = now + 40; // failed assembly/blocked restoration must not retry every tick
+        } else if (!active && now >= crewRetryAt) {
+            crewRetryAt = now + 40;
             toggle(null);
         }
     }
@@ -1139,11 +1148,6 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			return;
 		}
         if (level instanceof ServerLevel sl) crewTick(sl);
-        if (crewAutomatic) { // While occupied, the crew owns activation.
-            toggleNextTick = false;
-            toggleBy = null;
-            assembleNextTick = false;
-        }
 		if (toggleNextTick && level instanceof ServerLevel sl) {
 			toggleNextTick = false;
 			toggle(toggleBy == null ? null : sl.getServer().getPlayerList().getPlayer(toggleBy));
@@ -1281,8 +1285,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			for (RingMountedCannon rc : mountedCannons) {
 				CompoundTag ct = new CompoundTag();
 				ct.putLong("P", rc.relAnchor.asLong());
+				if (rc.entityId != null) ct.putUUID("U", rc.entityId);
 				ct.putInt("R", rc.builtRate);
 				ct.putInt("RR", rc.builtRateRaw);
+				ct.putBoolean("L", rc.isLance);
+				ct.putBoolean("A", rc.isAutocannon);
 				mcList.add(ct);
 			}
 			compound.put("TurretMountedCannons", mcList);
@@ -1346,14 +1353,23 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		dockRotorFacing = net.minecraft.core.Direction.from2DDataValue(compound.getInt("TurretDockFac"));
 		if (active && compound.contains("TurretMountedCannons", Tag.TAG_LIST)) {
 			ListTag mcList = compound.getList("TurretMountedCannons", Tag.TAG_COMPOUND);
-			if (mountedCannons.size() != mcList.size()) {
-				mountedCannons.clear();
-				for (int i = 0; i < mcList.size(); i++) {
-					CompoundTag ct = mcList.getCompound(i);
-					mountedCannons.add(new RingMountedCannon(BlockPos.of(ct.getLong("P")),
-							ct.contains("R") ? ct.getInt("R") : TurretTrunnionBlockEntity.RATE_FALLBACK,
-							ct.contains("RR") ? ct.getInt("RR") : TurretTrunnionBlockEntity.RATE_FALLBACK));
+			java.util.Map<UUID, rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity> existing = new HashMap<>();
+			for (RingMountedCannon rc : mountedCannons) {
+				var g = rc.entity();
+				if (g != null) existing.put(g.getUUID(), g);
+			}
+			mountedCannons.clear();
+			for (int i = 0; i < mcList.size(); i++) {
+				CompoundTag ct = mcList.getCompound(i);
+				UUID uid = ct.hasUUID("U") ? ct.getUUID("U") : null;
+				RingMountedCannon rc = new RingMountedCannon(BlockPos.of(ct.getLong("P")), uid,
+						ct.contains("R") ? ct.getInt("R") : TurretTrunnionBlockEntity.RATE_FALLBACK,
+						ct.contains("RR") ? ct.getInt("RR") : TurretTrunnionBlockEntity.RATE_FALLBACK,
+						ct.getBoolean("L"), ct.getBoolean("A"));
+				if (uid != null && existing.containsKey(uid)) {
+					rc.entity = new WeakReference<>(existing.get(uid));
 				}
+				mountedCannons.add(rc);
 			}
 		} else if (!active) {
 			mountedCannons.clear();
@@ -1454,6 +1470,35 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		return !mountedCannons.isEmpty();
 	}
 
+	public List<RingMountedCannon> mountedCannonsView() {
+		return java.util.Collections.unmodifiableList(mountedCannons);
+	}
+
+	/** Height (blocks) from ring pivot centre to the top of the turret roof/armor for non-clipping optic placement. */
+	public double turretRoofHeight() {
+		CranePartEntity p = part();
+		double top = 1.8;
+		if (p != null && p.getContraption() != null && p.getContraption().bounds != null) {
+			top = Math.max(top, p.getContraption().bounds.maxY + dockVerticalOffset());
+		}
+		for (RingMountedCannon rc : mountedCannons) {
+			top = Math.max(top, rc.relAnchor.getY() + dockVerticalOffset() + 0.6);
+		}
+		return Math.min(8.0, top);
+	}
+
+	private static boolean detectLance(rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption cannon) {
+		if (!(cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption)) {
+			return false;
+		}
+		for (StructureBlockInfo info : cannon.getBlocks().values()) {
+			if (info != null && info.state().getBlock() instanceof com.yourname.radaraddon.cannon.lance.LanceModuleBlock) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void assembleMountedCannons(ServerLevel sl, List<BlockPos> cannonCells) {
 		mountedCannons.clear();
 		if (cannonCells == null || cannonCells.isEmpty()) {
@@ -1476,23 +1521,25 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				if (!cannon.canBeTurnedByController(this)) {
 					continue;
 				}
+				boolean isLance = detectLance(cannon);
+				boolean isAuto = cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
 				cannon.removeBlocksFromWorld(sl, BlockPos.ZERO);
 				rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity e =
 						rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity.create(sl, cannon, along, this);
 				int rawRate = TurretTrunnionBlockEntity.RATE_FALLBACK;
-				if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption && cannon.getStartPos() != null
+				if (isAuto && cannon.getStartPos() != null
 						&& cannon.presentBlockEntities.get(cannon.getStartPos()) instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity breech) {
 					rawRate = breech.getFireRate();
 					cannon.onRedstoneUpdate(sl, e, true, 0, this);
 				}
 				int rate = rawRate > 0 ? rawRate : TurretTrunnionBlockEntity.RATE_FALLBACK;
-				RingMountedCannon rc = new RingMountedCannon(at.subtract(worldPosition), rate, rawRate);
+				RingMountedCannon rc = new RingMountedCannon(at.subtract(worldPosition), e.getUUID(), rate, rawRate, isLance, isAuto);
 				rc.entity = new WeakReference<>(e);
 				mountedCannons.add(rc);
 				poseMountedCannon(rc, e, yaw(), true);
 				sl.addFreshEntity(e);
-				LOG.info("[turret] ring {}: mounted live horizontal CBC cannon {} at rel {}", worldPosition.toShortString(),
-						cannon.getClass().getSimpleName(), rc.relAnchor.toShortString());
+				LOG.info("[turret] ring {}: mounted live horizontal CBC cannon {} (lance={}, auto={}) at rel {}", worldPosition.toShortString(),
+						cannon.getClass().getSimpleName(), isLance, isAuto, rc.relAnchor.toShortString());
 			} catch (Exception ex) {
 				LOG.warn("[turret] ring {}: failed to assemble CBC cannon at {}", worldPosition.toShortString(), at.toShortString(), ex);
 			}
@@ -1504,7 +1551,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			return;
 		}
 		for (RingMountedCannon rc : mountedCannons) {
-			var g = rc.entity.get();
+			var g = rc.entity();
+			if (g == null && rc.entityId != null && level instanceof ServerLevel sl
+					&& sl.getEntity(rc.entityId) instanceof rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity found
+					&& found.isAlive()) {
+				rc.entity = new WeakReference<>(found);
+				g = found;
+			}
 			if (g != null && g.isAlive()) {
 				poseMountedCannon(rc, g, yawDeg, snap);
 			}
@@ -1524,6 +1577,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		double z = c.z + v[2];
 		g.yaw = totalYaw;
 		g.pitch = 0.0F;
+		g.setDeltaMovement(Vec3.ZERO);
 		if (snap) {
 			g.prevYaw = totalYaw;
 			g.prevPitch = 0.0F;
@@ -1531,6 +1585,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			g.setYRot(totalYaw);
 			g.xRotO = 0.0F;
 			g.yRotO = totalYaw;
+			g.xo = x; g.yo = y; g.zo = z;
+			g.xOld = x; g.yOld = y; g.zOld = z;
 		}
 		g.setPos(x, y, z);
 	}
@@ -1538,9 +1594,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private void tickMountedCannons(ServerLevel sl) {
 		long now = sl.getGameTime();
 		for (RingMountedCannon rc : mountedCannons) {
-			var g = rc.entity.get();
-			if (g == null || !g.isAlive()) {
+			var g = rc.entity();
+			if (g == null) {
 				continue;
+			}
+			if (rc.isLance && rc.lanceHeld && now >= rc.triggerUntil
+					&& g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption big) {
+				rc.lanceHeld = false;
+				big.onRedstoneUpdate(sl, g, true, 0, this);
 			}
 			if (g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption ac
 					&& ac.getStartPos() != null
@@ -1553,20 +1614,35 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 	}
 
-	/** Fire all live CBC cannons mounted on this horizontal turret ring (big cannons shoot once, autocannons hold trigger). */
+	/** Fire all live CBC cannons mounted on this horizontal turret ring. */
 	public boolean fireMountedCannons() {
+		return fireMountedCannons(null);
+	}
+
+	/** Fire live CBC cannons matching {@code filter} (null = all); handles sustained Light Lance hold-to-charge cleanly. */
+	public boolean fireMountedCannons(@Nullable java.util.function.Predicate<RingMountedCannon> filter) {
 		if (!(level instanceof ServerLevel sl) || !active || stowing || mountedCannons.isEmpty()) {
 			return false;
 		}
 		long now = sl.getGameTime();
 		boolean fired = false;
 		for (RingMountedCannon rc : mountedCannons) {
-			var g = rc.entity.get();
-			if (g == null || !g.isAlive()
+			if (filter != null && !filter.test(rc)) {
+				continue;
+			}
+			var g = rc.entity();
+			if (g == null
 					|| !(g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption cannon)) {
 				continue;
 			}
-			if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption) {
+			if (rc.isLance) {
+				rc.triggerUntil = now + 4L;
+				if (!rc.lanceHeld) {
+					rc.lanceHeld = true;
+					cannon.onRedstoneUpdate(sl, g, true, 15, this);
+				}
+				fired = true;
+			} else if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption) {
 				rc.triggerUntil = now + TurretTrunnionBlockEntity.TRIGGER_TICKS;
 				cannon.onRedstoneUpdate(sl, g, true, rc.builtRate, this);
 				fired = true;
@@ -1581,9 +1657,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private void ceaseFireMountedCannons(ServerLevel sl) {
 		for (RingMountedCannon rc : mountedCannons) {
 			rc.triggerUntil = Long.MIN_VALUE;
-			var g = rc.entity.get();
-			if (g != null && g.isAlive()
-					&& g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption ac) {
+			var g = rc.entity();
+			if (g == null) {
+				continue;
+			}
+			if (rc.isLance && rc.lanceHeld
+					&& g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption big) {
+				rc.lanceHeld = false;
+				big.onRedstoneUpdate(sl, g, true, 0, this);
+			} else if (g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption ac) {
 				ac.onRedstoneUpdate(sl, g, true, 0, this);
 			}
 		}
@@ -1637,22 +1719,85 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	@Override
 	public void attach(rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity entity) {
-		if (!(entity.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption)) {
+		if (!(entity.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption cannon)) {
 			return;
 		}
+		UUID uid = entity.getUUID();
 		for (RingMountedCannon rc : mountedCannons) {
-			if (rc.entity.get() == entity) {
-				return;
-			}
-			if (rc.entity.get() == null) {
+			if (rc.entity.get() == entity || (rc.entityId != null && rc.entityId.equals(uid))) {
 				rc.entity = new WeakReference<>(entity);
+				rc.entityId = uid;
+				poseMountedCannon(rc, entity, yaw(), true);
 				return;
 			}
 		}
-		RingMountedCannon added = new RingMountedCannon(entity.blockPosition().subtract(worldPosition),
-				TurretTrunnionBlockEntity.RATE_FALLBACK, TurretTrunnionBlockEntity.RATE_FALLBACK);
+		for (RingMountedCannon rc : mountedCannons) {
+			if (rc.entity.get() == null && rc.entityId == null) {
+				rc.entity = new WeakReference<>(entity);
+				rc.entityId = uid;
+				poseMountedCannon(rc, entity, yaw(), true);
+				return;
+			}
+		}
+		int yComp = (int) Math.round(-dockVerticalOffset());
+		BlockPos rel = entity.blockPosition().offset(0, yComp, 0).subtract(worldPosition);
+		boolean isLance = detectLance(cannon);
+		boolean isAuto = cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption;
+		RingMountedCannon added = new RingMountedCannon(rel, uid,
+				TurretTrunnionBlockEntity.RATE_FALLBACK, TurretTrunnionBlockEntity.RATE_FALLBACK, isLance, isAuto);
 		added.entity = new WeakReference<>(entity);
 		mountedCannons.add(added);
+		poseMountedCannon(added, entity, yaw(), true);
+	}
+
+	/** Detach this active turret from the ring into a free-floating soft-physics {@link CranePartEntity} for crane/physgun lifting. */
+	@Nullable
+	public CranePartEntity detachToSoftLift(ServerLevel sl) {
+		if (!active || stowing) {
+			return null;
+		}
+		CranePartEntity p = part();
+		if (p == null) {
+			return null;
+		}
+		// Put mounted CBC cannons & live blocks back into world briefly so soft-lift captures the whole turret cleanly
+		double currentYaw = yaw();
+		int size = ringSize();
+		net.minecraft.core.Direction fac = dockedRotor ? dockRotorFacing : ringFacing();
+		Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition);
+		Vec3 worldCenter = ship != null
+				? com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, pivotCentre(), false)
+				: pivotCentre();
+		if (worldCenter == null) {
+			worldCenter = pivotCentre();
+		}
+		List<AABB> savedGlue = List.copyOf(glue);
+		putBack(sl, true, null);
+		BlockPos pivot = TurretAssembler.pivot(worldPosition);
+		BlockPos rotorMaster = TurretRotorBlock.resolveMaster(sl, pivot);
+		if (rotorMaster == null) {
+			rotorMaster = pivot;
+		}
+		return TurretSoftLift.liftFromWorld(sl, rotorMaster, size, fac, worldCenter.add(0, 0.35, 0), currentYaw, savedGlue);
+	}
+
+	/** Auto-dock an incoming soft-physics turret within ~2m onto this unoccupied outer ring. */
+	public boolean dockFromSoftLift(ServerLevel sl, CranePartEntity softPart, int softSize,
+			net.minecraft.core.Direction softFacing, List<AABB> savedGlue) {
+		if (active || stowing || softSize != ringSize() || softPart == null || !softPart.isAlive()) {
+			return false;
+		}
+		BlockPos placedRotor = TurretSoftLift.placeOntoRing(sl, softPart, worldPosition, ringSize(), ringFacing(), softFacing);
+		if (placedRotor == null) {
+			return false;
+		}
+		toggle(null);
+		if (active) {
+			sl.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.ANVIL_PLACE,
+					net.minecraft.sounds.SoundSource.BLOCKS, 0.85F, 1.12F);
+			return true;
+		}
+		return false;
 	}
 
 	@Override

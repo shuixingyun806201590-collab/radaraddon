@@ -80,6 +80,7 @@ final class TankTopology {
         else if(be instanceof ITankMainGun) guns.add(be);
         else if(be instanceof TankPanoramicSightBlockEntity sight) sights.add(sight);
         else if(be instanceof WheelBlockEntityBase wheel && !wheel.kind().retractable) wheels.add(wheel);
+        else if(be instanceof com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity) tracks=true;
         else if(be instanceof BreadHmgGun || be instanceof RcwsStationBlockEntity) secondaries.add(be);
         else if(be instanceof SmokeLauncherBlockEntity launcher) smoke.add(launcher);
     }

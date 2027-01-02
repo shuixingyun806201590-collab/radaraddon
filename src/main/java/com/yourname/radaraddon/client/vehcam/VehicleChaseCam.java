@@ -119,7 +119,10 @@ public final class VehicleChaseCam {
         cx = VehicleCamRules.follow(cx, lc.x, dt, VehicleCamRules.TAU_BOUNDS);
         cy = VehicleCamRules.follow(cy, lc.y, dt, VehicleCamRules.TAU_BOUNDS);
         cz = VehicleCamRules.follow(cz, lc.z, dt, VehicleCamRules.TAU_BOUNDS);
-        ruleDist = VehicleCamRules.follow(ruleDist, VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize()), dt, VehicleCamRules.TAU_BOUNDS);
+        boolean tank = TankSeatClient.active();
+        double baseDist = VehicleCamRules.distance(lb.getXsize(), lb.getYsize(), lb.getZsize());
+        double targetDist = tank ? Math.max(5.2, baseDist * 0.72) : baseDist;
+        ruleDist = VehicleCamRules.follow(ruleDist, targetDist, dt, VehicleCamRules.TAU_BOUNDS);
         Vec3 c = VsPhysics.pointToWorld(s, new Vec3(cx, cy, cz), true);
         if (c == null) return;
         // review 8.4: the tracker steps over the real frame time (a stall is no lunge) and stays within MAX_LEAD (no overshoot)
@@ -128,19 +131,31 @@ public final class VehicleChaseCam {
         pvx = tk[1];
         pz = tk[2];
         pvz = tk[3];
-        pivotY = VehicleCamRules.follow(pivotY, c.y + VehicleCamRules.pivotLift(lb.getYsize()), dt, VehicleCamRules.TAU_VERTICAL);
+        double targetLift = tank ? (lb.getYsize() * 0.42 + 0.95) : VehicleCamRules.pivotLift(lb.getYsize());
+        pivotY = VehicleCamRules.follow(pivotY, c.y + targetLift, dt, VehicleCamRules.TAU_VERTICAL);
         Vec3 pivot = new Vec3(px, pivotY, pz);
         float pt = (float) e.getPartialTick();
-        boolean tank = TankSeatClient.active();
         float yaw = tank ? TankSeatClient.viewYaw() : mc.player.getViewYRot(pt);
         float pitch = (float) VehicleCamRules.pitch(tank ? TankSeatClient.viewPitch() : mc.player.getViewXRot(pt));
         Vec3 look = Vec3.directionFromRotation(pitch, yaw);
         try {
-            double allowed = Math.max(VehicleCamRules.CLIP_MIN, Math.min(ruleDist, nearestHit(mc, pivot, look, ruleDist)));
-            double[] cd = VehicleCamRules.clip(camDist, hold, allowed, dt);
-            camDist = cd[0];
-            hold = cd[1];
-            Vec3 want = pivot.subtract(look.scale(camDist));
+            Vec3 want;
+            if (tank && TankSeatClient.commanderRoof() && TankSeatClient.state() != null) {
+                // Commander roof view (short-press RMB, H cycles Center/Left/Right)
+                Vec3 roofAnchor = TankSeatClient.state().optic().add(TankSeatClient.renderOffset(pt)).add(0.0, 0.95, 0.0);
+                Vec3 rightVec = look.cross(new Vec3(0, 1, 0));
+                rightVec = rightVec.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : rightVec.normalize();
+                double lateral = TankSeatClient.roofOffset() * 1.45;
+                Vec3 roofPivot = roofAnchor.add(rightVec.scale(lateral));
+                double roofBack = Math.min(2.35, Math.max(0.6, nearestHit(mc, roofPivot, look, 2.35)));
+                want = roofPivot.subtract(look.scale(roofBack));
+            } else {
+                double allowed = Math.max(VehicleCamRules.CLIP_MIN, Math.min(ruleDist, nearestHit(mc, pivot, look, ruleDist)));
+                double[] cd = VehicleCamRules.clip(camDist, hold, allowed, dt);
+                camDist = cd[0];
+                hold = cd[1];
+                want = pivot.subtract(look.scale(camDist));
+            }
             CameraPositions.set(e.getCamera(), want);
             last = want;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {

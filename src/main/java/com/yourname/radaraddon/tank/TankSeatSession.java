@@ -40,7 +40,7 @@ final class TankSeatSession {
     private float previousYaw,speed;
     private TankInputPacket input;
     private long lastInput,lastTick=Long.MIN_VALUE,rescanAt,boostUntil,lastSelection=-100;
-    private int pulses,lastSlot;
+    private int pulses,lastSlot,primaryIdx,secondaryIdx;
 
     TankSeatSession(ServerPlayer player,TankSeatEntity mount,TankSeatBlockEntity block,Object ship) {
         rider=player;
@@ -134,7 +134,7 @@ final class TankSeatSession {
                 Vec3.directionFromRotation(0,rig.ring.sightBaseYaw()+(float)rig.ring.yaw()),false);
         boolean horizontal=forward!=null;
         if(direction==null) direction=hasGun?gun.directionWorld():horizontal?forward:hull;
-        if(online) direction=demand(direction,input,sighted);
+        if(online) { direction=demand(direction,input,sighted); primaryIdx=input.primaryIdx(); secondaryIdx=input.secondaryIdx(); }
         Vec3 view=online?Vec3.directionFromRotation(input.viewPitch(),input.viewYaw()).normalize():direction;
         if(sighted && (now&1)==0) {
             Vec3 local=TurretFrames.directionToBuilt(level,rig.panorama.getBlockPos(),toLocal(rotation,view),1);
@@ -142,12 +142,14 @@ final class TankSeatSession {
         }
         Vec3 optic;
         if(hasGun) {
-            optic=gun.pivotWorld().add(up.scale(.55)).add(direction.scale(.65));
+            double roofLift = rig.ring != null ? Math.max(0.95, rig.ring.turretRoofHeight() - 0.35) : 0.95;
+            optic=gun.pivotWorld().add(up.scale(roofLift)).add(direction.scale(.85));
         } else if(horizontal) {
-            optic=mount.add(up.scale(.68)).add(forward.scale(.65));
+            optic=mount.add(up.scale(Math.max(.68,rig.ring.turretRoofHeight()+.2-centerLocal.y+rig.ring.getBlockPos().getY()))).add(forward.scale(.65));
         } else if(hasRing) {
             Vec3 ringCenter=TankTopology.center(level,rig.ring.getBlockPos(),ship);
-            optic=(ringCenter!=null?ringCenter:world).add(up.scale(1.15)).add(direction.scale(.65));
+            double roofLift = rig.ring.turretRoofHeight() + 0.45;
+            optic=(ringCenter!=null?ringCenter:world).add(up.scale(roofLift)).add(direction.scale(.85));
         } else {
             optic=world.add(up);
         }
@@ -200,37 +202,66 @@ final class TankSeatSession {
             }
         }
         if(!hasRing) releaseRing();
+        TankWeaponScan catalog=TurretWeaponCatalog.scan(level,rig,hasGun,hasRing,primaryIdx);
+        TankWeaponEntry activePrim=TurretWeaponCatalog.pick(catalog.primaries(),primaryIdx);
+        TankWeaponEntry activeSec=TurretWeaponCatalog.pick(catalog.secondaries(),secondaryIdx);
         TankReloadSnapshot reload=null;
         if(hasGun) {
-            int slot=ammoSlot(keys);
-            if(slot!=0) {
-                boolean force=lastSlot==slot && now>lastSelection && now-lastSelection<=7;
-                if(select(gun,slot,force)) { lastSlot=force?0:slot; lastSelection=now; }
-            }
             if((keys&LASE)!=0) {
                 boolean panoramaMode=sighted && (keys&CITV)!=0;
                 laser.pulse(rider,id,panoramaMode?panorama:optic,panoramaMode?view:direction,now);
             }
             lay(gun,direction,laser.range);
-            if((keys&FIRE)!=0) gun.requestFire(rider.getUUID());
+            if((keys&FIRE)!=0) {
+                if(activePrim==null || activePrim.key().startsWith("main_gun")) {
+                    gun.requestFire(rider.getUUID());
+                } else if(hasRing) {
+                    final String pk=activePrim.key();
+                    rig.ring.fireMountedCannons(mc->pk.equals(TurretWeaponCatalog.classifyKey(mc)));
+                }
+            }
             reload=gun.getReloadSnapshot();
         } else if(hasRing) {
             if((keys&LASE)!=0) {
                 boolean panoramaMode=sighted && (keys&CITV)!=0;
                 laser.pulse(rider,id,panoramaMode?panorama:optic,panoramaMode?view:direction,now);
             }
-            if((keys&FIRE)!=0) rig.ring.fireMountedCannons();
+            if((keys&FIRE)!=0) {
+                if(activePrim!=null) {
+                    final String pk=activePrim.key();
+                    rig.ring.fireMountedCannons(mc->pk.equals(TurretWeaponCatalog.classifyKey(mc)));
+                }
+            }
         }
         boolean damaged=!hasRing && selectedRing!=null;
-        secondary.step(rig,rider,keys,damaged?null:optic.add(direction.scale(laser.range>0?laser.range:TankLaser.LIMIT)),now);
+        boolean secIsRingWeapon=activeSec!=null && ("rotary_auto".equals(activeSec.key()) || "flame".equals(activeSec.key()));
+        if(secIsRingWeapon && hasRing && (keys&SECONDARY)!=0) {
+            final String sk=activeSec.key();
+            rig.ring.fireMountedCannons(mc->sk.equals(TurretWeaponCatalog.classifyKey(mc)));
+        }
+        int secKeys=secIsRingWeapon?(keys&~SECONDARY):keys;
+        secondary.step(rig,rider,secKeys,damaged?null:optic.add(direction.scale(laser.range>0?laser.range:TankLaser.LIMIT)),now,activeSec==null?null:activeSec.key(),hasRing);
         Vec3 muzzle=hasGun?gun.muzzleWorld():horizontal?mount:optic;
-        Vec3 bore=hasGun?gun.directionWorld():horizontal?forward:hull;
+        Vec3 bore;
+        if(hasGun) {
+            bore=gun.directionWorld();
+        } else if(horizontal) {
+            bore=forward;
+        } else if(hasRing) {
+            double totalDeg=rig.ring.ringFacing().toYRot()+rig.ring.yaw();
+            double rad=Math.toRadians(totalDeg);
+            Vector3d localFwd=new Vector3d(-Math.sin(rad),0,Math.cos(rad));
+            rotation.transform(localFwd);
+            bore=new Vec3(localFwd.x,localFwd.y,localFwd.z).normalize();
+        } else {
+            bore=hull;
+        }
         TankNetwork.send(rider,new TankStatePacket(token,entity.getId(),id,world,optic,panorama,muzzle,bore,
                 bearing(hull),relative,rate,speed,drive.throttle(),drive.gear(),rig.left,rig.right,hasGun?gun.caliber():0,
                 reload==null?0:index(reload.chambered()),reload==null?0:index(reload.selected()),reload==null?0:reload.remaining(),
                 reload==null?0:(float)reload.progress(),reload==null?0:reload.reloadSeconds(),secondary.heat,laser.range,laser.lead,
-                laser.sequence,damaged,reload!=null && reload.limited(),sighted,!rig.secondaries.isEmpty(),hasRing && horizontal,
-                0,rig.wheels.size()));
+                laser.sequence,damaged,reload!=null && reload.limited(),sighted,!catalog.secondaries().isEmpty(),hasRing && horizontal,
+                0,rig.wheels.size(),catalog.primaries(),catalog.secondaries(),primaryIdx,secondaryIdx,catalog.loadedShell()));
     }
 
     private static int index(TankAmmoKind kind) { return kind==null?0:kind.ordinal()+1; }

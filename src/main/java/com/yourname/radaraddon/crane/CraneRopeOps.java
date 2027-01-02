@@ -72,7 +72,8 @@ public final class CraneRopeOps {
 			return;
 		}
 		if (p.isShiftKeyDown()) {
-			if (!ctrl.ropes().isEmpty()) {
+			boolean softRel = com.yourname.radaraddon.turret.TurretSoftLift.releaseHook(hookLevel.getUUID());
+			if (!ctrl.ropes().isEmpty() || softRel) {
 				ctrl.ropes().clear();
 				say(p, "released");
 				tel.sendData();
@@ -101,6 +102,9 @@ public final class CraneRopeOps {
 	public static boolean releaseAll(@Nullable AbstractContraptionEntity root, ServerPlayer p) {
 		boolean any = false;
 		for (AbstractContraptionEntity hook : OrdinanceTelNestOps.hookLevels(root)) {
+			if (com.yourname.radaraddon.turret.TurretSoftLift.releaseHook(hook.getUUID())) {
+				any = true;
+			}
 			OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.controlOf(hook);
 			if (ctrl != null && !ctrl.ropes().isEmpty()) {
 				ctrl.ropes().clear();
@@ -139,7 +143,66 @@ public final class CraneRopeOps {
 		}
 	}
 
+	/** Holding a crane rope, right-click a soft-physics turret or docked turret ring contraption to lift/detach it. */
+	public static boolean tryAttachTurret(ServerPlayer p, com.yourname.radaraddon.crane.rig.CranePartEntity part, BlockPos localPos) {
+		CraneRopeHold held = HELD.get(p.getUUID());
+		if (held == null || !(p.level() instanceof ServerLevel sl)) {
+			return false;
+		}
+		Entity hook = sl.getEntity(held.hookId);
+		Vec3 hookW = hook == null ? null : hookWorld(sl, held.telPos, hook);
+		if (hookW == null) {
+			HELD.remove(p.getUUID());
+			say(p, "dropped");
+			return true;
+		}
+		com.yourname.radaraddon.crane.rig.CranePartEntity targetPart = part;
+		if (!com.yourname.radaraddon.turret.TurretSoftLift.isSoftLift(part)) {
+			BlockPos own = part.owner();
+			if (own != null && sl.isLoaded(own)
+					&& sl.getBlockEntity(own) instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring
+					&& ring.active() && ring.part() == part) {
+				targetPart = ring.detachToSoftLift(sl);
+				if (targetPart == null) {
+					return true;
+				}
+			} else {
+				return false;
+			}
+		}
+		double d = hookW.distanceTo(targetPart.position());
+		if (d > MAX_ROPE) {
+			say(p, "too_far");
+			return true;
+		}
+		double len = Math.max(1.2, Math.min(MAX_ROPE, d));
+		com.yourname.radaraddon.turret.TurretSoftLift.attachHook(targetPart, held.telPos, held.hookId, len);
+		HELD.remove(p.getUUID());
+		p.displayClientMessage(Component.literal("吊钩钢缆已挂接软物理炮塔（绳长 " + String.format(java.util.Locale.ROOT, "%.1f", len) + "m）"), true);
+		return true;
+	}
+
+	private static boolean tryAttachGroundTurret(ServerPlayer p, Level level, CraneRopeHold held, BlockPos clicked) {
+		if (!(level instanceof ServerLevel sl)) return false;
+		BlockPos rotorPos = com.yourname.radaraddon.turret.TurretRotorBlock.resolveMaster(sl, clicked);
+		if (rotorPos == null) return false;
+		if (!(sl.getBlockState(rotorPos).getBlock() instanceof com.yourname.radaraddon.turret.TurretRotorBlock rb)) return false;
+		Entity hook = sl.getEntity(held.hookId);
+		Vec3 hookW = hook == null ? null : hookWorld(sl, held.telPos, hook);
+		if (hookW == null) return false;
+		var lifted = com.yourname.radaraddon.turret.TurretSoftLift.liftFromWorld(sl, rotorPos, rb.ringSize(), rb.facingOf(sl.getBlockState(rotorPos)), null, 0.0, List.of());
+		if (lifted == null) return false;
+		double len = Math.max(1.2, Math.min(MAX_ROPE, hookW.distanceTo(lifted.position())));
+		com.yourname.radaraddon.turret.TurretSoftLift.attachHook(lifted, held.telPos, held.hookId, len);
+		HELD.remove(p.getUUID());
+		p.displayClientMessage(Component.literal("吊钩钢缆已起吊预制炮塔（绳长 " + String.format(java.util.Locale.ROOT, "%.1f", len) + "m）"), true);
+		return true;
+	}
+
 	private static void attach(ServerPlayer p, Level level, CraneRopeHold held, BlockPos clicked, Vec3 hit) {
+		if (tryAttachGroundTurret(p, level, held, clicked)) {
+			return;
+		}
 		if (level.getBlockEntity(held.telPos) instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity base) {
 			attachRig(p, level, held, base, clicked, hit);
 			return;
@@ -229,7 +292,8 @@ public final class CraneRopeOps {
 		}
 		List<CraneRopeLeg> ropes = base.ropes(row);
 		if (p.isShiftKeyDown()) {
-			if (!ropes.isEmpty()) {
+			boolean softRel = com.yourname.radaraddon.turret.TurretSoftLift.releaseHook(part.getUUID());
+			if (!ropes.isEmpty() || softRel) {
 				base.releaseRopes(row);
 				say(p, "released");
 				base.ropesChanged("rope release");

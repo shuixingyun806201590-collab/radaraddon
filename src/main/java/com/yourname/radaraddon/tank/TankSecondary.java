@@ -24,6 +24,10 @@ final class TankSecondary {
     }
 
     void step(TankTopology vehicle,ServerPlayer player,int keys,Vec3 point,long now) {
+        step(vehicle,player,keys,point,now,null,false);
+    }
+
+    void step(TankTopology vehicle,ServerPlayer player,int keys,Vec3 point,long now,String selected,boolean onRing) {
         heat=Math.max(0,heat-.006f);
         if(heat<.4f) overheated=false;
         if((keys&SMOKE)!=0 && now>=smokeUntil) {
@@ -31,11 +35,13 @@ final class TankSecondary {
                 if(vehicle.valid(tube)) SmokeLauncherOps.tryFireCommanded(vehicle.level,tube.getBlockPos());
             smokeUntil=now+SmokeLauncherOps.FIRE_INTERVAL;
         }
-        if(point==null) { release();return; }
+        if(point==null || (onRing && selected==null)) { release();return; }
         if(station!=null && (!vehicle.valid(station) || RcwsCrewControl.manual(station))) release();
         boolean trigger=(keys&SECONDARY)!=0 && !overheated;
         for(var be:vehicle.secondaries) {
             if(!vehicle.valid(be) || CrewGun.crewOwnsMount(vehicle.level,be.getBlockPos())) continue;
+            if(onRing && com.yourname.radaraddon.turret.TurretFrames.ringAt(vehicle.level,be.getBlockPos())!=vehicle.ring) continue;
+            if(selected!=null && (be instanceof BreadHmgGun ? !"hmg".equals(selected) : !"rcws".equals(selected))) continue;
             boolean shot;
             if(be instanceof BreadHmgGun gun && gun.operator()==null) {
                 if(gun.belt()==0 && gun.reloadUntil()==Long.MIN_VALUE && BreadHmgAmmo.boxes(gun.items())>0) {

@@ -1,8 +1,5 @@
 package com.yourname.radaraddon.tank;
 
-import com.yourname.radaraddon.crew.CrewApproach;
-import com.yourname.radaraddon.crew.CrewRules;
-import com.yourname.radaraddon.crew.CrewSeats;
 import com.yourname.radaraddon.turret.TurretFrames;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
@@ -14,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.fluids.FluidType;
 
@@ -69,17 +65,7 @@ public final class TankSeatEntity extends Entity {
     }
 
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        if(!(level() instanceof ServerLevel sl) || lastWorld==null) return super.getDismountLocationForPassenger(passenger);
-        Object ship=TankFeed.carrier(sl,seatCell());
-        AABB bounds=ship==null?null:VsPhysics.worldBounds(ship);
-        if(bounds!=null) {
-            double[] lo={bounds.minX,bounds.minY,bounds.minZ},hi={bounds.maxX,bounds.maxY,bounds.maxZ};
-            double[] point=CrewApproach.approach(lo,hi,new double[]{lastWorld.x,lastWorld.y,lastWorld.z});
-            if(point!=null) {
-                Vec3 floor=CrewSeats.stand(sl,point[0],bounds.minY,point[1]);
-                if(floor!=null && CrewRules.outsideHull(lo,hi,floor.x,floor.y,floor.z,passenger.getBbWidth()*.5)) return floor;
-            }
-        }
-        return lastWorld.add(0,.6,0);
+        if(!(level() instanceof ServerLevel) || lastWorld==null) return super.getDismountLocationForPassenger(passenger);
+        return lastWorld.add(0, .35, 0);
     }
 }

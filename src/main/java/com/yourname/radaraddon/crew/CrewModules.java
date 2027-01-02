@@ -84,6 +84,7 @@ public final class CrewModules {
     }
     /** Called only for the manual crew channel. Original kinetics and AI operation remain untouched. */
     public static boolean crewInput(ServerLevel l,Object ship,long id,BlockEntity wheel) {
+        if (com.yourname.radaraddon.tank.TankSeatSessions.driving(id)) return true;
         CrewVehicle car=CrewVehicleData.get(l.getServer()).live.get(id);
         if (car==null) return true;
         CrewModules c=get(l,ship,car);

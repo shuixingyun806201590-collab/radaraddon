@@ -231,17 +231,24 @@ public class TankSeatPhase2Test {
         assertFalse(new TankInputPacket(1,-1,0,0,0,0).valid());
         FriendlyByteBuf buf=new FriendlyByteBuf(Unpooled.buffer());
         try {
-            var request=new TankInputPacket(555,SCOPE|AMMO4|UP,-178,29,155,-2);
+            assertFalse(new TankInputPacket(555,0,0,0,0,0,16,0).valid());
+            var request=new TankInputPacket(555,SCOPE|AMMO4|UP,-178,29,155,-2,1,2);
             TankInputPacket.encode(request,buf);
             assertEquals(request,TankInputPacket.decode(buf));
             Vec3 seat=new Vec3(7500000.5,74.8,-4532760.3);
             for(boolean optic:new boolean[]{true,false}) {
                 var packet=new TankStatePacket(555,334,4294967297L,seat,seat.add(0,1,0),seat.add(.1,2,2),seat.add(4,0,0),
-                        new Vec3(.6,0,.8),126,90,36,-6,-1,-2,100,80,125,4,2,19,.42f,3.4f,.81f,1200,12,3,true,false,optic,true,!optic,2,16);
+                        new Vec3(.6,0,.8),126,90,36,-6,-1,-2,100,80,125,4,2,19,.42f,3.4f,.81f,1200,12,3,true,false,optic,true,!optic,2,16,
+                        java.util.List.of(new TankWeaponEntry("a","主",1,1),new TankWeaponEntry("b","主",1,1)),
+                        java.util.List.of(new TankWeaponEntry("c","副",2,2)),1,0,"HE");
                 TankStatePacket.encode(packet,buf);
-                assertTrue(buf.readableBytes()<150);
+                assertTrue(buf.readableBytes()<200);
                 var decoded=TankStatePacket.decode(buf);
                 assertEquals(packet.ship(),decoded.ship());
+                assertEquals(packet.primaryWeapons(),decoded.primaryWeapons());
+                assertEquals(packet.secondaryWeapons(),decoded.secondaryWeapons());
+                assertEquals("HE",decoded.loadedShell());
+                assertEquals(1,decoded.primaryIdx());
                 assertEquals(packet.seat(),decoded.seat());
                 assertTrue((optic?packet.panorama():packet.optic()).distanceTo(decoded.panorama())<1e-5);
                 assertEquals(4,decoded.chamber());

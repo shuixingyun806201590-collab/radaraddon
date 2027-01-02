@@ -20,14 +20,15 @@ public enum TankKeys {
     UP(GLFW_KEY_E), DOWN(GLFW_KEY_Q), BRAKE(GLFW_KEY_SPACE), FREE(GLFW_KEY_C),
     SIGHT(GLFW_KEY_LEFT_SHIFT), OPTIC(GLFW_KEY_T), EXIT(GLFW_KEY_X), ZOOM(GLFW_KEY_Z), CHANNEL(GLFW_KEY_N),
     PANORAMA(GLFW_KEY_V), DESIGNATE(GLFW_KEY_B), LASE(GLFW_KEY_F),
+    ROOF_OFFSET(GLFW_KEY_H), CURSOR_ALT(GLFW_KEY_LEFT_ALT),
     FIRE(GLFW_MOUSE_BUTTON_LEFT, true), SECONDARY(GLFW_MOUSE_BUTTON_RIGHT, true),
     AMMO_1(GLFW_KEY_1), AMMO_2(GLFW_KEY_2), AMMO_3(GLFW_KEY_3), AMMO_4(GLFW_KEY_4), SMOKE(GLFW_KEY_G);
 
     private static final TankKeys[] ALL = values();
     private static final long EXIT_NS = 350_000_000L;
     private final KeyMapping binding;
-    private long since;
-    private boolean held, exitSent;
+    private long since, lastHoldNs;
+    private boolean held, exitSent, justReleased;
     private int pulses;
 
     TankKeys(int code) { this(code, false); }
@@ -56,6 +57,8 @@ public enum TankKeys {
             if (action == GLFW_RELEASE) {
                 if (!key.held) continue;
                 key.held = false;
+                key.lastHoldNs = System.nanoTime() - key.since;
+                key.justReleased = true;
                 if (key == SIGHT) TankSeatClient.sightEdge(false, System.nanoTime());
                 if (key == OPTIC || (key == EXIT && !key.exitSent && System.nanoTime() - key.since >= EXIT_NS))
                     key.pulses = 1;
@@ -65,9 +68,10 @@ public enum TankKeys {
             if (action == GLFW_PRESS && !key.held) {
                 key.held = true;
                 key.exitSent = false;
+                key.justReleased = false;
                 key.since = System.nanoTime();
                 if (key == SIGHT) TankSeatClient.sightEdge(true, key.since);
-                if (key != SIGHT && key != OPTIC && key != EXIT) key.pulses = Math.min(2, key.pulses + 1);
+                if (key != SIGHT && key != OPTIC && key != EXIT && key != CURSOR_ALT && (key != SECONDARY || TankSeatClient.scoped())) key.pulses = Math.min(2, key.pulses + 1);
             }
             return true;
         }
@@ -95,11 +99,21 @@ public enum TankKeys {
 
     boolean held() { return held; }
     boolean down() { return pressed() || held; }
+    long heldNanos() { return held ? (System.nanoTime() - since) : 0L; }
+
+    boolean consumeShortRelease(long maxNs) {
+        if (!justReleased) return false;
+        justReleased = false;
+        return lastHoldNs < maxNs;
+    }
+
+    void clearRelease() { justReleased = false; }
+
     String label() { return binding.getTranslatedKeyMessage().getString(); }
 
     static void clear() {
         for (TankKeys key : ALL) {
-            key.held = key.exitSent = false;
+            key.held = key.exitSent = key.justReleased = false;
             key.pulses = 0;
         }
     }

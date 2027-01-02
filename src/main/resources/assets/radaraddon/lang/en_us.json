@@ -4111,5 +4111,7 @@
   "block.radaraddon.turret_rotor_5x5": "5x5 Turret Inner Rotor Ring",
   "message.radaraddon.turret_rotor.tip": "%sx%s Turret Inner Rotor: glue your turret onto this ring, then bring a matching outer ring base within 6 blocks and right-click the base to snap-dock.",
   "message.radaraddon.turret_ring.docked": "Snap-docked %sx%s prefabricated turret: %s blocks",
-  "message.radaraddon.turret_ring.dock_blocked": "Space above the turret ring is obstructed; cannot snap-dock the prefab turret."
+  "message.radaraddon.turret_ring.dock_blocked": "Space above the turret ring is obstructed; cannot snap-dock the prefab turret.",
+  "key.radaraddon.tank.roof_offset": "Cycle Commander Roof Offset",
+  "key.radaraddon.tank.cursor_alt": "Unlock Cursor in Gunner Sight"
 }

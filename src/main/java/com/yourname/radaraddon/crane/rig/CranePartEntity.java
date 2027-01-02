@@ -47,6 +47,8 @@ public class CranePartEntity extends AbstractContraptionEntity {
 	/** PL-023 §10: this part is a turret wreck (set by {@code turret.TurretWrecks} on the server; a client reads it). */
 	private static final EntityDataAccessor<Boolean> WRECK = SynchedEntityData.defineId(CranePartEntity.class,
 			EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Boolean> SOFT_LIFT = SynchedEntityData.defineId(CranePartEntity.class,
+			EntityDataSerializers.BOOLEAN);
 
 	private double[] rot = CraneRigMath.IDENTITY.clone();
 	private double[] prevRot = CraneRigMath.IDENTITY.clone();
@@ -99,6 +101,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		entityData.define(ROT, new Quaternionf());
 		entityData.define(ROT_TICK, 0);
 		entityData.define(WRECK, false);
+		entityData.define(SOFT_LIFT, false);
 	}
 
 	/** PL-023 §10: a turret wreck (synced; the owner is sent to a client only with the spawn, so a client cannot go by it). */
@@ -108,6 +111,14 @@ public class CranePartEntity extends AbstractContraptionEntity {
 
 	public void setWreck(boolean wreck) {
 		entityData.set(WRECK, wreck);
+	}
+
+	public boolean softLift() {
+		return entityData.get(SOFT_LIFT);
+	}
+
+	public void setSoftLift(boolean softLift) {
+		entityData.set(SOFT_LIFT, softLift);
 	}
 
 	// ---- pose ----------------------------------------------------------------------------------------------------------
@@ -292,7 +303,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
      * server check consult the same UUID table, even before the first entity tick. */
     public boolean renderablePart() {
         if (!isAlive()) return false;
-        if (spike!=null || wreck()) return true;
+        if (spike!=null || wreck() || softLift()) return true;
         if (owner==null || !level().isLoaded(owner)) return false;
         var host=level().getBlockEntity(owner);
         if (host==null || host.isRemoved()) return false;
@@ -304,7 +315,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
     }
 
     void checkOwner(net.minecraft.server.level.ServerLevel level) {
-        if (spike!=null || wreck()) return;
+        if (spike!=null || wreck() || softLift()) return;
         if (owner!=null && !level.isLoaded(owner)) {
             ownerWait=farTicks=0;
             partReach=-1;
@@ -412,6 +423,9 @@ public class CranePartEntity extends AbstractContraptionEntity {
 
 	@Override
 	public void teleportTo(double x, double y, double z) {
+		if (softLift()) {
+			super.teleportTo(x, y, z);
+		}
 	}
 
 	@Override
@@ -433,6 +447,21 @@ public class CranePartEntity extends AbstractContraptionEntity {
 			net.minecraft.world.InteractionHand hand) {
 		if (wreck() && com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(this, player, hand)) {
 			return true;
+		}
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp
+				&& com.yourname.radaraddon.crane.CraneRopeOps.tryAttachTurret(sp, this, localPos)) {
+			return true;
+		}
+		if (softLift() && hand == net.minecraft.world.InteractionHand.MAIN_HAND && player.getItemInHand(hand).isEmpty()) {
+			var info = getContraption() == null ? null : getContraption().getBlocks().get(localPos);
+			boolean clickedRotor = localPos.equals(BlockPos.ZERO)
+					|| (info != null && info.state().getBlock() instanceof com.yourname.radaraddon.turret.TurretRotorBlock);
+			if (clickedRotor) {
+				if (level() instanceof net.minecraft.server.level.ServerLevel sl && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+					com.yourname.radaraddon.turret.TurretSoftLift.blockify(sl, this, sp);
+				}
+				return true;
+			}
 		}
 		return super.handlePlayerInteraction(player, localPos, side, hand);
 	}
