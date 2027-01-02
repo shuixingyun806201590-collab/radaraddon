@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- cannon1230 · Codex · [坦克一期与座圈](docs/ai/tasks/2027-01-02-dual.md) 海猴 integrate-cannon-1230@d3902777b73e 含 606ec165ce45。十型航炮与吊装复验通过，已备份覆盖客户端 54F80BA8，366/366，tank 6 专服用户同步。
+- cannon1230 · Codex · [座圈吊装与驾驶](docs/ai/tasks/2027-01-02-dual.md) 海猴 integrate-cannon-1230@6c530a39e8cb 含四项 Gemini 提交。90°/180° 实机通过，客户端 54F80BA8 → E893C812，370/370，专服用户同步。
 - 海猴 · Codex / integrate-cannon-1230 · [双联与四联塔](docs/ai/tasks/2027-01-02-dual.md) a896b3d49824，rcws 6，包 32B02BCC 仅交付待双端实测。
 - [渲染、节点与供弹](docs/ai/tasks/2027-01-01-render-perf.md) ab5e718154a6 包70206146、[履带垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 待实测。
 - [战损、手动伞、创造页、电台与路桥合入记录](docs/ai/tasks/2027-01-02-dual.md) 专服由用户同步，复连实测待验。
