@@ -40,7 +40,7 @@ public final class SupportOrbit {
 	 * 规划器绕就位点盘旋（半径 700），喷气机飞到离目标 3.2 km、离召唤点 3.4 km，80~95 s 才就位。现取刚够直线进场的距离：
 	 * 对地机放出时 ≥ 0.9×1700 = 1530 m，在 GaPlanner DIVE_START 1500 与 APPROACH 1.5×ORBIT_RADIUS 1200 之外；制空机 2 km；直升机贴着 AGM 窗。
 	 */
-	public static final double SETUP_JET = 1700, SETUP_FIGHTER = 2000, SETUP_HELI = 1100;
+	public static final double SETUP_JET = 1250, SETUP_FIGHTER = 2000, SETUP_HELI = 1100;
 	/**
 	 * 就位判据：从目标看本机的方位与所选方向差 ≤ {@link #SETUP_TOL}，且离目标 ≥ 就位距离的 {@link #SETUP_MIN} 倍。不再等机头朝目标（RW-3b）：
 	 * 那要绕就位点盘一整圈、越飞越远；放出目标后规划器自己转向目标直线进场，转弯半径内仍在这一侧。

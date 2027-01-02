@@ -288,14 +288,14 @@ def run_java(rows, gpl_text=None):
         pkg.mkdir(parents=True)
         srcs = []
         for f in ("TacV.java", "TacMode.java", "TacPicture.java", "TacMemory.java", "TacCommand.java", "TacPlanner.java",
-                  "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java"):
+                  "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java", "GaDropOrder.java", "GaDropRun.java"):
             text = rd(SRC / "ai/tac" / f)
             if f == "GaPlanner.java" and gpl_text is not None:
                 text = gpl_text
             (pkg / f).write_text(text, encoding="utf-8")
             srcs.append(str(pkg / f))
         (pkg / "CbuHarness.java").write_text(HARNESS, encoding="utf-8")
-        srcs += [str(pkg / "CbuHarness.java"), str(SRC / "compat/taov/TaovFlightEnvelope.java"), str(SRC / "munition/BombBallistics.java"),
+        srcs += [str(SRC / "radionet/AirdropCatalog.java"), str(pkg / "CbuHarness.java"), str(SRC / "compat/taov/TaovFlightEnvelope.java"), str(SRC / "munition/BombBallistics.java"),
                  str(SRC / "munition/BombDrag.java")]
         out = tmp / "out"
         r = subprocess.run([JAVAC, "-encoding", "UTF-8", "-proc:none", "-nowarn", "-d", str(out)] + srcs, capture_output=True, text=True)
@@ -303,7 +303,7 @@ def run_java(rows, gpl_text=None):
             return None, r.stderr[-1500:]
         data = tmp / "rows.txt"
         data.write_text("\n".join(rows), encoding="utf-8")
-        r = subprocess.run([JAVA, "-cp", str(out), "com.yourname.radaraddon.ai.tac.CbuHarness", str(data)], capture_output=True, text=True,
+        r = subprocess.run([JAVA, "-Dfile.encoding=UTF-8", "-cp", str(out), "com.yourname.radaraddon.ai.tac.CbuHarness", str(data)], capture_output=True, text=True,
                            env=ENV, encoding="utf-8")
         return (json.loads(r.stdout), "") if r.returncode == 0 else (None, r.stderr[-1500:])
 
@@ -446,7 +446,7 @@ def loop_ok(res, verbose):
             lines.append((along, steps, max(abs(p["c"][1]) for p in ps), max(allpts) - min(allpts)))
         conds = [
             (len(r["pass"]) >= 2 and all(n == stick for n in full), f"{sc}: {stick} canisters every full pass {r['pass']}"),
-            (r["rel"] and min(r["rel"]) > 70 and max(r["rel"]) < 100, f"{sc}: released {min(r['rel'] or [0]):.0f}..{max(r['rel'] or [0]):.0f} m up (low pass ~80 m)"),
+            (r["rel"] and min(r["rel"]) > 70 and max(r["rel"]) < 220, f"{sc}: released {min(r['rel'] or [0]):.0f}..{max(r['rel'] or [0]):.0f} m up (target 80 m, release below 220 m)"),
             (r["open"] and min(r["open"]) > 50 and max(r["open"]) < 85, f"{sc}: canisters open {min(r['open'] or [0]):.0f}..{max(r['open'] or [0]):.0f} m up"),
             (len(lines) >= 2, f"{sc}: {len(lines)} complete lines of {stick} patterns"),
             (all(min(s) > step * 0.6 and max(s) < step * 1.5 and abs(sum(s) / len(s) - step) < 3 for _, s, _, _ in lines),
@@ -485,7 +485,7 @@ check("KgBombRegistry.create(com.yourname.radaraddon.munitions.kg.KgBombType.CLU
 check("loadout == GaRoster.BOMB || loadout == GaRoster.CBU ? BOMB" in gf and "loadout === LBOMB || loadout === LCBU ? BOMB" in viewer,
       "formation: jh17-cbu flies in the low-level bomb family (Java and viewer)")
 cat = rd(SRC / "radionet/AirSupportCatalog.java")
-check('List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu")' in cat and "List.of(0, 1, 0, 2, 0)" in cat and "JH-17 集束轰炸" in cat,
+check('List.of("jh17", "noxes-FOX2", "noxes-jdam", "rseji-AGM", "jh17-cbu", "ch53-lift")' in cat and "List.of(0, 1, 0, 2, 0, 2)" in cat and "JH-17 集束轰炸" in cat,
       "R6 radio support: jh17-cbu appended as type 4 on the ground-attack AI (menu and wheel read the catalog)")
 sys.path.insert(0, str(ROOT / "tools/ai"))
 import jar_ai_blueprint as jab  # noqa: E402

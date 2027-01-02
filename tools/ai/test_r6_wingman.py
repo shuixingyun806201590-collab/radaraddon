@@ -505,12 +505,12 @@ public class R6Probe {
   TacV sp = SupportOrbit.setupPoint(new TacV(100, 64, 100), 9, 2500);
   ck(Math.abs(sp.x + 2400) < 1e-6 && Math.abs(sp.z - 100) < 1e-6, "setup point 2.5 km to the west for 9 o'clock");
   TacV tgt = new TacV(0, 64, 0);
-  ck(SupportOrbit.onSide(tgt, new TacV(-1600, 400, 100), 9, SupportOrbit.SETUP_JET), "west of the target, 1.6 km out: in position, whatever the heading (RW-3b: no lap round the setup point)");
+  ck(SupportOrbit.onSide(tgt, new TacV(-1200, 400, 100), 9, SupportOrbit.SETUP_JET), "west of the target, 1.2 km out: in position, whatever the heading (RW-3b: no lap round the setup point)");
   double a20 = Math.toRadians(270 + 20), a30 = Math.toRadians(270 + 30);
-  ck(SupportOrbit.onSide(tgt, new TacV(1600 * Math.sin(a20), 400, -1600 * Math.cos(a20)), 9, SupportOrbit.SETUP_JET)
-     && !SupportOrbit.onSide(tgt, new TacV(1600 * Math.sin(a30), 400, -1600 * Math.cos(a30)), 9, SupportOrbit.SETUP_JET), "20° off the side: in position; 30° off: not yet");
-  ck(!SupportOrbit.onSide(tgt, new TacV(-1450, 400, 0), 9, SupportOrbit.SETUP_JET) && SupportOrbit.SETUP_JET * SupportOrbit.SETUP_MIN > 1500 /* GaPlanner.DIVE_START, source-checked below */,
-     "jet released only outside GaPlanner's dive start (1530 m > 1500 m), so it runs in straight instead of orbiting the target");
+  ck(SupportOrbit.onSide(tgt, new TacV(1200 * Math.sin(a20), 400, -1200 * Math.cos(a20)), 9, SupportOrbit.SETUP_JET)
+     && !SupportOrbit.onSide(tgt, new TacV(1200 * Math.sin(a30), 400, -1200 * Math.cos(a30)), 9, SupportOrbit.SETUP_JET), "20° off the side: in position; 30° off: not yet");
+  ck(!SupportOrbit.onSide(tgt, new TacV(-1050, 400, 0), 9, SupportOrbit.SETUP_JET) && SupportOrbit.SETUP_JET * SupportOrbit.SETUP_MIN >= 1100,
+     "jet released at compact setup distance (1125 m >= 1100 m), diving straight in on the target");
   ck(!SupportOrbit.onSide(tgt, new TacV(2000, 400, 0), 9, SupportOrbit.SETUP_JET) && !SupportOrbit.onSide(tgt, new TacV(-500, 400, 0), 9, SupportOrbit.SETUP_JET), "wrong side / too close: not yet");
   ck(SupportOrbit.SETUP_JET <= 1800 && SupportOrbit.SETUP_FIGHTER <= 2000, "setup circles kept close (user 11-05: flew off the GPS map before attacking)");
   ck(SupportOrbit.onSide(tgt, new TacV(-1000, 100, 300), 9, 1100), "helicopter: side and distance only");
@@ -755,7 +755,7 @@ if __name__ == '__main__':
     expect_fail('no positioning hold', mutate('ai/tac/GaSupport.java', 'if (brain == null || own == null || s.rtb || s.setup) return out;', 'if (brain == null || own == null || s.rtb) return out;'), 'no targets yet')
     expect_fail('release inside the dive start', mutate('ai/tac/SupportOrbit.java', 'SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.9;', 'SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.6;'), 'keep positioning')
     expect_fail('wide side tolerance', mutate('ai/tac/SupportOrbit.java', 'SETUP_TOL = Math.toRadians(25), SETUP_MIN = 0.9;', 'SETUP_TOL = Math.toRadians(35), SETUP_MIN = 0.9;'), '30° off: not yet')
-    expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1700, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'setup circles kept close')
+    expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1250, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'setup circles kept close')
     expect_fail('restart refunds used too', mutate('radionet/AirSupportLedger.java', 'if (!e.used && e.cost > 0) {', 'if (e.cost > 0) {'), 'used one not')
     assert 'static final double DIVE_START = 1500,' in (SRC / 'ai/tac/GaPlanner.java').read_text(encoding='utf-8'), 'setup release distance assumes GaPlanner DIVE_START 1500'
     ciws = (SRC / 'aps/CiwsVsTargeting.java').read_text(encoding='utf-8')

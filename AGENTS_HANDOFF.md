@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- cannon1230 · Codex · 四联塔接入，范围 RCWS、注册、渲染与测试，合航空 AI 两项，仅交包。
 - cannon1230 · [双联塔](docs/ai/tasks/2027-01-02-dual.md) c68b5796e1fd，rcws 5，已复验未装。
 - [渲染、节点与供弹](docs/ai/tasks/2027-01-01-render-perf.md) ab5e718154a6 包70206146、[履带垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 待实测。
 - [手动开伞](工作经验/lessons/2027-01-01-ejection-reserve.md) f4ebe7dd41df、[战损](工作经验/lessons/2027-01-01-native-airframes.md) 069e9bd5bfc1、[创造页](工作经验/lessons/2027-01-01-tab-snapshot.md) 11189303d1a2、[红石](工作经验/lessons/2026-12-30-cannon-contact.md) bd510d2c5d12、[电台](docs/ai/tasks/2027-01-01-daily.md) 9473699d3ce4。parachute 3 专服用户同步，复连实听实弹开伞待验。
@@ -35,6 +36,8 @@
 - [12-29 海猴联机交界](docs/ai/tasks/2026-12-29-dh-seam.md) · integrate-flow-1228 已装 0199b1e5ce25 / A1B7F819，244/244。服端由玩家同步。
 
 - 12-29 [VS2 机库遮雨](docs/ai/tasks/2026-12-29-shiprain.md) · integrate-shiprain-1229@1c708337f7c6 含 705e5f84dd8b，已推登记。客户端专项编译、姿态与离屏已过，实机舱室待验，交 guard-50 统包。
+- 高空战役 AI / Codex，D:/CodexBuilds/lmur1229，海猴 integrate-optics-20261228，范围 VsTerrainAhead 与 CampaignFlightRuntime，7b78aeb57984 已推登记并通知 cannon 统包，编译及离线通过，待合线，未部署或实飞。
+
 - **cm31229 · [近距离格斗导弹三型](docs/ai/tasks/2026-12-29-close3.md)**　Codex，D:/CodexBuilds/cm31229，海猴 integrate-optics-20261228@dc8f0f8f3eaa 含 e1206fa26b9d，88／主协议 390，251 包。初版 23 组通过，前翼后掠及薄尖已修，封装及单实例 TK-017 九图已复验。交 guard-50 统包，未覆盖。
 
 - [12-27 至 12-29 各组交付与原待复验事项](docs/ai/archive/2026-12-30-flow-history.md)

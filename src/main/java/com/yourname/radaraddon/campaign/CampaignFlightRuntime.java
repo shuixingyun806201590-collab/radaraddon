@@ -24,6 +24,9 @@ public final class CampaignFlightRuntime {
     private BlockPos reference;
     private BlockEntity brain;
     private long nextReference;
+    private long guardHoldUntil = Long.MIN_VALUE;
+    private long progressTick = Long.MIN_VALUE;
+    private double progressX, progressZ;
 
     private CampaignFlightRuntime(CampaignUnit u) {
         id = u.shipId;
@@ -85,7 +88,27 @@ public final class CampaignFlightRuntime {
         if (tick == now) return;
         tick = now;
         boolean was = protectedFlight;
-        protectedFlight = AirCorridor.active(was, u.vel.horizontalDistanceSqr(),
+        boolean stalled = false;
+        if (was && u.pos != null) {
+            if (progressTick == Long.MIN_VALUE || now < progressTick) {
+                progressTick = now;
+                progressX = u.pos.x;
+                progressZ = u.pos.z;
+            } else if (now - progressTick >= 10) {
+                double dx = u.pos.x - progressX, dz = u.pos.z - progressZ;
+                if (dx * dx + dz * dz < 16.0) {
+                    stalled = true;
+                    guardHoldUntil = now + 100;
+                }
+                progressTick = now;
+                progressX = u.pos.x;
+                progressZ = u.pos.z;
+            }
+        } else {
+            progressTick = Long.MIN_VALUE;
+        }
+        boolean holdGuard = stalled || now < guardHoldUntil;
+        protectedFlight = !holdGuard && AirCorridor.active(was, u.vel.horizontalDistanceSqr(),
                 VsAheadConfig.playerViewSpeed(), VsAheadConfig.noNewSpeed(), VsAheadConfig.onSpeed(),
                 VsPhysics.aircraftTerrainReady(l,id), AirRoute.runwayMotion(u) || AirRoute.landing(u));
         if (was != protectedFlight) {

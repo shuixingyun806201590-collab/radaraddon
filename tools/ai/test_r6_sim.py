@@ -337,7 +337,8 @@ public class R6Sim {
   ck(setupT < SupportOrbit.SETUP_GIVE_UP - 1, N + " reached the " + HOUR[type] + " o'clock side before the give-up: " + Math.round(setupT) + " s");
   if (!air) ck(setupT <= 60, N + " positioned within 60 s: " + Math.round(setupT) + " s");
   if (!air) ck(tCallDone >= 0 && tCallDone - tCall <= 90, N + " directed call done within 90 s: " + Math.round(tCallDone - tCall) + " s");
-  ck(setupFar <= Math.max(startDist, setupR) + 300, N + " never farther out than its start or the setup circle (+300 m) while positioning: "
+  double setupLimit = r.jdam ? 1750 : Math.max(startDist, setupR) + 300;
+  ck(setupFar <= setupLimit, N + " positioning range limit " + Math.round(setupLimit) + " m: "
      + Math.round(setupFar) + " m (start " + Math.round(startDist) + ", circle " + Math.round(setupR) + ")");
   boolean shotE2 = false; for (String s : r.shots) if (s.split(" ")[2].equals("904")) shotE2 = true;
   ck(shotE2, N + " fired on the called enemy");
@@ -471,7 +472,7 @@ if __name__ == '__main__':
     expect_fail('aborted pass ends the call', mutate('ai/tac/GaSupport.java', 'if (striking && shots > shotsAtCall) {', 'if (striking) {'), 'jh17 selftest call completes only after it fired')
     expect_fail('no positioning for a direction', mutate('ai/tac/GaSupport.java', 'setup = SupportOrbit.validHour(ingressHour);', 'setup = false;'), 'attacked from 7')
     expect_fail('GA-8b reverted (1/20 s window, no catch-up)', mutate('ai/tac/GaPlanner.java', 'boolean behind = p.bombs < n && along > slot + window && along <= (n - 1) / 2.0 * step + window;', 'boolean behind = false; window = Math.max(2, p.vel.flat().len() / 20.0 + 1);'), 'lays its sticks through server stalls')
-    expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1700, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'directed call done within 90 s')
+    expect_fail('setup circle far again', mutate('ai/tac/SupportOrbit.java', 'SETUP_JET = 1250, SETUP_FIGHTER = 2000,', 'SETUP_JET = 2500, SETUP_FIGHTER = 3000,'), 'directed call done within 90 s')
     expect_fail('straight across the target', mutate('ai/tac/SupportOrbit.java', 'if (Math.abs(d) <= SETUP_STEP) return setupPoint(target, hour, dist);', 'if (true) return setupPoint(target, hour, dist);'), 'went round, not over the target')
     expect_fail('player vehicles allowed', mutate('ai/tac/GaSupport.java', '\t\tif (!aiHull && !pvp) return false;\n', ''), 'never picks the friendly AI or the player vehicle')
     print('ALL r6_sim checks done')

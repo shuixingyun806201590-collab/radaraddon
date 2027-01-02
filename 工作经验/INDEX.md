@@ -74,6 +74,7 @@
 - [战损、维修与履带镜头](lessons/2027-01-01-air-service.md) · [主线程非阻塞扫描、地表与传送](lessons/2027-01-01-spark.md) · [双机派遣与航空机炮](lessons/2027-01-01-aircap.md) · 01-01 · 返航占位、航炮供弹、直升机失去视线后绕飞。
 
 - [攻城干地布局、双方各二十班、警戒巡逻与远景交接](lessons/2026-12-31-siege-land-army.md)
+- [战役飞机高空卡停与地形覆盖](lessons/2027-01-01-flight-coverage.md)
 
 - [07-OPS 合同选中与重拍旧照](lessons/2026-12-26-ops07.md)
 - [OKB-07 共模与配方下放](lessons/2026-12-26-tech07.md)
