@@ -16,11 +16,16 @@ public record TankBlueprintPacket(int token,long station,Map<String,long[]> grou
     }
     static TankBlueprintPacket make(int token,long station,TankTopology rig){
         var data=new LinkedHashMap<String,List<Long>>();
+        var offsets=new java.util.HashMap<Long,Integer>();
         var ring=rig.ring;
         if(ring!=null){
             for(var g:ring.groups()){
                 var list=new ArrayList<Long>();
                 data.put("g/"+g.name,list);
+                for(var p:g.cells) {
+                    var at=ring.groupOrigin().offset(p);
+                    if(ring.isLive(at) && rig.level.hasChunkAt(at)) list.add(cell(p,rig.level.getBlockState(at)));
+                }
                 var child=g.child();
                 if(child!=null && child.getContraption()!=null)
                     child.getContraption().getBlocks().forEach((p,b)->list.add(cell(p,b.state())));
@@ -29,19 +34,29 @@ public record TankBlueprintPacket(int token,long station,Map<String,long[]> grou
                 var e=gun.entity();
                 if(e==null || e.getContraption()==null)continue;
                 var list=data.computeIfAbsent(TurretWeaponCatalog.key(ring,gun),ignore->new ArrayList<>());
-                e.getContraption().getBlocks().forEach((p,b)->list.add(cell(gun.relAnchor.below().offset(p),b.state())));
+                e.getContraption().getBlocks().forEach((p,b)->{
+                    long value=cell(ring.groupCell(gun).offset(p),b.state());
+                    list.add(value);
+                    if(e.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption ac)
+                        offsets.put(value,ac.shiftPacked());
+                });
             }
             for(var be:rig.secondaries)if(TurretFrames.ringAt(rig.level,be.getBlockPos())==ring && ring.groupAt(be.getBlockPos())==null)
                 data.computeIfAbsent(be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity?"rcws":"hmg",ignore->new ArrayList<>())
                     .add(cell(be.getBlockPos().subtract(ring.getBlockPos()),be.getBlockState()));
-            if(rig.gun!=null)data.put("main_gun_"+rig.gun.caliber(),List.of(cell(BlockPos.ZERO,rig.mount.getBlockState())));
+            if(rig.gun!=null && ring.groupAt(rig.mount.getBlockPos())==null)data.put("main_gun_"+rig.gun.caliber(),List.of(cell(BlockPos.ZERO,rig.mount.getBlockState())));
         }else if(rig.standalone!=null){
             var be=rig.standalone;
             var e=CannonScopeAim.contraptionOf(be);
             if(e!=null && e.getContraption()!=null){
                 var list=new ArrayList<Long>();
                 data.put("mount",list);
-                e.getContraption().getBlocks().forEach((p,b)->list.add(cell(p,b.state())));
+                e.getContraption().getBlocks().forEach((p,b)->{
+                    long value=cell(p,b.state());
+                    list.add(value);
+                    if(e.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption ac)
+                        offsets.put(value,ac.shiftPacked());
+                });
             }else data.put("*",List.of(cell(BlockPos.ZERO,be.getBlockState())));
         }
         var packed=new LinkedHashMap<String,long[]>();
@@ -56,7 +71,12 @@ public record TankBlueprintPacket(int token,long station,Map<String,long[]> grou
                 }
             }else if(rig.standalone!=null && CannonScopeAim.contraptionOf(rig.standalone)!=null)
                 facing=CannonScopeAim.contraptionOf(rig.standalone).getInitialOrientation();
-            long[] sorted=entry.getValue().stream().mapToLong(Long::longValue).sorted().limit(Math.min(768,left)).toArray();
+            // A negative word after a cell carries its optional sub-block shift. State IDs are nonnegative.
+            long[] sorted=entry.getValue().stream().distinct().sorted().flatMapToLong(value->{
+                int packedShift=offsets.getOrDefault(value,0);
+                return packedShift==0 ? java.util.stream.LongStream.of(value)
+                        : java.util.stream.LongStream.of(value,Long.MIN_VALUE | Integer.toUnsignedLong(packedShift));
+            }).limit(Math.min(768,left)).toArray();
             if(sorted.length>0)sorted[0]|=(long)(facing.get2DDataValue()&3)<<30;
             packed.put(entry.getKey(),sorted);
             left-=sorted.length;

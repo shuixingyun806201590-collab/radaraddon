@@ -99,7 +99,7 @@ public final class TurretFrames {
 		Vec3 c = ring.pivotCentre();
         PitchGroup group = ring.groupAt(pos);
         if (group != null) {
-            Vec3 origin = Vec3.atCenterOf(ring.getBlockPos().above());
+            Vec3 origin = Vec3.atCenterOf(ring.groupOrigin());
             built = origin.add(group.turn(built.subtract(origin),partialTicks));
         }
 		double dy = ring.dockVerticalOffset();
@@ -148,7 +148,7 @@ public final class TurretFrames {
 		PitchGroup group = ring.groupAt(pos);
 		double[] turn = {c.x - pos.getX(), c.y - pos.getY(), c.z - pos.getZ(), ring.yaw(partialTicks), ring.dockVerticalOffset(), 0, 0, 0, 0, 0, 0};
 		if (group != null) {
-			Vec3 pivot = Vec3.atCenterOf(ring.getBlockPos().above().subtract(pos)).add(group.pivot);
+			Vec3 pivot = Vec3.atCenterOf(ring.groupOrigin().subtract(pos)).add(group.pivot);
 			turn[5] = pivot.x;
 			turn[6] = pivot.y;
 			turn[7] = pivot.z;

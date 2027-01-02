@@ -14,7 +14,6 @@ import com.yourname.radaraddon.cannon.client.CannonAudioClient;
 import com.yourname.radaraddon.cannon.client.CannonEffects;
 import com.yourname.radaraddon.cannon.client.CannonTraces;
 import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
-import com.yourname.radaraddon.vs2.ShipAnchor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -35,7 +34,7 @@ public final class CannonImpactFx {
         Minecraft mc=Minecraft.getInstance();
         ClientLevel level=mc.level;
         if (level==null || !level.dimension().location().equals(hit.dimension())) return;
-        Vec3 at=ShipAnchor.resolve(level,hit.point());
+        Vec3 at=hit.contactPosition(level);
         double distance=mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(at);
         boolean light=hit.gun()==AircraftCannonProfile.HMG_127;
         boolean distant=distance>200*200;
@@ -43,13 +42,24 @@ public final class CannonImpactFx {
                 && (distant || light || !hit.gun().rapid() || hit.tracer() || hit.debris());
         var ammo=hit.ammo();
         var material=hit.material();
-        if(light && hit.id()<0){
-            var point=hit.point();
-            CannonTraces.stop(hit.id(),new Vec3(point.wx,point.wy,point.wz));
-            if(!visible)return;
-            if(distant){
-                level.addParticle(net.minecraft.core.particles.ParticleTypes.POOF,at.x,at.y,at.z,0,.015,0);
-            }else contact(level,at,hit.flight(),hit.normal(),CannonAmmo.APDS,material,hit.kind(),.55);
+        if (light) {
+            if (hit.kind()!=HitSfxKind.RICOCHET && (material!=HitSfxMaterial.WATER || hit.debris()))
+                CannonTraces.stop(hit.id(),at);
+            sound(hit,CannonImpact.cue(hit.kind(),material));
+            if (!visible) return;
+            Vec3 face=unit(hit.normal(),unit(hit.flight().scale(-1),UP));
+            Vec3 spot=at.add(face.scale(.025));
+            if (!distant) {
+                ParticleOptions chip=switch(material) {
+                    case STEEL -> null;
+                    case WOOD -> Dust.WOOD;
+                    case EARTH -> Dust.DIRT;
+                    case CONCRETE -> Dust.CHALK;
+                    case WATER -> ParticleTypes.SPLASH;
+                };
+                if (chip!=null) cloud(level,chip,spot,3,.022,.046);
+            }
+            CannonEffects.lightContact(spot,face,material,distant);
             return;
         }
         boolean armor = HitSfxRules.armor(hit.domain());
@@ -60,8 +70,7 @@ public final class CannonImpactFx {
                         new com.yourname.radaraddon.network.ScreenShakePacket((float)(.12*(1-Math.sqrt(distance)/4)),1),0);
         }
         if (hit.kind()==HitSfxKind.RICOCHET) {
-            var point=hit.point();
-            CannonTraces.ricochet(hit,new Vec3(point.wx,point.wy,point.wz));
+            CannonTraces.ricochet(hit,at);
             if (!armor) sound(hit,CannonAudioPacket.SKIP);
             if (distance<=CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) {
                 Vec3 v=unit(hit.flight(),UP.scale(-1));
@@ -79,8 +88,7 @@ public final class CannonImpactFx {
         }
         // Only a loaded kinetic water entry can be nonterminal.
         if (material!=HitSfxMaterial.WATER || hit.debris() || hit.burst()!=CannonImpact.Burst.NONE) {
-            var p=hit.point();
-            CannonTraces.stop(hit.id(),new Vec3(p.wx,p.wy,p.wz));
+            CannonTraces.stop(hit.id(),at);
         }
         CannonVisuals fx = CannonVisuals.of(hit.gun());
         var burst = hit.burst();
@@ -96,13 +104,10 @@ public final class CannonImpactFx {
                 CannonEffects.strike(spot,face,fx.impactScale());
                 steel(level,spot,v,face,ammo,hit.kind(),fx.impactScale());
             } else if (visible && !distant && !skin) {
-                if (light && ammo==CannonAmmo.API && material!=HitSfxMaterial.WATER) {
-                    Vec3 face=unit(hit.normal(),unit(hit.flight().scale(-1),UP));
-                    CannonEffects.ignition(at.add(face.scale(.055)),face);
-                } else contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),fx.impactScale());
+                contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),fx.impactScale());
             }
             if (ammo==CannonAmmo.API &&
-                    (light && material!=HitSfxMaterial.WATER || material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
+                    (material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
                 sound(hit,CannonAudioPacket.IGNITE);
         }
         if (burst.explosionSfx()) {
@@ -126,7 +131,7 @@ public final class CannonImpactFx {
             Vec3 face = unit(hit.normal(),unit(hit.flight().scale(-1),UP));
             Vec3 focus = delayed ? at : at.add(face.scale(ammo==CannonAmmo.HEI ? .055 : .08+.24*fx.burstFlash(ammo)));
             CannonEffects.burst(focus,hit.gun(),ammo,delayed,face);
-            if (!light) debris(level,delayed ? focus : at.add(face.scale(.04)),face,material,fx,ammo,delayed);
+            debris(level,delayed ? focus : at.add(face.scale(.04)),face,material,fx,ammo,delayed);
         }
     }
 

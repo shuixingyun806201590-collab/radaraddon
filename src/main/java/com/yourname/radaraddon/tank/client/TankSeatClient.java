@@ -131,6 +131,9 @@ public final class TankSeatClient {
 
     public static TankStatePacket state() { return active() ? state : null; }
     public static long shipId() { return state != null ? state.ship() : 0; }
+    static boolean secondarySelected() {
+        return state != null && com.yourname.radaraddon.tank.TankSelection.anySelected(secondaryMask, state.secondaryWeapons().size());
+    }
     public static boolean scoped() { return active() && (AIM.scoped() || scopeBlend() > 0.001); }
     public static double scopeBlend() { return active() ? (AIM.panoramic() ? 1.0 : MOTION.blend(System.nanoTime())) : 0.0; }
     public static boolean fullyScoped() { return active() && scopeBlend() >= 0.999; }
@@ -277,16 +280,14 @@ public final class TankSeatClient {
         }
         if (lock!=null) bits |= TRACK;
         if (!cursorUnlocked && TankKeys.FIRE.down()) bits |= FIRE;
-        if (scoped()) {
+        if (secondarySelected()) {
             TankKeys.SECONDARY.clearRelease();
             if (!cursorUnlocked && TankKeys.SECONDARY.down()) bits |= SECONDARY;
         } else {
-            if (TankKeys.SECONDARY.consumeShortRelease(RMB_SHORT_NS)) {
+            TankKeys.SECONDARY.pressed();
+            if (TankKeys.SECONDARY.consumeShortRelease(RMB_SHORT_NS) && !scoped()) {
                 commanderRoof = !commanderRoof;
                 announce(commanderRoof ? "车长顶视视角（按 H 切换中/左/右）" : "第三人称视角");
-            }
-            if (TankKeys.SECONDARY.held() && TankKeys.SECONDARY.heldNanos() >= RMB_SHORT_NS) {
-                bits |= SECONDARY;
             }
         }
         if (TankKeys.SMOKE.pressed()) bits |= SMOKE;
@@ -337,8 +338,9 @@ public final class TankSeatClient {
         return true;
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public static void button(InputEvent.MouseButton.Pre event) {
+        if(cursorUnlocked() && event.getButton()==1){event.setCanceled(true);return;}
         if(cursorUnlocked() && event.getButton()==0){
             event.setCanceled(true);
             if(event.getAction()!=GLFW.GLFW_PRESS)return;

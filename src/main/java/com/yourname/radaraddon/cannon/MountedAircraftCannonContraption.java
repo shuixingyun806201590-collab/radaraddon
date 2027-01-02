@@ -37,7 +37,7 @@ import rbasamoyai.createbigcannons.network.ClientboundAnimateCannonContraptionPa
 /** One carried block. The magazine and settings belong to its local block entity. */
 public final class MountedAircraftCannonContraption extends AbstractMountedCannonContraption implements GetItemStorage, MountedShiftTarget {
     private static final BlockPos CELL = BlockPos.ZERO;
-    private final MountedCannonTransform projection = this::globalPoint;
+    private final MountedCannonTransform projection = this::rotateOffset;
     private long stepped = Long.MIN_VALUE, fired = Long.MIN_VALUE, rising = Long.MIN_VALUE;
     private boolean powered, pulse, dirty;
     private float extraSpread;
@@ -75,7 +75,7 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
         return presentBlockEntities.get(CELL) instanceof AircraftCannonBlockEntity gun ? gun : null;
     }
 
-    private Vec3 globalPoint(Vec3 local, float partial) { return entity.toGlobalVector(local, partial); }
+    private Vec3 rotateOffset(Vec3 offset, float partial) { return entity.applyRotation(offset,partial); }
 
     @Override public net.minecraft.world.level.block.state.BlockState shiftState() {
         var info = getBlocks().get(CELL);
@@ -180,7 +180,7 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
             // The box is committed. A failed notification must not return it to the arm.
             try {
                 sync(gun);
-                if (entity != null) gun.mountedLoadSound(server, anchor, projection);
+                if (entity != null) gun.mountedLoadSound(server, anchor, entity, projection);
             } catch (RuntimeException | LinkageError failure) {
                 dirty = true;
                 com.mojang.logging.LogUtils.getLogger().warn("Mounted feed notification failed at {}", anchor, failure);
@@ -198,7 +198,7 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
         int left = CannonSupplyItem.rounds(offer) - accepted;
         if (!simulate) {
             sync(gun);
-            if (entity != null) gun.mountedLoadSound(server, anchor, projection);
+            if (entity != null) gun.mountedLoadSound(server, anchor, entity, projection);
         }
         if (left <= 0) return ItemStack.EMPTY;
         ItemStack rest = offer.copy();

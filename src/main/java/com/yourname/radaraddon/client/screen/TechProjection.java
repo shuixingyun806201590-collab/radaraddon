@@ -82,14 +82,33 @@ final class TechProjection {
         return p;
     }
 
-    void addAt(TechProjection model,int x,int y,int z){
-        if(model==null)return;
+    void appendFacing(TechProjection model,net.minecraft.core.Direction facing) {
+        if (model==null) return;
+        var rotation=com.yourname.radaraddon.cannon.CannonPose.fromNorth(facing);
+        var vertex=new org.joml.Vector3f();
         float[] row=new float[12];
         for(int i=0;i<model.count && faces()<MAX_FACES;i+=12){
             for(int j=0;j<12;j+=3){
-                row[j]=model.points[i+j]+x*16;
-                row[j+1]=model.points[i+j+1]+y*16;
-                row[j+2]=model.points[i+j+2]+z*16;
+                vertex.set(model.points[i+j]-8,model.points[i+j+1]-8,model.points[i+j+2]-8).rotate(rotation);
+                row[j]=vertex.x+8; row[j+1]=vertex.y+8; row[j+2]=vertex.z+8;
+            }
+            quad(row);
+        }
+    }
+
+    void addAt(TechProjection model,int x,int y,int z){
+        addPixels(model,x*16,y*16,z*16,MAX_FACES);
+    }
+
+    void addPixels(TechProjection model,float x,float y,float z,int budget){
+        if(model==null || budget<=0)return;
+        float[] row=new float[12];
+        int step = 12*Math.max(1,(model.faces()+budget-1)/budget);
+        for(int i=0;i<model.count && faces()<MAX_FACES;i+=step){
+            for(int j=0;j<12;j+=3){
+                row[j]=model.points[i+j]+x;
+                row[j+1]=model.points[i+j+1]+y;
+                row[j+2]=model.points[i+j+2]+z;
             }
             quad(row);
         }

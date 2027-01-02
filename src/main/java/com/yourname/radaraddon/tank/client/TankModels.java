@@ -43,6 +43,20 @@ public final class TankModels {
         event.registerBlockEntityRenderer(TankContent.GUN_BE.get(), ctx -> new Cannon());
         event.registerBlockEntityRenderer(TankContent.PANORAMA_BE.get(), ctx -> TankModels::head);
     }
+    public static void blueprint(int caliber, java.util.function.Consumer<float[]> sink) {
+        Tube t = caliber == 105 ? LIGHT : caliber == 120 ? LONG : AUTO;
+        float[] quad = new float[12];
+        for (Mesh m : new Mesh[]{t.barrel,t.shield,t.cradle,t.slide,t.wedge}) {
+            int i=0;
+            for (Vertex v : m.vertices) {
+                quad[i++] = v.x+8;
+                quad[i++] = v.y+8;
+                quad[i++] = v.z+8;
+                if (i==12) { sink.accept(quad); i=0; }
+            }
+        }
+    }
+
     private static void begin(BlockEntity be, Direction facing, float pt, PoseStack pose) {
         pose.pushPose();
         double[] turn = TurretFrames.renderTurn(be.getLevel(),be.getBlockPos(),pt);

@@ -25,6 +25,13 @@ public record CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAn
         this(gun, airburst, muzzle, forward, right, velocity, sourceShip, fired, 0);
     }
 
+    /** One flash per rotating bank, independent of which tube fired first. */
+    public Vec3 flashCenter(Vec3 resolvedMuzzle) {
+        return CannonBores.count(gun) > 2
+                ? resolvedMuzzle.subtract(CannonBores.offset(gun,firstBore,right,right.cross(forward).normalize().scale(right.length())))
+                : resolvedMuzzle;
+    }
+
     public Vec3 ejectionPort(Vec3 resolvedMuzzle) {
         return CannonBores.port(gun, firstBore, resolvedMuzzle, forward, right);
     }

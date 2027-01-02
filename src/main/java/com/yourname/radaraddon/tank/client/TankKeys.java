@@ -71,7 +71,7 @@ public enum TankKeys {
                 key.justReleased = false;
                 key.since = System.nanoTime();
                 if (key == SIGHT) TankSeatClient.sightEdge(true, key.since);
-                if (key != SIGHT && key != OPTIC && key != EXIT && key != CURSOR_ALT && (key != SECONDARY || TankSeatClient.scoped())) key.pulses = Math.min(2, key.pulses + 1);
+                if (key != SIGHT && key != OPTIC && key != EXIT && key != CURSOR_ALT && (key != SECONDARY || TankSeatClient.secondarySelected())) key.pulses = Math.min(2, key.pulses + 1);
             }
             return true;
         }

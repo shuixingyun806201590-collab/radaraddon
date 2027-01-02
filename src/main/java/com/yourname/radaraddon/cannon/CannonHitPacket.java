@@ -56,6 +56,14 @@ public record CannonHitPacket(ResourceLocation dimension, int id, AircraftCannon
         ctx.setPacketHandled(true);
     }
 
+    Vec3 contactPosition(net.minecraft.world.level.Level level) {
+        Vec3 contact = new Vec3(point.wx,point.wy,point.wz);
+        if (!point.onShip() || burst == CannonImpact.Burst.AIR) return contact;
+        Vec3 moving = com.yourname.radaraddon.vs2.ShipAnchor.resolve(level,point);
+        // Keep the authoritative contact if a stale client transform places it far from the swept path.
+        return moving.distanceToSqr(contact) <= 16*16 ? moving : contact;
+    }
+
     void broadcast(ServerLevel level) {
         for (var player:level.players()) {
             if (player.connection==null || player instanceof net.minecraftforge.common.util.FakePlayer) continue;

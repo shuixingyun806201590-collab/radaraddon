@@ -193,7 +193,32 @@ public final class TurretSoftLift {
 		return part;
 	}
 
-	/** Attach a crane hook steel cable to a soft-physics turret. */
+	/** Same local suspension point for the rope solver and the client cable. */
+	public static Vec3 slingOffset(CompoundTag t) {
+		double[] off = TurretRingSpec.centerOffset(t.getInt("Size"), Direction.from2DDataValue(t.getInt("Facing")));
+		return new Vec3(off[0], 1.4, off[1]);
+	}
+
+	public static ListTag slings(UUID hook) {
+		ListTag out = new ListTag();
+		synchronized (ACTIVE) {
+			for (var ref : ACTIVE) {
+				var part = ref.get();
+				if (part == null || !part.isAlive()) continue;
+				var t = marker(part);
+				if (t == null || !t.hasUUID("HookId") || !hook.equals(t.getUUID("HookId"))) continue;
+				var s = new CompoundTag();
+				s.putInt("Id", part.getId());
+				s.putUUID("Part", part.getUUID());
+				s.putInt("Size", t.getInt("Size"));
+				s.putInt("Facing", t.getInt("Facing"));
+				s.putDouble("Length", t.getDouble("RopeLen"));
+				out.add(s);
+			}
+		}
+		return out;
+	}
+
 	public static void attachHook(CranePartEntity part, BlockPos telPos, UUID hookId, double ropeLen) {
 		CompoundTag t = marker(part);
 		if (t == null) {
@@ -286,7 +311,10 @@ public final class TurretSoftLift {
 			sl.addFreshEntity(new SuperGlueEntity(sl, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1)));
 		}
 		part.setSoftLift(false);
+		var lift = marker(part);
 		part.getPersistentData().remove(NBT);
+		if (lift != null && lift.hasUUID("HookId"))
+			CraneRopeOps.syncHook(sl, BlockPos.of(lift.getLong("HookTel")));
 		part.discard();
 		sl.playSound(null, base, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.75F, 1.0F);
 		if (player != null) {
@@ -383,7 +411,10 @@ public final class TurretSoftLift {
 		}
 		sl.addFreshEntity(new SuperGlueEntity(sl, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1)));
 		part.setSoftLift(false);
+		var lift = marker(part);
 		part.getPersistentData().remove(NBT);
+		if (lift != null && lift.hasUUID("HookId"))
+			CraneRopeOps.syncHook(sl, BlockPos.of(lift.getLong("HookTel")));
 		part.discard();
 		return newRotor;
 	}
@@ -451,6 +482,7 @@ public final class TurretSoftLift {
 		// Detect external movement (e.g. the_vmod:physgun moving the entity directly)
 		double curX = part.getX(), curY = part.getY(), curZ = part.getZ();
 		boolean externallyMoved = (curX - lastX) * (curX - lastX) + (curY - lastY) * (curY - lastY) + (curZ - lastZ) * (curZ - lastZ) > 0.0025;
+		boolean lifting = false;
 		if (grip != null) {
 			Vec3 delta = grip.subtract(part.position());
 			Vec3 motion = delta.scale(Math.min(0.45, 0.65 / Math.max(0.01, delta.length())));
@@ -471,12 +503,13 @@ public final class TurretSoftLift {
 				t.remove("HookId");
 				t.remove("HookTel");
 				t.remove("RopeLen");
+				CraneRopeOps.syncHook(sl, telPos);
 			} else {
 				double ropeLen = Math.max(0.8, t.getDouble("RopeLen"));
-				double[] off = TurretRingSpec.centerOffset(size, fac);
-				Vec3 turretTop = new Vec3(curX + off[0], curY + 1.4, curZ + off[1]);
+				Vec3 turretTop = part.position().add(slingOffset(t));
 				Vec3 target = new Vec3(hookW.x, hookW.y - ropeLen, hookW.z);
 				Vec3 err = target.subtract(turretTop);
+				lifting = err.y > .02;
 				vx = (vx + err.x * ROPE_STIFFNESS) * ROPE_DAMPING;
 				vy = (vy + err.y * ROPE_STIFFNESS) * ROPE_DAMPING;
 				vz = (vz + err.z * ROPE_STIFFNESS) * ROPE_DAMPING;
@@ -522,12 +555,36 @@ public final class TurretSoftLift {
 		t.putDouble("LastZ", curZ);
 
 		// Auto-dock when within ~2.0m of a matching unoccupied outer ring (after detach cooldown)
+		boolean blocked = false;
+		if (t.hasUUID("HookId")) {
+			double[] off = TurretRingSpec.centerOffset(size, fac);
+			blocked = blockedOrigin(sl, t, part.position().add(off[0], .5, off[1]));
+			if (ascending(lifting, vy, curY - lastY)) return;
+		}
 		if (sl.getGameTime() >= t.getLong("NoDockUntil") && (sl.getGameTime() & 3L) == 0L) {
-			tryAutoDock(sl, part, t, size, fac);
+			tryAutoDock(sl, part, t, size, fac, blocked);
 		}
 	}
 
-	private static void tryAutoDock(ServerLevel sl, CranePartEntity part, CompoundTag t, int size, Direction fac) {
+	static boolean ascending(boolean taut, double vy, double moved) {
+		return taut || vy > .02 || moved > .02;
+	}
+
+	static boolean blockedOrigin(ServerLevel sl, CompoundTag t, Vec3 center) {
+		if (t.getBoolean("LeftOriginRing") || !t.contains("DetachedRingPos") || !t.hasUUID("HookId")) return false;
+		BlockPos origin = BlockPos.of(t.getLong("DetachedRingPos"));
+		if (!sl.isLoaded(origin)) return true;
+		if (!(sl.getBlockEntity(origin) instanceof TurretRingBlockEntity ring)) return false;
+		var ship = VsPhysics.shipAt(sl, origin);
+		if (VsPhysics.shipId(ship) != t.getLong("DetachedRingShipId")) return false;
+		Vec3 socket = ring.pivotCentre().add(0, ring.isHalfHeight() ? -1.5 : -1.0, 0);
+		Vec3 world = ship == null ? socket : VsPhysics.pointToWorld(ship, socket, false);
+		if (world == null || center.distanceToSqr(world) <= 3.5 * 3.5) return true;
+		t.putBoolean("LeftOriginRing", true);
+		return false;
+	}
+
+	private static void tryAutoDock(ServerLevel sl, CranePartEntity part, CompoundTag t, int size, Direction fac, boolean blocked) {
 		double[] off = TurretRingSpec.centerOffset(size, fac);
 		Vec3 turretCenter = new Vec3(part.getX() + off[0], part.getY() + 0.5, part.getZ() + off[1]);
 		double bestDistSq = AUTO_DOCK_DIST * AUTO_DOCK_DIST;
@@ -543,6 +600,7 @@ public final class TurretSoftLift {
 				if (!sl.isLoaded(p) || !(sl.getBlockEntity(p) instanceof TurretRingBlockEntity ring)
 						|| ring.active() || ring.stowing() || ring.ringSize() != size) continue;
 				// Measure against the seated rotor, not the assembly anchor above the frame.
+				if (blocked && p.asLong() == t.getLong("DetachedRingPos")) continue;
 				Vec3 socket = ring.pivotCentre().add(0, ring.isHalfHeight() ? -1.5 : -1.0, 0);
 				Vec3 at = ship == null ? socket : VsPhysics.pointToWorld(ship, socket, false);
 				if (at != null && at.distanceToSqr(turretCenter) < bestDistSq) {

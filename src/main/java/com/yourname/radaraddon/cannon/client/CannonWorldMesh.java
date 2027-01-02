@@ -18,7 +18,7 @@ import org.joml.Matrix4f;
 import java.util.EnumMap;
 
 /** Share the baked OBJ and atlas with the item renderer. Cache rigid parts in local coordinates. */
-final class CannonWorldMesh {
+public final class CannonWorldMesh {
     private static final EnumMap<AircraftCannonProfile,CannonWorldMesh> CACHE = new EnumMap<>(AircraftCannonProfile.class);
     private final Matrix4f transform = new Matrix4f();
     private final VertexBuffer[][] buffers = new VertexBuffer[4][25];
@@ -43,9 +43,13 @@ final class CannonWorldMesh {
         return new ResourceLocation("radaraddon", "block/" + gun.id + suffix);
     }
 
+    public static java.util.List<ResourceLocation> extraModelLocations(AircraftCannonProfile gun) {
+        return java.util.Arrays.stream(suffixes(gun)).map(s -> part(gun,s)).toList();
+    }
+
     static void register(ModelEvent.RegisterAdditional event) {
         for (var gun : AircraftCannonProfile.values())
-            for (var suffix : suffixes(gun)) event.register(part(gun, suffix));
+            for (var id : extraModelLocations(gun)) event.register(id);
     }
 
     private CannonWorldMesh(AircraftCannonProfile gun, BlockState north) {
@@ -54,8 +58,8 @@ final class CannonWorldMesh {
         var mc = Minecraft.getInstance();
         parts[0] = mc.getBlockRenderer().getBlockModel(north);
         int index = 1;
-        for (var suffix : suffixes(gun))
-            parts[index++] = mc.getModelManager().getModel(part(gun, suffix));
+        for (var id : extraModelLocations(gun))
+            parts[index++] = mc.getModelManager().getModel(id);
         int feed = gun == AircraftCannonProfile.BELLY_30 ? 1 : 0;
         belt = new CannonBeltModel(parts[feed], north, gun);
         parts[feed] = belt;

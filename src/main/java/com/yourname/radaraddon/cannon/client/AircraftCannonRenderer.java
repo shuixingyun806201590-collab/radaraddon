@@ -45,13 +45,7 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         stack.pushPose();
         stack.translate(translation.x, translation.y, translation.z);
         stack.translate(.5, .5, .5);
-        switch (state.getValue(AircraftCannonBlock.FACING)) {
-            case SOUTH -> stack.mulPose(Axis.YP.rotationDegrees(180));
-            case EAST -> stack.mulPose(Axis.YP.rotationDegrees(-90));
-            case WEST -> stack.mulPose(Axis.YP.rotationDegrees(90));
-            case UP -> stack.mulPose(Axis.XP.rotationDegrees(90));
-            case DOWN -> stack.mulPose(Axis.XP.rotationDegrees(-90));
-        }
+        stack.mulPose(com.yourname.radaraddon.cannon.CannonPose.fromNorth(state.getValue(AircraftCannonBlock.FACING)));
         stack.translate(-.5, -.5, -.5);
         try {
             mesh.begin();

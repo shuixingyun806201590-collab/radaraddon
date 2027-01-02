@@ -124,10 +124,11 @@ public final class CannonEffects {
         Vec3 drift = packet.velocity();
         if (!Double.isFinite(drift.lengthSqr()) || drift.lengthSqr() > 256) drift = Vec3.ZERO;
         CannonVisuals fx = CannonVisuals.of(gun);
+        Vec3 port = packet.ejectionPort(origin);
+        origin = packet.flashCenter(origin);
         CannonSurfaceFx.fire(packet, origin, bore, right);
         // Brass has an independent budget. One volley can eject several cases even when smoke is full.
         boolean cradle = gun == AircraftCannonProfile.BELLY_30;
-        Vec3 port = packet.ejectionPort(origin);
         for (int i = 0; i < packet.fired(); ++i) {
             Vec3 toss = up.scale(-vary(.19)).add(right.scale(vary(cradle ? -.16 : .21))).add(bore.scale(noise()*.1));
             CannonPuff shell = spawn(CASE, port, toss, drift, CannonCasings.LIFE, fx.caseLength(), 1, .973);
@@ -294,8 +295,26 @@ public final class CannonEffects {
     }
 
     // At most two pooled puffs per distant hit. Keep the remaining slots for local fire.
+    public static void lightContact(Vec3 at, Vec3 face, HitSfxMaterial material, boolean distant) {
+        if (!ready(Minecraft.getInstance().level) || POOL.full()) return;
+        if (distant && farHits++ >= 12) return;
+        if (!distant && material == HitSfxMaterial.STEEL) {
+            int count = 2 + RNG.nextInt(3);
+            for (int i=0; i<count; ++i) {
+                Vec3 v=face.add(noise(),noise(),noise()).normalize().scale(.055);
+                spawn(SPARK,at,v,Vec3.ZERO,2,.014,.92,.72);
+            }
+        } else if (material != HitSfxMaterial.WATER) {
+            spawn(SOIL,at,new Vec3(0,.014,0),Vec3.ZERO,5,distant ? .24 : .16,distant ? .18 : .32,.75);
+        }
+    }
+
     public static void farImpact(Vec3 at, AircraftCannonProfile gun, HitSfxMaterial material, boolean skin,
                                  CannonImpact.Burst burst, double distance) {
+        if (gun == AircraftCannonProfile.HMG_127 || burst == CannonImpact.Burst.NONE) {
+            lightContact(at,new Vec3(0,1,0),material,true);
+            return;
+        }
         if (!ready(Minecraft.getInstance().level) || POOL.full() || farHits>=12) return;
         ++farHits;
         var fx=BlastProfile.of(gun.caliberMm);
@@ -315,7 +334,7 @@ public final class CannonEffects {
     }
 
     public static void burst(Vec3 at, AircraftCannonProfile gun, CannonAmmo ammo, boolean internal, Vec3 normal) {
-        if (ammo != CannonAmmo.HEI && ammo != CannonAmmo.APHE && ammo != CannonAmmo.VT) return;
+        if (gun == AircraftCannonProfile.HMG_127 || ammo != CannonAmmo.HEI && ammo != CannonAmmo.APHE && ammo != CannonAmmo.VT) return;
         Minecraft mc = Minecraft.getInstance();
         if (!gun.accepts(ammo) || !ready(mc.level) || POOL.full()) return;
         double distance = at.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition());

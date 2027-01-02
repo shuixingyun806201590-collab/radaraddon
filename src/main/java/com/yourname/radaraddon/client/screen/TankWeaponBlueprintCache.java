@@ -3,6 +3,10 @@ package com.yourname.radaraddon.client.screen;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import net.minecraft.client.Minecraft;
+import com.yourname.radaraddon.cannon.AircraftCannonBlock;
+import com.yourname.radaraddon.cannon.client.CannonWorldMesh;
+import com.yourname.radaraddon.tank.TankCannonBlock;
+import com.yourname.radaraddon.tank.client.TankModels;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.model.BakedModel;
@@ -37,10 +41,24 @@ public final class TankWeaponBlueprintCache {
     private TankWeaponBlueprintCache(Minecraft mc,long[] entries){
         cells=entries;
         Map<Integer,BakedModel> models=new HashMap<>(),items=new HashMap<>();
+        Map<Integer,java.util.List<BakedModel>> assemblies=new HashMap<>();
         for(long cell:cells){
+            if(cell<0)continue;
             int state=(int)(cell>>>32);
             if(models.containsKey(state))continue;
             var block=Block.stateById(state);
+            if(block.getBlock() instanceof AircraftCannonBlock ac){
+                var north=block.setValue(AircraftCannonBlock.FACING,Direction.NORTH);
+                var assembly=new java.util.ArrayList<BakedModel>();
+                for(var id:CannonWorldMesh.extraModelLocations(ac.profile)){
+                    var part=mc.getModelManager().getModel(id);
+                    if(part!=generation)assembly.add(part);
+                }
+                assembly.add(mc.getBlockRenderer().getBlockModel(north));
+                assemblies.put(state,assembly);
+                models.put(state,assembly.get(assembly.size()-1));
+                continue;
+            }
             var model=mc.getBlockRenderer().getBlockModel(block);
             if(model!=generation)models.put(state,model);
             var item=block.getBlock().asItem();
@@ -49,27 +67,64 @@ public final class TankWeaponBlueprintCache {
                 if(inventory!=null && inventory!=generation && inventory.isGui3d())items.put(state,inventory);
             }
         }
-        job=CompletableFuture.supplyAsync(()->render(models,items),net.minecraft.Util.backgroundExecutor())
+        job=CompletableFuture.supplyAsync(()->render(models,items,assemblies),net.minecraft.Util.backgroundExecutor())
             .exceptionally(error->{
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Cannot project turret group",error);
                 return null;
             });
     }
 
-    private NativeImage render(Map<Integer,BakedModel> models, Map<Integer,BakedModel> items){
+    private NativeImage render(Map<Integer,BakedModel> models, Map<Integer,BakedModel> items, Map<Integer,java.util.List<BakedModel>> assemblies){
         var projection=new TechProjection();
         Map<Integer,TechProjection> parts=new HashMap<>();
-        models.forEach((key,model)->parts.put(key,TechBlueprintAtlas.collect(model,Block.stateById(key))));
+        models.forEach((key,model)->{
+            var state=Block.stateById(key);
+            var part=new TechProjection();
+            if(assemblies.containsKey(key)){
+                var north=state.setValue(AircraftCannonBlock.FACING,Direction.NORTH);
+                for(var piece:assemblies.get(key))
+                    part.appendFacing(TechBlueprintAtlas.collect(piece,north),state.getValue(AircraftCannonBlock.FACING));
+            }else if(state.getBlock() instanceof TankCannonBlock tank){
+                var geometry=new TechProjection();
+                TankModels.blueprint(tank.caliber(),geometry::quad);
+                part.appendFacing(geometry,state.getValue(TankCannonBlock.FACING));
+            }else part=TechBlueprintAtlas.collect(model,state);
+            parts.put(key,part);
+        });
         items.forEach((key,model)->{
             var body=parts.get(key);
-            if(body==null || body.faces()<=6 || Block.stateById(key).getBlock() instanceof com.yourname.radaraddon.rcws.DualTurretBlock){
+            var block=Block.stateById(key).getBlock();
+            if(body==null || body.faces()<=6 || block instanceof com.yourname.radaraddon.rcws.DualTurretBlock
+                    || block instanceof com.yourname.radaraddon.rcws.HeavyRcwsBlock
+                    || block instanceof com.yourname.radaraddon.rcws.MgRcwsBlock
+                    || block instanceof com.yourname.radaraddon.bread.block.BreadHmgBlock){
                 var profile=TechBlueprintAtlas.collect(model,null);
-                if(profile!=null && (body==null || profile.faces()>body.faces()))parts.put(key,profile);
+                if(profile!=null && (body==null || profile.faces()>body.faces())){
+                    var state=Block.stateById(key);
+                    var horizontal=net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+                    var oriented=new TechProjection();
+                    oriented.appendFacing(profile,state.hasProperty(horizontal)?state.getValue(horizontal):Direction.NORTH);
+                    parts.put(key,oriented);
+                }
             }
         });
+        int remaining=0;
         for(long cell:cells){
+            var part=parts.get((int)(cell>>>32));
+            if(part!=null) remaining+=part.faces();
+        }
+        for(int index=0;index<cells.length;index++){
+            long cell=cells[index];
             int p=(int)cell;
-            projection.addAt(parts.get((int)(cell>>>32)),p<<2>>22,p<<12>>22,p<<22>>22);
+            var shift=index+1<cells.length && cells[index+1]<0
+                    ? com.yourname.radaraddon.aam.RackVisualShift.offset((int)cells[++index])
+                    : net.minecraft.world.phys.Vec3.ZERO;
+            var part=parts.get((int)(cell>>>32));
+            if(part==null || part.faces()==0)continue;
+            int quota=Math.max(1,(int)((long)(TechProjection.MAX_FACES-projection.faces())*part.faces()/remaining));
+            projection.addPixels(part,((p<<2>>22)+(float)shift.x)*16,((p<<12>>22)+(float)shift.y)*16,
+                    ((p<<22>>22)+(float)shift.z)*16,quota);
+            remaining-=part.faces();
         }
         if(projection.faces()==0)return null;
         projection.profile(Direction.from2DDataValue((int)(cells[0]>>>30)&3));

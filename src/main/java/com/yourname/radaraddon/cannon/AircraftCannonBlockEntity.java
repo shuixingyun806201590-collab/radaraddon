@@ -277,19 +277,16 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         return simulate ? Math.min(offered, profile.capacity - rounds()) : belt.refill(supply.type, offered);
     }
 
-    void mountedLoadSound(ServerLevel server, BlockPos anchor, MountedCannonTransform transform) {
+    void mountedLoadSound(ServerLevel server, BlockPos anchor, Entity entity, MountedCannonTransform transform) {
         mountAnchor = anchor;
-        mountedAction(server, transform, CannonAudioPacket.LOAD);
+        mountedAction(server, entity, transform, CannonAudioPacket.LOAD);
     }
 
-    private void mountedAction(ServerLevel server, MountedCannonTransform transform, int cue) {
-        Vec3 center = Vec3.atCenterOf(BlockPos.ZERO).add(RackVisualShift.offset(this));
-        Vec3 local = transform.toGlobalVector(center, 1f);
-        if (!finite(local)) return;
-        Object ship = VsPhysics.shipAt(server, mountAnchor);
-        if (ship == null && VsPhysics.isShipyardBlock(server, mountAnchor)) return;
-        if (ship != null && !VsPhysics.isShipyardBlock(server, BlockPos.containing(local)))
-            local = VsPhysics.pointToLocal(ship, local, false);
+    private void mountedAction(ServerLevel server, Entity mount, MountedCannonTransform transform, int cue) {
+        Vec3 local = mount.position().add(0,.5,0).add(transform.rotate(RackVisualShift.offset(this),1));
+        boolean yard = VsPhysics.isShipyardBlock(server, mount.blockPosition());
+        Object ship = yard ? VsPhysics.shipAt(server, mountAnchor) : null;
+        if (yard && ship == null) return;
         Vec3 world = ship == null ? local : VsPhysics.pointToWorld(ship, local, false);
         if (finite(local) && finite(world)) emit(server, cue, anchor(ship, local, world));
     }
@@ -414,7 +411,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             if (fired > 0) return fired;
         } else if (powered && cycle.spin() > 0) {
             if (barrel != null) barrel.fire(server.getGameTime(), 0);
-            if (cycle.spin() == 1) mountedAction(server, transform, CannonAudioPacket.SPIN);
+            if (cycle.spin() == 1) mountedAction(server, entity, transform, CannonAudioPacket.SPIN);
             return -1;
         }
         if (!powered && barrel != null) barrel.release(server.getGameTime());
@@ -443,25 +440,18 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             right = turret.localRight(1);
         }
         Vec3 local = localMuzzle();
-        Object ship = mount == null ? carrier() : VsPhysics.shipAt(server, mountAnchor);
-        if (ship == null && VsPhysics.isShipyardBlock(server, mount == null ? worldPosition : mountAnchor)) return;
+        Object carrier = mount == null ? carrier() : VsPhysics.shipAt(server, mountAnchor);
+        boolean yard = VsPhysics.isShipyardBlock(server, mount == null ? worldPosition : mount.blockPosition());
+        if (carrier == null && yard) return;
+        Object ship = mount == null || yard ? carrier : null;
         if (mount != null) {
-            // Detached block entities may keep their original coordinates or be rebased to zero.
-            Vec3 tip = local.subtract(Vec3.atLowerCornerOf(worldPosition));
-            local = transform.toGlobalVector(tip, 1f);
-            axis = transform.toGlobalVector(tip.add(axis), 1f).subtract(local);
-            right = transform.toGlobalVector(tip.add(right), 1f).subtract(local);
-            if (!finite(local)) return;
-            // Keep the bore in the same frame as the regular launch path, even for a world-space mount.
-            if (ship != null && !VsPhysics.isShipyardBlock(server, BlockPos.containing(local))) {
-                local = VsPhysics.pointToLocal(ship, local, false);
-                axis = VsPhysics.directionToLocal(ship, axis, false);
-                right = VsPhysics.directionToLocal(ship, right, false);
-            }
+            var pose = CannonPose.mounted(mount.position(), local.subtract(Vec3.atLowerCornerOf(worldPosition)),
+                    axis, right, transform);
+            local = pose.tip();
+            axis = pose.forward();
+            right = pose.right();
             if (!finite(local) || !finite(axis) || !finite(right)
                     || axis.lengthSqr() < 1e-10 || right.lengthSqr() < 1e-10) return;
-            axis = axis.normalize();
-            right = right.normalize();
         }
         Vec3 up = right.cross(axis);
         Vec3 forward = nose == null ? axis : Vec3.atLowerCornerOf(nose.getNormal());
@@ -470,7 +460,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         Vec3 origin = nose == null ? null : center(ship), point = null, source = local;
         var manager = AutocannonBallisticsManager.forLevel(server);
         var traces = new java.util.ArrayList<CannonTracePacket.Trace>(planned);
-        long shipId = VsPhysics.shipId(ship);
+        long shipId = VsPhysics.shipId(carrier);
         var pilot = mount != null
                 ? (mount.getControllingPassenger() instanceof Player player ? player.getUUID() : null)
                 : (nose == null ? null : SeatCannonControl.firingPilot(server,shipId));
@@ -489,6 +479,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                 if (launch==null) break;
                 muzzle=launch.muzzle();
                 velocity=launch.velocity();
+                if (ship==null && carrier!=null) velocity=velocity.add(VsPhysics.pointVelocity(carrier,muzzle).scale(.05));
             } else {
                 Vec3 aim = CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
                 if (ship != null) {
@@ -498,7 +489,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                     aim = aim.normalize();
                 }
                 velocity = spread(aim, server, profile.spread(cycle.burst()+i) + spreadExtra).scale(profile.speed(type))
-                        .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
+                        .add(VsPhysics.pointVelocity(carrier, muzzle).scale(.05));
             }
             if (!finite(velocity)) break;
             // A rotary volley shares a launch time. Separate bright heads instead of stacking all three.
@@ -536,13 +527,13 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         }
         Vec3 worldAxis = ship == null ? axis : VsPhysics.directionToWorld(ship, axis, false);
         Vec3 worldRight = ship == null ? right : VsPhysics.directionToWorld(ship, right, false);
-        Vec3 drift = ship == null ? Vec3.ZERO : VsPhysics.pointVelocity(ship, point).scale(.05);
+        Vec3 drift = carrier == null ? Vec3.ZERO : VsPhysics.pointVelocity(carrier, point).scale(.05);
         if (finite(worldAxis) && finite(worldRight) && finite(drift))
             new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis, worldRight, drift, shipId, fired, firstBore)
                     .broadcast(server);
         if (rounds() == 0) {
             if (mount == null) action(server, CannonAudioPacket.EMPTY);
-            else mountedAction(server, transform, CannonAudioPacket.EMPTY);
+            else mountedAction(server, mount, transform, CannonAudioPacket.EMPTY);
         }
     }
 

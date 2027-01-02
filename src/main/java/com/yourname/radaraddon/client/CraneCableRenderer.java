@@ -263,6 +263,15 @@ public final class CraneCableRenderer {
 						collide ? craft : null, nm);
 			}
 		}
+		var slings = mine.getList("Slings", net.minecraft.nbt.Tag.TAG_COMPOUND);
+		for (int i = 0; i < slings.size(); i++) {
+			var link = slings.getCompound(i);
+			var part = level.getEntity(link.getInt("Id"));
+			if (part == null || !part.isAlive() || !part.getUUID().equals(link.getUUID("Part"))) continue;
+			Vec3 end = toFrame(crane, part.getPosition(pt).add(com.yourname.radaraddon.turret.TurretSoftLift.slingOffset(link)));
+			if (end != null) drawSling(key + "#t" + part.getUUID(), eye, end, g, link.getDouble("Length"), true,
+					level, vc, m, origin, collide ? crane : null, null, nm);
+		}
 		net.minecraft.nbt.ListTag holders = mine.getList("Holders", net.minecraft.nbt.Tag.TAG_COMPOUND);
 		for (int i = 0; i < holders.size(); i++) {
 			net.minecraft.nbt.CompoundTag h = holders.getCompound(i);

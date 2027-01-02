@@ -142,12 +142,18 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
     public List<PitchGroup> groups(){return groups;}
     public PitchGroup groupAt(BlockPos pos){
         if(groups.isEmpty())return null;
-        var local=pos.subtract(worldPosition.above());
+        var local=pos.subtract(groupOrigin());
         for(var g:groups)if(g.cells.contains(local))return g;
         return null;
     }
+    // Stored cells are build coordinates. The half-height displacement is pose-only.
+    private BlockPos groupOffset = BlockPos.ZERO;
+    public BlockPos groupOrigin(){ return TurretAssembler.pivot(worldPosition).offset(groupOffset); }
+    public BlockPos groupCell(RingMountedCannon rc){
+        return worldPosition.offset(rc.relAnchor).subtract(groupOrigin());
+    }
     public boolean inGroup(RingMountedCannon rc, PitchGroup group){
-        var local=rc.relAnchor.below();
+        var local=groupCell(rc);
         if(group.cells.contains(local))return true;
         var gun=rc.entity();
         if(gun!=null && gun.getContraption()!=null)
@@ -544,12 +550,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		boolean remoteDock = false;
 		try {
 			TurretRotorBlockEntity rotor = findMatchingRotor(sl);
+			groupOffset = BlockPos.ZERO;
 			boolean directRotor = rotor != null && footprint().contains(rotor.getBlockPos().below()) && rotor.getBlockPos().getY() == worldPosition.getY() + 1
 					&& com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, rotor.getBlockPos()))
 					== com.yourname.radaraddon.vs2.VsPhysics.shipId(ballastShip);
 			if (directRotor) {
 				dockedRotor = true;
 				dockRotorFacing = rotor.rotorFacing();
+				groupOffset = rotor.getBlockPos().subtract(TurretAssembler.pivot(worldPosition));
 				usedRotor = true;
 				usedRotorFac = dockRotorFacing;
 				o = TurretAssembler.assembleFromRotor(sl, worldPosition, rotor.getBlockPos(), rotor.footprint(),
@@ -568,7 +576,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 						usedRotor = true;
 						usedRotorFac = ringFacing();
 						remoteDock = true;
-						List<BlockPos> movedFp = TurretRingSpec.footprint(movedRotor, ringSize(), ringFacing());
+						groupOffset = movedRotor.subtract(TurretAssembler.pivot(worldPosition));
+					List<BlockPos> movedFp = TurretRingSpec.footprint(movedRotor, ringSize(), ringFacing());
 						o = TurretAssembler.assembleFromRotor(sl, worldPosition, movedRotor, movedFp,
 								ringFacing(), false, partAnchor(0.0), partRotation(0.0));
 						if (o.ok()) {
@@ -1337,6 +1346,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			compound.put(NBT_YAW, t);
 		}
 		compound.putBoolean(NBT_STOW, stowing);
+		compound.putLong("GroupOffset", groupOffset.asLong());
 		compound.putBoolean("TurretDockedRotor", dockedRotor);
 		compound.putInt("TurretDockFac", dockRotorFacing.get2DDataValue());
 		if (!mountedCannons.isEmpty()) {
@@ -1417,6 +1427,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		stowing = active && compound.getBoolean(NBT_STOW);
 		dockedRotor = active && compound.getBoolean("TurretDockedRotor");
+		groupOffset = dockedRotor ? BlockPos.of(compound.getLong("GroupOffset")) : BlockPos.ZERO;
 		dockRotorFacing = net.minecraft.core.Direction.from2DDataValue(compound.getInt("TurretDockFac"));
 		if (active && compound.contains("TurretMountedCannons", Tag.TAG_LIST)) {
 			ListTag mcList = compound.getList("TurretMountedCannons", Tag.TAG_COMPOUND);
@@ -1643,7 +1654,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		Vec3 built = Vec3.atBottomCenterOf(worldPosition.offset(rc.relAnchor));
         float elevation=0;
         for(var group:groups)if(inGroup(rc,group)){
-            Vec3 origin=Vec3.atCenterOf(worldPosition.above());
+            Vec3 origin=Vec3.atCenterOf(groupOrigin());
             built=origin.add(group.turn(built.add(0,.5,0).subtract(origin))).subtract(0,.5,0);
             elevation=group.angle*TurretTrunnionBlockEntity.pitchSign(along);
             break;
@@ -1880,7 +1891,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (rotorMaster == null) {
 			rotorMaster = pivot;
 		}
-		return TurretSoftLift.liftFromWorld(sl, rotorMaster, size, fac, worldCenter.add(0, 0.35, 0), currentYaw, savedGlue);
+		var lifted = TurretSoftLift.liftFromWorld(sl, rotorMaster, size, fac,
+				worldCenter.add(0, .35, 0), currentYaw, savedGlue);
+		if (lifted != null) {
+			var tag = TurretSoftLift.marker(lifted);
+			tag.putLong("DetachedRingPos", worldPosition.asLong());
+			tag.putLong("DetachedRingShipId", com.yourname.radaraddon.vs2.VsPhysics.shipId(ship));
+			tag.putBoolean("LeftOriginRing", false);
+		}
+		return lifted;
 	}
 
 	/** Auto-dock an incoming soft-physics turret within ~2m onto this unoccupied outer ring. */

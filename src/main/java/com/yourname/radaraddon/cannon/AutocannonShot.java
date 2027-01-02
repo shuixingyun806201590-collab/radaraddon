@@ -301,7 +301,7 @@ public final class AutocannonShot {
                     AircraftCannonRules.armoredCore(key.getNamespace(), key.getPath()));
             if (armored) material = HitSfxMaterial.STEEL;
             Vec3 local = ship == null ? at : VsPhysics.pointToLocal(ship,at,false);
-            Vec3 face = local == null ? null : HitSfxService.faceNormal(storage,local,pos,flight);
+            Vec3 face = local == null ? null : HitSfxService.faceNormal(storage,local,pos,ship==null ? flight : VsPhysics.directionToLocal(ship,flight,false));
             if (face != null) normal = ship == null ? face : VsPhysics.directionToWorld(ship,face,false);
             if (normal == null || normal.lengthSqr() < 1e-12) normal = flight.normalize().scale(-1);
             else normal = normal.normalize();

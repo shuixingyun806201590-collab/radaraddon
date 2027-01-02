@@ -12,6 +12,9 @@ public final class TankSelection {
         }
         return null;
     }
+    public static boolean anySelected(int mask,int count){
+        return (mask & ((1 << Math.min(count,16))-1))!=0;
+    }
     public static int first(int mask){return mask==0?-1:Integer.numberOfTrailingZeros(mask);}
     public static boolean has(List<TankWeaponEntry> list,int mask,String key){
         for(int i=0;i<list.size() && i<16;i++)if((mask&(1<<i))!=0 && list.get(i).key().equals(key))return true;

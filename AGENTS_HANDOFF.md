@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- cannon1230 · Codex · [坦克一期与座圈](docs/ai/tasks/2027-01-02-dual.md) 海猴 integrate-cannon-1230@375b4e133c59 已推登记，已备份覆盖客户端 4719FBE9，364/364，tank 6 专服用户同步。661 测试通过，隔离实测清场。
+- cannon1230 · Codex · [坦克一期与座圈](docs/ai/tasks/2027-01-02-dual.md) 海猴 integrate-cannon-1230@375b4e133c59 已推登记，已备份覆盖客户端 4719FBE9，364/364，tank 6 专服用户同步。661 测试通过。续修副武器、航炮坐标与预览、轻弹落点及吊缆。
 - 海猴 · Codex / integrate-cannon-1230 · [双联与四联塔](docs/ai/tasks/2027-01-02-dual.md) a896b3d49824，rcws 6，包 32B02BCC 仅交付待双端实测。
 - [渲染、节点与供弹](docs/ai/tasks/2027-01-01-render-perf.md) ab5e718154a6 包70206146、[履带垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 待实测。
 - [战损、手动伞、创造页、电台与路桥合入记录](docs/ai/tasks/2027-01-02-dual.md) 专服由用户同步，复连实测待验。

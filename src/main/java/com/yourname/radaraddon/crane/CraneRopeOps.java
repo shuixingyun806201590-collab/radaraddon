@@ -144,6 +144,13 @@ public final class CraneRopeOps {
 	}
 
 	/** Holding a crane rope, right-click a soft-physics turret or docked turret ring contraption to lift/detach it. */
+	public static void syncHook(ServerLevel level, BlockPos pos) {
+		if (!level.isLoaded(pos)) return;
+		var owner = level.getBlockEntity(pos);
+		if (owner instanceof com.yourname.radaraddon.crane.rig.CraneBaseBlockEntity base) base.ropesChanged("turret attach");
+		else if (owner instanceof OrdinanceTelBlockEntity tel) tel.sendData();
+	}
+
 	public static boolean tryAttachTurret(ServerPlayer p, com.yourname.radaraddon.crane.rig.CranePartEntity part, BlockPos localPos) {
 		CraneRopeHold held = HELD.get(p.getUUID());
 		if (held == null || !(p.level() instanceof ServerLevel sl)) {
@@ -153,6 +160,7 @@ public final class CraneRopeOps {
 		Vec3 hookW = hook == null ? null : hookWorld(sl, held.telPos, hook);
 		if (hookW == null) {
 			HELD.remove(p.getUUID());
+			syncHook(sl, held.telPos);
 			say(p, "dropped");
 			return true;
 		}
@@ -170,7 +178,7 @@ public final class CraneRopeOps {
 				return false;
 			}
 		}
-		double d = hookW.distanceTo(targetPart.position());
+		double d = hookW.distanceTo(targetPart.position().add(com.yourname.radaraddon.turret.TurretSoftLift.slingOffset(com.yourname.radaraddon.turret.TurretSoftLift.marker(targetPart))));
 		if (d > MAX_ROPE) {
 			say(p, "too_far");
 			return true;
@@ -178,6 +186,7 @@ public final class CraneRopeOps {
 		double len = Math.max(1.2, Math.min(MAX_ROPE, d));
 		com.yourname.radaraddon.turret.TurretSoftLift.attachHook(targetPart, held.telPos, held.hookId, len);
 		HELD.remove(p.getUUID());
+		syncHook(sl, held.telPos);
 		p.displayClientMessage(Component.literal("吊钩钢缆已挂接软物理炮塔（绳长 " + String.format(java.util.Locale.ROOT, "%.1f", len) + "m）"), true);
 		return true;
 	}
@@ -192,9 +201,10 @@ public final class CraneRopeOps {
 		if (hookW == null) return false;
 		var lifted = com.yourname.radaraddon.turret.TurretSoftLift.liftFromWorld(sl, rotorPos, rb.ringSize(), rb.facingOf(sl.getBlockState(rotorPos)), null, 0.0, List.of());
 		if (lifted == null) return false;
-		double len = Math.max(1.2, Math.min(MAX_ROPE, hookW.distanceTo(lifted.position())));
+		double len = Math.max(1.2, Math.min(MAX_ROPE, hookW.distanceTo(lifted.position().add(com.yourname.radaraddon.turret.TurretSoftLift.slingOffset(com.yourname.radaraddon.turret.TurretSoftLift.marker(lifted))))));
 		com.yourname.radaraddon.turret.TurretSoftLift.attachHook(lifted, held.telPos, held.hookId, len);
 		HELD.remove(p.getUUID());
+		syncHook(sl, held.telPos);
 		p.displayClientMessage(Component.literal("吊钩钢缆已起吊预制炮塔（绳长 " + String.format(java.util.Locale.ROOT, "%.1f", len) + "m）"), true);
 		return true;
 	}
@@ -212,6 +222,7 @@ public final class CraneRopeOps {
 		OrdinanceTelNestControl ctrl = OrdinanceTelNestOps.controlOf(hook);
 		if (tel == null || hook == null || ctrl == null || !ctrl.hoist()) {
 			HELD.remove(p.getUUID());
+			if (level instanceof ServerLevel server) syncHook(server, held.telPos);
 			say(p, "dropped");
 			return;
 		}
@@ -325,6 +336,7 @@ public final class CraneRopeOps {
 		int row = base.rowOf(held.hookId);
 		if (hook == null || row < 0 || !base.assembled()) {
 			HELD.remove(p.getUUID());
+			if (level instanceof ServerLevel server) syncHook(server, held.telPos);
 			say(p, "dropped");
 			return;
 		}
@@ -408,13 +420,15 @@ public final class CraneRopeOps {
 				}
 			}
 			List<CraneRopeLeg> legs = legsPerHook.get(i);
-			if (legs.isEmpty() && holders.isEmpty()) {
+			ListTag slings = com.yourname.radaraddon.turret.TurretSoftLift.slings(hook);
+			if (legs.isEmpty() && holders.isEmpty() && slings.isEmpty()) {
 				continue;
 			}
 			CompoundTag t = new CompoundTag();
 			t.putUUID("Hook", hook);
 			t.put("Legs", CraneRopeLeg.saveAll(legs));
 			t.put("Holders", holders);
+			t.put("Slings", slings);
 			out.add(t);
 		}
 		return out;
@@ -468,13 +482,15 @@ public final class CraneRopeOps {
 				}
 			}
 			List<CraneRopeLeg> legs = ctrl == null ? List.of() : ctrl.ropes();
-			if (legs.isEmpty() && holders.isEmpty()) {
+			ListTag slings = com.yourname.radaraddon.turret.TurretSoftLift.slings(hook.getUUID());
+			if (legs.isEmpty() && holders.isEmpty() && slings.isEmpty()) {
 				continue;
 			}
 			CompoundTag t = new CompoundTag();
 			t.putUUID("Hook", hook.getUUID());
 			t.put("Legs", CraneRopeLeg.saveAll(legs));
 			t.put("Holders", holders);
+			t.put("Slings", slings);
 			out.add(t);
 		}
 		return out;
