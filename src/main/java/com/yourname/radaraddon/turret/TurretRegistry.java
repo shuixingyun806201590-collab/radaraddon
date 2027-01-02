@@ -94,7 +94,8 @@ public final class TurretRegistry {
 	});
 
 	/** Deprecated legacy trunnion (kept registered for old-world safety; hidden from creative tabs). */
-	public static final RegistryObject<Block> TRUNNION = BLOCKS.register("turret_trunnion", TurretTrunnionBlock::new);
+	public static final RegistryObject<Item> GROUP_TOOL=ITEMS.register("turret_group_tool",TurretGroupTool::new);
+    public static final RegistryObject<Block> TRUNNION = BLOCKS.register("turret_trunnion", TurretTrunnionBlock::new);
 	public static final RegistryObject<Item> TRUNNION_ITEM = ITEMS.register("turret_trunnion", () -> new BlockItem(TRUNNION.get(), new Item.Properties()));
 	public static final RegistryObject<BlockEntityType<TurretTrunnionBlockEntity>> TRUNNION_BE = BES.register("turret_trunnion",
 			() -> BlockEntityType.Builder.of((pos, state) -> new TurretTrunnionBlockEntity(TurretRegistry.TRUNNION_BE.get(), pos, state), TRUNNION.get())

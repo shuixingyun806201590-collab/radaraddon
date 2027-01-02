@@ -7,11 +7,20 @@ import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
+import com.yourname.radaraddon.turret.GroupSetupPacket;
+import com.yourname.radaraddon.turret.GroupSavePacket;
+
 public final class TankNetwork {
-    private static final String VERSION = "4";
+    private static final String VERSION = "5";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon","tank"), () -> VERSION, VERSION::equals, VERSION::equals);
     static void register() {
+        CHANNEL.registerMessage(5,TankBlueprintPacket.class,TankBlueprintPacket::encode,TankBlueprintPacket::decode,
+            TankBlueprintPacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3, GroupSetupPacket.class,GroupSetupPacket::encode,GroupSetupPacket::decode,
+            GroupSetupPacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(4, GroupSavePacket.class,GroupSavePacket::encode,GroupSavePacket::decode,
+            GroupSavePacket::handle,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(0,TankInputPacket.class,TankInputPacket::encode,TankInputPacket::decode,
                 TankInputPacket::handle,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1,TankStatePacket.class,TankStatePacket::encode,TankStatePacket::decode,

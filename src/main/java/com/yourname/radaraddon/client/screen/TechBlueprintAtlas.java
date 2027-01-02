@@ -245,7 +245,7 @@ final class TechBlueprintAtlas {
         return item;
     }
 
-    private static TechProjection collect(BakedModel model, BlockState state) {
+    static TechProjection collect(BakedModel model, BlockState state) {
         var p = new TechProjection();
         RandomSource random = RandomSource.create(42);
         float[] coords = new float[12];

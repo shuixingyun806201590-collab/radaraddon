@@ -26,7 +26,7 @@ public final class CannonScopeOccupancy {
         Map<Long, UUID> map = OCCUPIED.computeIfAbsent(dim, k -> new ConcurrentHashMap<>());
         long key = mount.asLong();
         UUID cur = map.get(key);
-        if (cur != null && !cur.equals(user) && level.getPlayerByUUID(cur) != null) {
+        if (cur != null && !cur.equals(user) && level.getPlayerByUUID(cur) instanceof ServerPlayer owner && owner.isAlive() && !owner.hasDisconnected()) {
             return false;
         }
         map.put(key, user);
@@ -80,7 +80,7 @@ public final class CannonScopeOccupancy {
         if (level == null || mount == null) return null;
         Map<Long, UUID> map = OCCUPIED.get(CannonScopeAttachments.dimKey(level));
         UUID u = map == null ? null : map.get(mount.asLong());
-        return u != null && level.getPlayerByUUID(u) != null ? u : null;
+        return u != null && level.getPlayerByUUID(u) instanceof ServerPlayer p && p.isAlive() && !p.hasDisconnected() ? u : null;
     }
 
     @Nullable
@@ -92,6 +92,14 @@ public final class CannonScopeOccupancy {
             if (user.equals(e.getValue())) return BlockPos.of(e.getKey());
         }
         return null;
+    }
+
+    public static void busy(ServerPlayer player,BlockPos pos){
+        var level=player.serverLevel();
+        UUID owner=occupant(level,pos);
+        var who=owner==null?null:level.getPlayerByUUID(owner);
+        player.displayClientMessage(net.minecraft.network.chat.Component.literal("该炮塔当前正由 "+
+            (who==null?"其他玩家":who.getName().getString())+" 操作中"),true);
     }
 
     public static void sendLoadout(ServerPlayer player, ServerLevel level, BlockPos mount) {

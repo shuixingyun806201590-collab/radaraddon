@@ -136,6 +136,24 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	// ---- state ----------------------------------------------------------------------------------------------------------
 
+    List<PitchGroup> groups=List.of();
+    public List<PitchGroup> groups(){return groups;}
+    public PitchGroup groupAt(BlockPos pos){
+        if(groups.isEmpty())return null;
+        var local=pos.subtract(worldPosition.above());
+        for(var g:groups)if(g.cells.contains(local))return g;
+        return null;
+    }
+    public boolean inGroup(RingMountedCannon rc, PitchGroup group){
+        var local=rc.relAnchor.below();
+        if(group.cells.contains(local))return true;
+        var gun=rc.entity();
+        if(gun!=null && gun.getContraption()!=null)
+            for(var cell:gun.getContraption().getBlocks().keySet())
+                if(group.cells.contains(local.offset(cell)))return true;
+        return false;
+    }
+    public void pitchChanged(){setChanged();sendData();}
     public boolean crewAutomatic() { return crewAutomatic; }
 
 	public boolean active() {
@@ -598,7 +616,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			for (TurretTrunnionBlockEntity t : trunnions()) {
 				t.disassembleGun();   // P2: the guns first, as built
 			}
-			disassembleMountedCannons(sl);
+			if(!PitchParts.restore(sl,worldPosition,part(),groups)){stowing=false;return;}
+            disassembleMountedCannons(sl);
 			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, force);
 		} catch (RuntimeException e) {
 			LOG.error("[turret] stowing at {} failed", worldPosition.toShortString(), e);
@@ -732,7 +751,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				for (TurretTrunnionBlockEntity t : trunnions()) {
 					t.disassembleGun();
 				}
-				disassembleMountedCannons(sl);
+				PitchParts.restore(sl,worldPosition,part(),groups);
+                disassembleMountedCannons(sl);
 				TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, true);
 			} catch (RuntimeException e) {
 				LOG.error("[turret] putting back (ring broken) at {} failed", worldPosition.toShortString(), e);
@@ -1042,6 +1062,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	@Override
 	public boolean bindPart(CranePartEntity part) {
+        if(mine(part))for(var g:groups)if(part.getUUID().equals(g.partId)){g.part=part;return true;}
 		if (active && partId != null && partId.equals(part.getUUID()) && mine(part)) {
 			bound = new WeakReference<>(part);
 			missingSince = -1L;
@@ -1211,7 +1232,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			e.beforePose();
 			e.setPose(partAnchor(s.value(0)), partRotation(s.value(0)));
 		}
-		poseMountedCannons(s.value(0), false);
+		PitchParts.pose(this,s.value(0));
+        poseMountedCannons(s.value(0), false);
 		if (!client) {
 			tickMountedCannons((ServerLevel) level);
 		}
@@ -1256,6 +1278,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	@Override
 	protected void write(CompoundTag compound, boolean clientPacket) {
 		super.write(compound, clientPacket);
+        if(!groups.isEmpty())compound.put("PitchGroups",PitchGroup.save(groups,active));
 		if (clientPacket && level != null) {
 			compound.putLong(NBT_TIME, level.getGameTime());
 		}
@@ -1342,6 +1365,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	@Override
 	protected void read(CompoundTag compound, boolean clientPacket) {
 		super.read(compound, clientPacket);
+        var loadedGroups=PitchGroup.read(compound,net.minecraft.world.level.block.Rotation.NONE);
+        for(var g:loadedGroups)if(g.partId!=null)for(var old:groups)if(g.partId.equals(old.partId))g.part=old.part;
+        groups=loadedGroups;
 		UUID before = partId;
 		partId = compound.hasUUID(NBT_PART) ? compound.getUUID(NBT_PART) : null;
 		active = compound.getBoolean(NBT_ACTIVE) && partId != null;
@@ -1570,20 +1596,27 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		net.minecraft.core.Direction along = g.getInitialOrientation();
 		float totalYaw = along.toYRot() + (float) (yawDeg + dockYawOffset());
 		Vec3 built = Vec3.atBottomCenterOf(worldPosition.offset(rc.relAnchor));
-		Vec3 c = pivotCentre();
+        float elevation=0;
+        for(var group:groups)if(inGroup(rc,group)){
+            Vec3 origin=Vec3.atCenterOf(worldPosition.above());
+            built=origin.add(group.turn(built.add(0,.5,0).subtract(origin))).subtract(0,.5,0);
+            elevation=group.angle*TurretTrunnionBlockEntity.pitchSign(along);
+            break;
+        }
+        Vec3 c = pivotCentre();
 		double[] v = CraneRigMath.rotate(partRotation(yawDeg), built.x - c.x, built.y - c.y, built.z - c.z);
 		double x = c.x + v[0];
 		double y = c.y + v[1] + dockVerticalOffset();
 		double z = c.z + v[2];
 		g.yaw = totalYaw;
-		g.pitch = 0.0F;
+		g.pitch = elevation;
 		g.setDeltaMovement(Vec3.ZERO);
 		if (snap) {
 			g.prevYaw = totalYaw;
-			g.prevPitch = 0.0F;
-			g.setXRot(0.0F);
+			g.prevPitch = elevation;
+			g.setXRot(elevation);
 			g.setYRot(totalYaw);
-			g.xRotO = 0.0F;
+			g.xRotO = elevation;
 			g.yRotO = totalYaw;
 			g.xo = x; g.yo = y; g.zo = z;
 			g.xOld = x; g.yOld = y; g.zOld = z;

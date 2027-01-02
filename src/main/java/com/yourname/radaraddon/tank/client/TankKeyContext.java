@@ -10,7 +10,7 @@ public enum TankKeyContext implements IKeyConflictContext {
     @Override public boolean isActive() {
         Minecraft mc = Minecraft.getInstance();
         return mc != null && mc.screen == null && mc.player != null
-                && mc.player.getVehicle() instanceof TankSeatEntity;
+                && (mc.player.getVehicle() instanceof TankSeatEntity || TankSeatClient.active());
     }
 
     @Override public boolean conflicts(IKeyConflictContext other) { return other == this; }

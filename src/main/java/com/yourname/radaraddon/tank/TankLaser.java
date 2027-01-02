@@ -59,6 +59,14 @@ final class TankLaser {
         pendingCross=pendingRange>0 && Double.isFinite(cross)?cross:0;
         ready=tick+DELAY;
     }
+    void reset(){range=lead=0;ready=Long.MAX_VALUE;sequence++;}
+    void updateExternal(long now,double speedMps){
+        if(now<ready)return;
+        ready=Long.MAX_VALUE;
+        sequence++;
+        range=(float)pendingRange;
+        lead=range>0?(float)(1000*Math.atan2(pendingCross,Math.max(1,speedMps))):0;
+    }
     void update(long now,TankAmmoKind kind) {
         if(now<ready) return;
         ready=Long.MAX_VALUE;

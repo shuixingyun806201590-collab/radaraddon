@@ -136,7 +136,25 @@ public final class TurretWeaponCatalog {
 		Map<String, TankWeaponEntry> prim = new LinkedHashMap<>();
 		Map<String, TankWeaponEntry> sec = new LinkedHashMap<>();
 
-		if (hasGun && rig.gun != null) {
+		if(rig.standalone instanceof com.yourname.radaraddon.rcws.DualTurretEntity dual){
+            if(!dual.quad())bump(prim,"dual","12.7MM",ICON_HMG);
+            bump(dual.quad()?prim:sec,dual.quad()?"quad":"gl","40MM",ICON_HEAVY_AUTO);
+            return new TankWeaponScan(List.copyOf(prim.values()),List.copyOf(sec.values()),dual.loadedLabel());
+        }
+        if(rig.standalone instanceof RcwsStationBlockEntity rc){
+            bump(prim,"rcws","RCWS",ICON_HMG);
+            return new TankWeaponScan(List.copyOf(prim.values()),List.of(),rc.gunAmmo()==0?"EMPTY":"READY");
+        }
+        if(rig.standalone!=null){
+            bump(prim,"mount","CANNON",ICON_CBC);
+            var load=com.yourname.radaraddon.firecontrol.MunitionProbe.probeMount(level,rig.standalone.getBlockPos());
+            String shell=load==null?"":load.label();
+            return new TankWeaponScan(List.copyOf(prim.values()),List.of(),shell==null?"":shell.substring(0,Math.min(shell.length(),32)));
+        }
+        if(hasRing)for(var group:rig.ring.groups()){
+            bump(group.lower?sec:prim,"g/"+group.name,group.name,ICON_CBC);
+        }
+        if (hasGun && rig.gun != null && rig.ring.groupAt(rig.mount.getBlockPos())==null) {
 			int cal = rig.gun.caliber();
 			String k = "main_gun_" + cal;
 			String lbl = cal > 0 ? (cal + "MM CANNON") : "MAIN CANNON";
@@ -147,7 +165,8 @@ public final class TurretWeaponCatalog {
 				if (mc.entity() == null) {
 					continue;
 				}
-				String key = classifyKey(mc);
+				if(group(rig.ring,mc)!=null)continue;
+            String key = classifyKey(mc);
 				if (isPrimaryKey(key)) {
 					bump(prim, key, labelFor(key), iconFor(key));
 				} else {
@@ -156,7 +175,7 @@ public final class TurretWeaponCatalog {
 			}
 		}
 		for (BlockEntity be : rig.secondaries) {
-			if (!rig.valid(be)) {
+			if (!rig.valid(be) || !hasRing || rig.ring.groupAt(be.getBlockPos())!=null) {
 				continue;
 			}
 			// Match the same ring filter as the secondary trigger.
@@ -170,14 +189,22 @@ public final class TurretWeaponCatalog {
 			}
 		}
 		var choices = new ArrayList<>(prim.values());
-		var selected = pick(choices, primaryIdx);
+		var selected = primaryIdx<0 || primaryIdx>=choices.size()?null:choices.get(primaryIdx);
 		String loadedShell = selected == null ? "" : readLoadedShell(rig, selected.key(), hasRing);
 		return new TankWeaponScan(choices, new ArrayList<>(sec.values()), loadedShell);
 	}
 
 	/** Read-only inspection of the shell currently loaded in the breech (no ammo switching). */
-	private static String readLoadedShell(TankTopology rig, String key, boolean hasRing) {
-		if (key.startsWith("main_gun_") && rig.gun != null) {
+	static com.yourname.radaraddon.turret.PitchGroup group(com.yourname.radaraddon.turret.TurretRingBlockEntity ring,RingMountedCannon rc){
+        for(var g:ring.groups())if(ring.inGroup(rc,g))return g;
+        return null;
+    }
+    static String key(com.yourname.radaraddon.turret.TurretRingBlockEntity ring,RingMountedCannon rc){
+        var g=group(ring,rc);
+        return g==null?classifyKey(rc):"g/"+g.name;
+    }
+    private static String readLoadedShell(TankTopology rig, String key, boolean hasRing) {
+		if (rig.gun != null && (key.startsWith("main_gun_") || rig.ring.groupAt(rig.mount.getBlockPos())!=null && key.equals("g/"+rig.ring.groupAt(rig.mount.getBlockPos()).name))) {
 			var snap = rig.gun.getReloadSnapshot();
 			if (snap != null && snap.chambered() != null) {
 				return snap.chambered().name();
@@ -188,7 +215,7 @@ public final class TurretWeaponCatalog {
 			boolean anyBig = false;
 			boolean anyLance = false;
 			for (RingMountedCannon mc : rig.ring.mountedCannonsView()) {
-				if (!key.equals(classifyKey(mc))) continue;
+				if (!key.equals(key(rig.ring,mc))) continue;
 				if (mc.isLance) {
 					anyLance = true;
 					continue;

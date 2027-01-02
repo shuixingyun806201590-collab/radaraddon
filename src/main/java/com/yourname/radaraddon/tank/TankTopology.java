@@ -28,6 +28,8 @@ final class TankTopology {
     final List<BlockEntity> secondaries=new ArrayList<>();
     final List<TankPanoramicSightBlockEntity> sights=new ArrayList<>();
     final List<TurretRingBlockEntity> rings=new ArrayList<>();
+    final List<BlockEntity> stations=new ArrayList<>();
+    BlockEntity standalone;
     final List<BlockEntity> guns=new ArrayList<>();
     final List<WheelBlockEntityBase> wheels=new ArrayList<>();
     final ServerLevel level;
@@ -43,12 +45,16 @@ final class TankTopology {
     double width=2;
 
     TankTopology(ServerLevel level,TankSeatBlockEntity seat,Object ship,boolean assemble) {
+        this(level,seat.getBlockPos(),ship,assemble,null);
+    }
+    TankTopology(ServerLevel level,BlockPos pos,Object ship,boolean assemble,BlockEntity handheld) {
         this.level=level;
-        anchor=seat.getBlockPos();
+        anchor=pos;
         id=VsPhysics.shipId(ship);
-        Direction dir=seat.getBlockState().getValue(TankStationBlock.FACING);
+        Direction dir=handheld!=null?Direction.NORTH:level.getBlockState(pos).getValue(TankStationBlock.FACING);
         heading=new WheelVec(dir.getStepX(),0,dir.getStepZ());
-        if(ship!=null) {
+        if(handheld!=null){add(handheld);}
+        else if(ship!=null) {
             CrewShipScan.forEach(level,ship,this::add);
         } else {
             // A fixed emplacement only controls equipment on the exact same moving structure.
@@ -58,11 +64,20 @@ final class TankTopology {
                 for(BlockPos cell:parent.liveCells()) add(ExistingBlockEntities.get(level,cell));
             }
         }
-        chooseGun(assemble);
+        if(handheld!=null && !(handheld instanceof TurretRingBlockEntity))standalone=handheld;
+        else chooseGun(assemble);
+        for(var r:rings)for(var p:r.liveCells()){
+            var be=ExistingBlockEntities.get(level,p);
+            if(be!=null && !secondaries.contains(be) && !guns.contains(be) &&
+                (be instanceof ITankMainGun || be instanceof BreadHmgGun || be instanceof RcwsStationBlockEntity))add(be);
+        }
+        stations.addAll(rings);
+        stations.removeIf(be->TurretFrames.ringAt(level,be.getBlockPos())!=null && !(be instanceof TurretRingBlockEntity));
+        stations.sort(Comparator.comparingInt(TankTopology::rank).thenComparing(BlockEntity::getBlockPos));
         panorama=sights.stream().min(Comparator.comparingDouble(this::distance)).orElse(null);
         secondaries.sort(Comparator.comparingInt((BlockEntity be)->
                 TurretFrames.ringAt(level,be.getBlockPos())==ring?0:1).thenComparingDouble(this::distance));
-        if(ship!=null) runningGear(ship);
+        if(ship!=null && handheld==null) runningGear(ship);
     }
     static Vec3 center(ServerLevel level,BlockPos pos,Object ship) {
         Vec3 local=TurretFrames.point(level,pos,Vec3.atCenterOf(pos),1);
@@ -74,8 +89,26 @@ final class TankTopology {
                 && ExistingBlockEntities.get(level,be.getBlockPos())==be
                 && VsPhysics.shipId(TankFeed.carrier(level,be.getBlockPos()))==id;
     }
+    static int rank(BlockEntity be){
+        if(be instanceof TurretRingBlockEntity)return 0;
+        if(com.yourname.radaraddon.cannon.CannonScopeAim.isMount(be))return 1;
+        if(be instanceof RcwsStationBlockEntity || be instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity)return 2;
+        if(be instanceof com.yourname.radaraddon.rcws.DualTurretEntity)return 3;
+        return 4;
+    }
+    void select(BlockEntity target){
+        ring=target instanceof TurretRingBlockEntity r?r:null;
+        standalone=ring==null?target:null;
+        mount=null;gun=null;
+        if(ring==null)return;
+        if(!ring.active())ring.assemble();
+        for(var be:guns)if(ring.isLive(be.getBlockPos()) && valid(be)){
+            mount=be;gun=(ITankMainGun)be;break;
+        }
+    }
     private void add(BlockEntity be) {
         if(be==null || be.isRemoved()) return;
+        if(rank(be)>0 && rank(be)<4)stations.add(be);
         if(be instanceof TurretRingBlockEntity r) rings.add(r);
         else if(be instanceof ITankMainGun) guns.add(be);
         else if(be instanceof TankPanoramicSightBlockEntity sight) sights.add(sight);

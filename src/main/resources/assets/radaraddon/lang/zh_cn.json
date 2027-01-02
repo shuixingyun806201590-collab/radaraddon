@@ -1,4 +1,6 @@
 {
+  "key.radaraddon.tank.next_turret": "切换空闲炮塔",
+  "item.radaraddon.turret_group_tool": "火控编组仪",
   "block.radaraddon.quad_grenade_turret": "四联装曲射枪榴弹炮塔",
   "block.radaraddon.amphibious_dual_turret": "两栖双联小炮塔",
   "item.radaraddon.turret_fragment_round": "40mm 短筒破片榴弹",

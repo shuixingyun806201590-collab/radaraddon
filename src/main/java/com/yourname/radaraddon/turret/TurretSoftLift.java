@@ -367,6 +367,7 @@ public final class TurretSoftLift {
 				BlockEntity be = sl.getBlockEntity(dst);
 				if (be != null) {
 					be.load(nbt);
+                    if(be instanceof TurretRotorBlockEntity rotor) rotor.groups=PitchGroup.read(nbt,rot);
 					be.setChanged();
 				}
 			}

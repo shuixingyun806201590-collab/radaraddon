@@ -48,7 +48,67 @@ public final class TankSeatClient {
     private static boolean blocked, cameraFailure;
     private static boolean commanderRoof, cursorUnlocked;
     private static int roofOffset; // 0 = center, -1 = left, 1 = right
-    private static int primaryIdx, secondaryIdx;
+    private static int primaryIdx, secondaryIdx,primaryMask=1,secondaryMask=1;
+    private static long station,switched;
+    private static Vec3 oldOptic;
+    private static com.yourname.radaraddon.client.eo.FlightPhotoPick lock;
+    private static int lost;
+    static Vec3 impact;
+    private static Vec3 lastBore=Vec3.ZERO;
+    static boolean beyond;
+    static Vec3 trackPoint(){return lock==null?null:lock.point();}
+    static boolean selected(boolean lower,int index){return ((lower?secondaryMask:primaryMask)&(1<<index))!=0;}
+    public static void layout(com.yourname.radaraddon.tank.TankBlueprintPacket p){
+        if(state!=null && state.token()==p.token() && station!=p.station()){
+            oldOptic=optic();
+            switched=System.nanoTime();
+        }
+        station=p.station();
+        lock=null;
+        impact=null;
+        primaryMask=secondaryMask=1;
+        primaryIdx=secondaryIdx=0;
+        com.yourname.radaraddon.client.screen.TankWeaponBlueprintCache.layout(p.groups());
+    }
+    public static Vec3 optic(){
+        Vec3 at=state.optic();
+        if(oldOptic==null)return at;
+        double t=(System.nanoTime()-switched)/300000000.0;
+        if(t>=1){oldOptic=null;return at;}
+        return oldOptic.lerp(at,t*t*(3-2*t));
+    }
+    private static boolean track(Minecraft mc,boolean pressed){
+        if(!fullyScoped() || AIM.independent()){lock=null;return pressed;}
+        Vec3 eye=mc.gameRenderer.getMainCamera().getPosition();
+        com.yourname.radaraddon.client.eo.FlightPhotoRecognition.tick(mc,state.ship(),eye,true);
+        if(pressed){
+            if(lock!=null){lock=null;announce("PT 解除");return false;}
+            lock=com.yourname.radaraddon.client.eo.FlightPhotoRecognition.nearest(eye,Vec3.directionFromRotation(viewPitch(),viewYaw()),AIM.zoom());
+            lost=0;
+        }
+        if(lock==null)return pressed;
+        var sample=lock.sample(mc,eye,state.ship());
+        if(sample==null){
+            if(++lost>=8)lock=null;
+            return false;
+        }
+        lost=0;
+        lock=sample;
+        Vec3 delta=lock.point().subtract(eye);
+        AIM.follow(delta);
+        return pressed || mc.player.tickCount%6==0;
+    }
+    private static void arc(Minecraft mc){
+        if(state.primaryWeapons().isEmpty() || !"quad".equals(state.primaryWeapons().get(0).key())){
+            impact=null;beyond=false;return;
+        }
+        if(impact!=null && mc.player.tickCount%4!=0 && lastBore.dot(state.bore())>.99996)return;
+        lastBore=state.bore();
+        var ship=VsPhysics.clientShip(mc.level,state.ship());
+        var v=ship==null?Vec3.ZERO:VsPhysics.pointVelocity(ship,state.muzzle());
+        impact=com.yourname.radaraddon.tank.GrenadeArc.impact(mc.level,state.muzzle(),state.bore(),v,state.ship());
+        beyond=com.yourname.radaraddon.tank.GrenadeArc.beyond(state.range(),-AIM.pitch());
+    }
     private static Method rotate;
     static int messageTime, laseTime, inspectionTime;
     static String message;
@@ -59,7 +119,7 @@ public final class TankSeatClient {
 
     private static boolean mounted(Minecraft mc, TankStatePacket p) {
         return mc.level != null && mc.level == level && mc.player != null && mc.player.isAlive()
-                && mc.player.getVehicle() instanceof TankSeatEntity seat && seat.getId() == p.entityId();
+                && (p.entityId()==-1 || mc.player.getVehicle() instanceof TankSeatEntity seat && seat.getId()==p.entityId());
     }
 
     public static TankStatePacket state() { return active() ? state : null; }
@@ -100,6 +160,10 @@ public final class TankSeatClient {
             double yaw = bore.horizontalDistanceSqr() > 1e-6 ? Math.toDegrees(Math.atan2(-bore.x, bore.z)) : snapshot.hullYaw();
             AIM.reset(yaw, Math.toDegrees(Math.atan2(-bore.y, bore.horizontalDistance())));
             MOTION.reset();
+            if(snapshot.entityId()==-1){
+                MOTION.toggleTap(System.nanoTime());
+                AIM.setScoped(true);
+            }
             commanderRoof = false;
             roofOffset = 0;
             primaryIdx = 0;
@@ -131,6 +195,10 @@ public final class TankSeatClient {
         setCursorUnlocked(mc, false);
         if (before != null) mc.options.setCameraType(before);
         state = pending = null;
+        oldOptic=impact=null;
+        station=0;lock=null;
+        com.yourname.radaraddon.client.eo.FlightPhotoRecognition.clear();
+        com.yourname.radaraddon.client.screen.TankWeaponBlueprintCache.clear();
         before = null;
         level = null;
         commanderRoof = false;
@@ -169,7 +237,10 @@ public final class TankSeatClient {
         long nowNs = System.nanoTime();
         MOTION.updateHold(TankKeys.SIGHT.held(), nowNs);
         if (TankKeys.OPTIC.pressed()) MOTION.toggleTap(nowNs);
+        if(state.entityId()==-1 && !MOTION.engaged())MOTION.toggleTap(nowNs);
         AIM.setScoped(MOTION.engaged());
+        if(TankKeys.NEXT_TURRET.pressed())bits|=NEXT;
+        arc(mc);
         if (TankKeys.PANORAMA.pressed()) {
             if (state.hasPanorama()) AIM.togglePanorama();
             else announce("未安装车长周视镜");
@@ -193,10 +264,11 @@ public final class TankSeatClient {
             bits |= SLEW;
             announce("SLEW TO CMDR");
         }
-        if (TankKeys.LASE.pressed()) {
+        if (track(mc,TankKeys.LASE.pressed())) {
             bits |= LASE;
             laseTime = 20;
         }
+        if (lock!=null) bits |= TRACK;
         if (!cursorUnlocked && TankKeys.FIRE.down()) bits |= FIRE;
         if (scoped()) {
             TankKeys.SECONDARY.clearRelease();
@@ -243,7 +315,7 @@ public final class TankSeatClient {
         blocked = suspend;
         applyPerspective(mc);
         TankNetwork.sendToServer(new TankInputPacket(state.token(), bits, AIM.yaw(), AIM.pitch(), viewYaw(), viewPitch(),
-                primaryIdx, secondaryIdx));
+                primaryIdx, secondaryIdx,primaryMask,secondaryMask,station));
         TankAudio.tick(state, AIM.scoped());
     }
 
@@ -253,12 +325,24 @@ public final class TankSeatClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.getCameraEntity() != mc.player || !mc.isWindowActive()) return false;
         AIM.freeLook(TankKeys.FREE.held());
+        if(Math.hypot(yaw,pitch)>30)lock=null;
         AIM.turn(yaw, pitch);
         return true;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void button(InputEvent.MouseButton.Pre event) {
+        if(cursorUnlocked() && event.getButton()==0){
+            event.setCanceled(true);
+            if(event.getAction()!=GLFW.GLFW_PRESS)return;
+            var mc=Minecraft.getInstance();
+            var win=mc.getWindow();
+            int w=win.getGuiScaledWidth(),h=win.getGuiScaledHeight();
+            int slot=TankHud.hoveredWeaponSlot(mc.mouseHandler.xpos()*w/win.getScreenWidth(),mc.mouseHandler.ypos()*h/win.getScreenHeight(),w,h);
+            if(slot==1 && !state.primaryWeapons().isEmpty())primaryMask^=1<<primaryIdx;
+            if(slot==2 && !state.secondaryWeapons().isEmpty())secondaryMask^=1<<secondaryIdx;
+            return;
+        }
         if (TankKeys.onButton(event.getButton(), event.getAction())) event.setCanceled(true);
     }
 
@@ -275,9 +359,11 @@ public final class TankSeatClient {
             int dir = event.getScrollDelta() > 0 ? -1 : 1;
             if (slot == 1 && !state.primaryWeapons().isEmpty()) {
                 primaryIdx = Math.floorMod(primaryIdx + dir, state.primaryWeapons().size());
+                if(!state.primaryWeapons().get(primaryIdx).key().startsWith("g/"))primaryMask=1<<primaryIdx;
                 announce("主武器切换：" + state.primaryWeapons().get(primaryIdx).label());
             } else if (slot == 2 && !state.secondaryWeapons().isEmpty()) {
                 secondaryIdx = Math.floorMod(secondaryIdx + dir, state.secondaryWeapons().size());
+                if(!state.secondaryWeapons().get(secondaryIdx).key().startsWith("g/"))secondaryMask=1<<secondaryIdx;
                 announce("副武器切换：" + state.secondaryWeapons().get(secondaryIdx).label());
             }
             event.setCanceled(true);
@@ -332,7 +418,7 @@ public final class TankSeatClient {
         try {
             double blend = scopeBlend();
             if (blend > 0.001) {
-                Vec3 opticEye = (AIM.panoramic() ? state.panorama() : state.optic())
+                Vec3 opticEye = (AIM.panoramic() ? state.panorama() : optic())
                         .add(renderOffset((float)event.getPartialTick()));
                 Vec3 chasePos = VehicleChaseCam.lastPos();
                 Vec3 pos = (blend >= 0.999 || chasePos == null) ? opticEye : chasePos.lerp(opticEye, blend);

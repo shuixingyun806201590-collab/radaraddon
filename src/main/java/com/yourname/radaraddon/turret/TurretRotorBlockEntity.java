@@ -16,7 +16,18 @@ public class TurretRotorBlockEntity extends BlockEntity {
 		super(TurretRegistry.ROTOR_BE.get(), pos, state);
 	}
 
-	public int ringSize() {
+	java.util.List<PitchGroup> groups=java.util.List.of();
+
+    @Override protected void saveAdditional(net.minecraft.nbt.CompoundTag n){
+        super.saveAdditional(n);
+        n.put("PitchGroups",PitchGroup.save(groups,false));
+    }
+    @Override public void load(net.minecraft.nbt.CompoundTag n){
+        super.load(n);
+        groups=PitchGroup.read(n,net.minecraft.world.level.block.Rotation.NONE);
+    }
+
+    public int ringSize() {
 		BlockState st = getBlockState();
 		return st.getBlock() instanceof TurretRotorBlock blk ? blk.ringSize() : 2;
 	}

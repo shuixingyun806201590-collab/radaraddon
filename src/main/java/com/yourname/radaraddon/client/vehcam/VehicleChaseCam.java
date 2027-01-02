@@ -134,6 +134,7 @@ public final class VehicleChaseCam {
         double targetLift = tank ? (lb.getYsize() * 0.42 + 0.95) : VehicleCamRules.pivotLift(lb.getYsize());
         pivotY = VehicleCamRules.follow(pivotY, c.y + targetLift, dt, VehicleCamRules.TAU_VERTICAL);
         Vec3 pivot = new Vec3(px, pivotY, pz);
+        if(tank && TankSeatClient.state()!=null)pivot=pivot.lerp(TankSeatClient.optic().add(TankSeatClient.renderOffset((float)e.getPartialTick())),.55);
         float pt = (float) e.getPartialTick();
         float yaw = tank ? TankSeatClient.viewYaw() : mc.player.getViewYRot(pt);
         float pitch = (float) VehicleCamRules.pitch(tank ? TankSeatClient.viewPitch() : mc.player.getViewXRot(pt));
@@ -142,7 +143,7 @@ public final class VehicleChaseCam {
             Vec3 want;
             if (tank && TankSeatClient.commanderRoof() && TankSeatClient.state() != null) {
                 // Commander roof view (short-press RMB, H cycles Center/Left/Right)
-                Vec3 roofAnchor = TankSeatClient.state().optic().add(TankSeatClient.renderOffset(pt)).add(0.0, 0.95, 0.0);
+                Vec3 roofAnchor = TankSeatClient.optic().add(TankSeatClient.renderOffset(pt)).add(0.0, 0.95, 0.0);
                 Vec3 rightVec = look.cross(new Vec3(0, 1, 0));
                 rightVec = rightVec.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : rightVec.normalize();
                 double lateral = TankSeatClient.roofOffset() * 1.45;

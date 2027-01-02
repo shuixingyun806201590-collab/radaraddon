@@ -122,8 +122,10 @@ public final class TurretAssembler {
 		for (BlockPos p : world) {
 			(level.getBlockState(p).is(TurretRegistry.LIVE) ? live : taken).add(p.immutable());
 		}
-		TurretContraption part = new TurretContraption();
-		if (!part.fillFromWorld(level, pivot, taken) && live.isEmpty()) {
+		var host=(TurretRingBlockEntity)level.getBlockEntity(ring);
+        var children=new PitchParts(level,pivot,host.groups(),taken,live);
+        TurretContraption part = new TurretContraption();
+        if (!part.fillFromWorld(level, pivot, taken) && live.isEmpty() && children.empty()) {
 			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
 		}
 		Set<BlockPos> all = new HashSet<>(world);
@@ -146,16 +148,17 @@ public final class TurretAssembler {
 		}
 		for (BlockPos p : live) {
 			BlockState st = level.getBlockState(p);
-			part.addStandIn(p, st);
+			if(host.groupAt(p)==null)part.addStandIn(p, st);
 			if (st.hasProperty(TurretRegistry.CARRIED)) {
 				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
 			}
 		}
-		if (!live.isEmpty()) {
+		if (!live.isEmpty() || !children.empty()) {
 			part.fitBounds();
 		}
 		Vec3 anchor = Vec3.atLowerCornerOf(pivot);
-		CranePartEntity e = CranePartEntity.create(level, part, anchor);
+		children.spawn(level,ring,anchor,CraneRigMath.IDENTITY,live);
+        CranePartEntity e = CranePartEntity.create(level, part, anchor);
 		e.setOwner(ring);
 		e.setPose(anchor, CraneRigMath.IDENTITY);
 		level.addFreshEntity(e);
@@ -275,6 +278,7 @@ public final class TurretAssembler {
 				net.minecraft.world.level.block.entity.BlockEntity newBe = level.getBlockEntity(sn.dst());
 				if (newBe != null) {
 					newBe.load(sn.nbt());
+                    if(newBe instanceof TurretRotorBlockEntity rotor) rotor.groups=PitchGroup.read(sn.nbt(),rot);
 					newBe.setChanged();
 				}
 			}
@@ -329,8 +333,14 @@ public final class TurretAssembler {
 				taken.add(p.immutable());
 			}
 		}
-		TurretContraption part = new TurretContraption();
-		if (!part.fillFromWorld(level, rotorPos, taken) && live.isEmpty()) {
+		var host=(TurretRingBlockEntity)level.getBlockEntity(ring);
+        if(level.getBlockEntity(rotorPos) instanceof TurretRotorBlockEntity rotor){
+            if(!rotor.groups.isEmpty())host.groups=rotor.groups;
+            else rotor.groups=host.groups;
+        }
+        var children=new PitchParts(level,rotorPos,host.groups(),taken,live);
+        TurretContraption part = new TurretContraption();
+        if (!part.fillFromWorld(level, rotorPos, taken) && live.isEmpty() && children.empty()) {
 			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
 		}
 		Set<BlockPos> all = new HashSet<>(world);
@@ -357,15 +367,16 @@ public final class TurretAssembler {
 		}
 		for (BlockPos p : live) {
 			BlockState st = level.getBlockState(p);
-			part.addStandIn(p, st);
+			if(host.groupAt(p)==null)part.addStandIn(p, st);
 			if (st.hasProperty(TurretRegistry.CARRIED)) {
 				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
 			}
 		}
-		if (!live.isEmpty()) {
+		if (!live.isEmpty() || !children.empty()) {
 			part.fitBounds();
 		}
-		CranePartEntity e = CranePartEntity.create(level, part, initialAnchor);
+		children.spawn(level,ring,initialAnchor,initialRot,live);
+        CranePartEntity e = CranePartEntity.create(level, part, initialAnchor);
 		e.setOwner(ring);
 		e.setPose(initialAnchor, initialRot);
 		level.addFreshEntity(e);

@@ -9,6 +9,7 @@ public final class QuadTurretCycle {
     public static final double PIVOT_Y = 9.62 / 16, PIVOT_Z = -.36 / 16;
     static final int INTERVAL = 5;
     private int next, delay;
+    int next(){return next;}
     private final int[] recoil = new int[4];
 
     public boolean tick(int power, DualTurretFeed feed, IntPredicate launch) {

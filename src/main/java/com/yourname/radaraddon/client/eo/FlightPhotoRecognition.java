@@ -32,6 +32,7 @@ public final class FlightPhotoRecognition {
 
     private FlightPhotoRecognition() {}
 
+    private static boolean tankView;
     public static void clear() {
         FlightPhotoPick.imageHints = null;
         if (world == null) return;
@@ -44,15 +45,17 @@ public final class FlightPhotoRecognition {
     }
 
     /** FlightPhotoOptics calls once per client tick for a fresh, selected image rack. No scans or rays in draw(). */
-    public static void tick(Minecraft mc, long own) {
-        if (mc == null || mc.player == null || !VsPhysics.isLiveLevel(mc.level) || own <= 0
-                || "MEM".equals(FlightPhotoOptics.code())) {
+    public static void tick(Minecraft mc,long own) {
+        tick(mc,own,CraftClient.photoPosition(),false);
+    }
+    public static void tick(Minecraft mc,long own,Vec3 eye,boolean tank) {
+        if (mc == null || mc.player == null || !VsPhysics.isLiveLevel(mc.level) || !tank && (own<=0 || "MEM".equals(FlightPhotoOptics.code()))) {
             clear();
             return;
         }
-        Vec3 eye = CraftClient.photoPosition();
         if (!OpticalTargetRef.finite(eye)) { clear(); return; }
-        if (world != mc.level || carrier != own) {
+        if (world != mc.level || carrier != own || tankView != tank) {
+            tankView=tank;
             clear();
             world = mc.level;
             carrier = own;
@@ -139,7 +142,14 @@ public final class FlightPhotoRecognition {
     }
 
     private static double score(Vec3 eye, Vec3 at, int w, int h) {
-        if (!FlightPhotoPick.inRange(eye, at) || !CraftFlightHud.projectPoint(at, pin)) return Double.POSITIVE_INFINITY;
+        if (!FlightPhotoPick.inRange(eye, at)) return Double.POSITIVE_INFINITY;
+        if (tankView) {
+            int[] xy=com.yourname.radaraddon.client.hmd.HudWorldProjector.project(Minecraft.getInstance(),at,w/2,h/2,w,h);
+            if(xy[2]==0)return Double.POSITIVE_INFINITY;
+            double x=xy[0]-w*.5,y=xy[1]-h*.5;
+            return x*x+y*y+eye.distanceToSqr(at)*1e-7;
+        }
+        if(!CraftFlightHud.projectPoint(at,pin))return Double.POSITIVE_INFINITY;
         double dx = pin.normalizedX() * w, dy = pin.normalizedY() * h;
         return dx * dx + dy * dy + eye.distanceToSqr(at) * 1e-7;
     }
@@ -169,9 +179,22 @@ public final class FlightPhotoRecognition {
     }
 
     /** In the main TV managed GUI pass. Use its exact roll, zoom, safe zones and pixel primitives. */
-    public static void draw(GuiGraphics g, Minecraft mc, int w, int h, double blend) {
+    public static FlightPhotoPick nearest(Vec3 eye,Vec3 look,double zoom){
+        FlightPhotoPick best=null;
+        double min=Math.cos(Math.toRadians(5/Math.max(1,zoom)));
+        for(int i=0;i<size;i++){
+            var p=visible[i];
+            if(p==null)continue;
+            double score=p.point().subtract(eye).normalize().dot(look);
+            if(score>min){min=score;best=p;}
+        }
+        return best;
+    }
+    public static void draw(GuiGraphics g,Minecraft mc,int w,int h,double blend){
+        draw(g,mc,w,h,blend,CraftClient.photoPosition());
+    }
+    public static void draw(GuiGraphics g,Minecraft mc,int w,int h,double blend,Vec3 eye){
         if (world == null || world != mc.level || blend < .35 || size == 0) return;
-        Vec3 eye = CraftClient.photoPosition();
         if (eye == null) return;
         int ink = EoTgpHud.SYM & 0xffffff | (int)Math.round(255 * blend) << 24;
         int half = Math.max(4, Math.min(7, h / 68)), pad = half + 2;
@@ -184,6 +207,14 @@ public final class FlightPhotoRecognition {
             FlightPhotoPick p = visible[i];
             if (p == null) continue;
             Vec3 at = previous[i] == null ? p.point() : previous[i].point().lerp(p.point(), partial);
+            if(tankView){
+                int[] xy=com.yourname.radaraddon.client.hmd.HudWorldProjector.project(mc,at,cx,cy,w,h);
+                if(xy[2]!=0 && xy[0]<w-108 && xy[1]>26 && xy[1]<h-36){
+                    g.renderOutline(xy[0]-9,xy[1]-9,18,18,0x904dff7a);
+                    count++;
+                }
+                continue;
+            }
             if (!FlightPhotoPick.inRange(eye, at) || !CraftFlightHud.projectPoint(at, pin)) continue;
             int x = (int)Math.round(pin.screenX(w)), y = (int)Math.round(pin.screenY(h));
             if (gate && Math.abs(x - cx) <= 17 && Math.abs(y - cy) <= 17) continue;

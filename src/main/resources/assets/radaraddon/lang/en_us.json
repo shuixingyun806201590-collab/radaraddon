@@ -1,4 +1,6 @@
 {
+  "key.radaraddon.tank.next_turret": "Next available turret",
+  "item.radaraddon.turret_group_tool": "Fire Control Group Tool",
   "block.radaraddon.quad_grenade_turret": "Quad Grenade Turret",
   "block.radaraddon.amphibious_dual_turret": "Amphibious Dual Turret",
   "item.radaraddon.turret_fragment_round": "40 mm Fragmentation Round",

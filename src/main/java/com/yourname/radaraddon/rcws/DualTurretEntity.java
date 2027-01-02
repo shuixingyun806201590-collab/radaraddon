@@ -42,6 +42,7 @@ public final class DualTurretEntity extends BlockEntity {
         super(((DualTurretBlock)state.getBlock()).quad ? RadarAddonMod.QUAD_TURRET_BE.get()
                 : RadarAddonMod.DUAL_TURRET_BE.get(), pos, state);
         quad = ((DualTurretBlock)state.getBlock()).quad ? new QuadTurretCycle() : null;
+        if(quad!=null)pitch=-QuadTurretCycle.ELEVATION;
         feed = new DualTurretFeed(MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(),
                 MianbaosModernwarfareModItems.AMMOBOX_1.get(), RadarAddonMod.TURRET_FRAGMENT.get(),
                 this::changed, quad != null);
@@ -69,8 +70,8 @@ public final class DualTurretEntity extends BlockEntity {
 
     /** Relative to the placed facing, degrees clockwise and positive down. */
     public void setTargetPose(float yaw, float pitch) {
-        if (quad != null || !(level instanceof ServerLevel server) || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
-        float y = Mth.wrapDegrees(yaw), p = Mth.clamp(pitch, -60, 12);
+        if (!(level instanceof ServerLevel server) || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
+        float y = Mth.wrapDegrees(yaw), p = Mth.clamp(pitch, quad==null?-60:-85, quad==null?12:-5);
         if (this.yaw == y && this.pitch == p) return;
         this.yaw = y;
         this.pitch = p;
@@ -78,6 +79,12 @@ public final class DualTurretEntity extends BlockEntity {
         server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
+    private long trigger=Long.MIN_VALUE;
+    public String loadedLabel(){return feed.ready(0)?(quad!=null?"HE-I":"12.7"):"EMPTY";}
+    public boolean quad(){return quad!=null;}
+    public void triggerQuad(){if(level instanceof ServerLevel)trigger=level.getGameTime();}
+    public Vec3 shotTip(){return quadMuzzle(worldPosition,heading(),quad==null?0:quad.next(),pitch);}
+    public Vec3 shotAxis(){return axis(heading(),pitch);}
     public boolean fireMg() { return fire(0); }
     public boolean fireGl() { return fire(1); }
     private boolean fire(int slot) {
@@ -89,7 +96,7 @@ public final class DualTurretEntity extends BlockEntity {
         if (be.quad != null) {
             if (level.isClientSide) be.quad.advance();
             else if (level instanceof ServerLevel && VsPhysics.isLiveLevel(level))
-                be.quad.tick(level.getBestNeighborSignal(pos), be.feed, be.launcher);
+                be.quad.tick(be.trigger==level.getGameTime()-1 ? 15 : level.getBestNeighborSignal(pos), be.feed, be.launcher);
             return;
         }
         be.cycle.advance();
@@ -114,7 +121,9 @@ public final class DualTurretEntity extends BlockEntity {
     }
 
     static Vec3 quadMuzzle(BlockPos pos, float heading, int barrel) {
-        float p = -QuadTurretCycle.ELEVATION;
+        return quadMuzzle(pos,heading,barrel,-QuadTurretCycle.ELEVATION);
+    }
+    private static Vec3 quadMuzzle(BlockPos pos,float heading,int barrel,float p){
         Vec3 right = axis(heading + 90, 0);
         return Vec3.atBottomCenterOf(pos).add(0, QuadTurretCycle.PIVOT_Y, 0)
                 .add(axis(heading, 0).scale(.5 - QuadTurretCycle.PIVOT_Z))
@@ -127,10 +136,10 @@ public final class DualTurretEntity extends BlockEntity {
         ServerLevel server = (ServerLevel)level;
         boolean gl = slot == 1;
         float h = heading();
-        Vec3 tip = quad != null ? quadMuzzle(worldPosition, h, slot) : muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
+        Vec3 tip = quad != null ? quadMuzzle(worldPosition, h, slot,pitch) : muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
         Vec3 localTip = tip;
         Vec3 right = axis(h + 90, 0);
-        Vec3 dir = axis(h, quad != null ? -QuadTurretCycle.ELEVATION : pitch);
+        Vec3 dir = axis(h,pitch);
         Object ship = VsPhysics.shipAt(server, worldPosition);
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return false;
         if (ship != null) {
@@ -201,7 +210,7 @@ public final class DualTurretEntity extends BlockEntity {
     @Override public void load(CompoundTag t) {
         super.load(t);
         yaw = Mth.wrapDegrees(t.getFloat("yaw"));
-        pitch = Mth.clamp(t.getFloat("pitch"), -60, 12);
+        pitch = quad==null?Mth.clamp(t.getFloat("pitch"), -60, 12):t.getFloat("pitch")<0?Mth.clamp(t.getFloat("pitch"),-85,-5):-QuadTurretCycle.ELEVATION;
         if (t.contains("inventory")) {
             feed.deserializeNBT(t.getCompound("inventory"));
             if (quad != null) quad.load(t); else cycle.load(t);

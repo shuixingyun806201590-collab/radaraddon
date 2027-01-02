@@ -72,6 +72,7 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 			pose.translate(turn[0], turn[1] + turn[4], turn[2]);
 			pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
 			pose.translate(-turn[0], -turn[1], -turn[2]);
+            com.yourname.radaraddon.tank.client.GroupPose.apply(pose, be);
 		}
 		// BREAD-HMG-2: yaw sign fixed (was "+ yaw": the drawn barrel swung opposite to the shot); same turn as BreadHmgRules.gunPoint
 		float face = (float) BreadHmgRules.renderFace(be.getBlockState().getValue(BreadHmgBlock.FACING).toYRot(), yaw);

@@ -134,6 +134,17 @@ public final class ModernCannonScopeOps {
             return;
         }
         BlockEntity be = ExistingBlockEntities.sensorAt(level, mount);
+        if (checkMountDist && stack!=null && (be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity
+                || be instanceof com.yourname.radaraddon.rcws.DualTurretEntity
+                || be instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity
+                || be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity r && !r.groups().isEmpty())) {
+            Vec3 point=VsShipCache.getBlockWorldPos(level,mount);
+            if(point==null || player.distanceToSqr(point)>ENTER_RANGE*ENTER_RANGE){
+                player.displayClientMessage(Component.literal("离炮座太远"),true);return;
+            }
+            com.yourname.radaraddon.tank.TankSeatSessions.openOptic(player,be);
+            return;
+        }
         if (be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity) {
             player.displayClientMessage(Component.literal("§e把炮镜放在地上，再右键那块炮镜"), true);
             return;
@@ -179,7 +190,7 @@ public final class ModernCannonScopeOps {
             return;
         }
         if (!CannonScopeOccupancy.tryOccupy(level, mount, player.getUUID())) {
-            player.displayClientMessage(Component.literal("§c炮镜正在被其他玩家使用"), true);
+            CannonScopeOccupancy.busy(player,mount);
             return;
         }
         ScopeAloneGuard.anchor(player.getUUID(), mount, anchor);

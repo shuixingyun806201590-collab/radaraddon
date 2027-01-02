@@ -58,6 +58,13 @@ public final class TankAim {
         free = held;
     }
 
+    void follow(net.minecraft.world.phys.Vec3 d){
+        double y=Math.toDegrees(Math.atan2(-d.x,d.z));
+        double p=Math.toDegrees(Math.atan2(-d.y,d.horizontalDistance()));
+        lookYaw=Math.IEEEremainder(lookYaw+Math.IEEEremainder(y-lookYaw,360)*.45,360);
+        lookPitch=clamp(lookPitch+(p-lookPitch)*.45);
+        designate();
+    }
     public void turn(double deltaYaw, double deltaPitch) {
         if (!Double.isFinite(deltaYaw) || !Double.isFinite(deltaPitch)) return;
         double sensitivity = .15 / zoom();

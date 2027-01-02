@@ -43,11 +43,11 @@ public class ModernCannonScopeItem extends BlockItem {
         Player player = ctx.getPlayer();
         if (player == null) return InteractionResult.PASS;
         var ring = com.yourname.radaraddon.turret.TurretRingBlock.resolveMaster(level, pos);
-        BlockPos station = ring == null ? com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos) : null;
+        BlockPos station = ring == null && !CannonScopeAim.isScopeMount(com.yourname.radaraddon.world.ExistingBlockEntities.get(level,pos)) ? com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos) : null;
         if (station != null) {
             if (level.isClientSide) return InteractionResult.SUCCESS;
             if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer sp)) return InteractionResult.FAIL;
-            ModernCannonScopeBind.writeRcws(ctx.getItemInHand(), sl, station);
+            ModernCannonScopeOps.bind(sp,sl,station,ctx.getItemInHand());
             com.yourname.radaraddon.rcws.RcwsStationOpener.markBound(sp);
             sp.displayClientMessage(Component.literal("已绑定遥控武器站"), true);
             return InteractionResult.CONSUME;

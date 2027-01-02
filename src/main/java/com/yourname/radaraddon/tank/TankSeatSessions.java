@@ -42,7 +42,7 @@ public final class TankSeatSessions {
     }
     public static int token(ServerPlayer player) {
         var s=USERS.get(player.getUUID());
-        return s!=null && s.rider==player && player.getVehicle()==s.entity?s.token:0;
+        return s!=null && s.rider==player && (s.entity==null || player.getVehicle()==s.entity)?s.token:0;
     }
     public static boolean playerOccupied(ServerLevel level,BlockPos pos) {
         for(var s:USERS.values()) if(s.level==level && s.pos.equals(pos)) return true;
@@ -69,7 +69,7 @@ public final class TankSeatSessions {
             var ring=com.yourname.radaraddon.turret.TurretFrames.ringAt(level,pos);
             for(var s:USERS.values()) if(ring!=null && s.level==level && ring.isLive(s.pos)) return false;
         }
-        if(occupied(level,pos) || driving(id) || !allowed(player,id)) {
+        if(occupied(level,pos) || !allowed(player,id)) {
             player.displayClientMessage(Component.literal("指挥席已占用或无权操作本车"),true);
             return false;
         }
@@ -81,9 +81,14 @@ public final class TankSeatSessions {
             return false;
         }
         var session=new TankSeatSession(player,entity,seat,ship);
+        if(session.blocked()){
+            player.stopRiding();
+            entity.discard();
+            return false;
+        }
         USERS.put(player.getUUID(),session);
         if(id>0) {
-            HULLS.put(id,session);
+            HULLS.putIfAbsent(id,session);
             TankCrewAi.playerTookOver(id);
         }
         seat.powered(true);
@@ -100,6 +105,18 @@ public final class TankSeatSessions {
         }
         s.accept(packet);
     }
+    static boolean driver(TankSeatSession s){
+        return s.entity!=null && (s.id<=0 || HULLS.get(s.id)==s);
+    }
+    public static boolean openOptic(ServerPlayer p,net.minecraft.world.level.block.entity.BlockEntity target){
+        var l=p.serverLevel();
+        if(USERS.containsKey(p.getUUID()) || p.isSpectator() || !p.isAlive() || p.isPassenger())return false;
+        var session=new TankSeatSession(p,target);
+        if(!session.ownsStation())return false;
+        USERS.put(p.getUUID(),session);
+        session.tick();
+        return true;
+    }
     static void left(ServerPlayer rider,TankSeatEntity entity) {
         var s=USERS.get(rider.getUUID());
         if(s!=null && s.entity==entity) close(s);
@@ -108,10 +125,13 @@ public final class TankSeatSessions {
         if(!USERS.remove(s.rider.getUUID(),s)) return;
         HULLS.remove(s.id,s);
         s.release();
-        if(s.rider.getVehicle()==s.entity) s.rider.stopRiding();
-        if(!s.entity.isRemoved()) s.entity.discard();
+        if(s.entity!=null){
+            if(s.rider.getVehicle()==s.entity)s.rider.stopRiding();
+            if(!s.entity.isRemoved())s.entity.discard();
+            for(var other:USERS.values())if(s.id>0 && other.id==s.id && other.entity!=null)HULLS.putIfAbsent(s.id,other);
+        }
         if(s.rider.connection!=null && !s.rider.hasDisconnected())
-            TankNetwork.send(s.rider,TankStatePacket.closed(s.entity.getId()));
+            TankNetwork.send(s.rider,TankStatePacket.closed(s.entity==null?-1:s.entity.getId()));
     }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
         if(event.phase!=TickEvent.Phase.END || USERS.isEmpty()) return;

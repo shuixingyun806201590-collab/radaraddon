@@ -78,7 +78,7 @@ public final class QuadTurretRenderer implements BlockEntityRenderer<DualTurretE
             if (parts == null) return;
             RcwsGroupedModel.draw(parts[0], pose, out, light);
             pose.translate(.5, QuadTurretCycle.PIVOT_Y, QuadTurretCycle.PIVOT_Z);
-            pose.mulPose(Axis.XP.rotationDegrees(QuadTurretCycle.ELEVATION));
+            pose.mulPose(Axis.XP.rotationDegrees(-be.pitch()));
             pose.translate(-.5, -QuadTurretCycle.PIVOT_Y, -QuadTurretCycle.PIVOT_Z);
             RcwsGroupedModel.draw(parts[1], pose, out, light);
             for (int i = 0; i < 4; i++) {

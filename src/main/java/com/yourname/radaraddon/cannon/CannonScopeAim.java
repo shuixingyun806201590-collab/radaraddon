@@ -202,7 +202,10 @@ public final class CannonScopeAim {
      * crew's sight only (P3S S1).
      */
     public static boolean isScopeMount(@Nullable BlockEntity be) {
-        return isMount(be) || be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity
+        return isMount(be) || be instanceof com.yourname.radaraddon.rcws.DualTurretEntity
+                || be instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity
+                || be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity
+                || be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity
                 || be instanceof com.yourname.radaraddon.turret.TurretRingPartBlockEntity
                 || be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity
                 || be instanceof com.yourname.radaraddon.tank.ITankMainGun;

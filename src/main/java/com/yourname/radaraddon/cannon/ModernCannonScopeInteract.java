@@ -37,13 +37,13 @@ public final class ModernCannonScopeInteract {
         BlockPos pos = event.getPos();
         var ring = com.yourname.radaraddon.turret.TurretRingBlock.resolveMaster(level, pos);
         if (ring != null) pos = ring.getBlockPos();
-        BlockPos station = ring == null && TankCannonScope.gun(level, pos) == null
+        BlockPos station = ring == null && !CannonScopeAim.isScopeMount(ExistingBlockEntities.sensorAt(level,pos))
                 ? com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos) : null;
         if (station != null) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
             if (level.isClientSide || !(player instanceof ServerPlayer sp) || !(level instanceof ServerLevel sl)) return;
-            ModernCannonScopeBind.writeRcws(held, sl, station);
+            ModernCannonScopeOps.bind(sp,sl,station,held);
             RcwsStationOpener.markBound(sp);
             sp.displayClientMessage(Component.literal("已绑定遥控武器站"), true);
             return;

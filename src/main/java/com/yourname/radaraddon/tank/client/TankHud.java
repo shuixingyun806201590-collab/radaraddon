@@ -15,6 +15,7 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,8 +26,6 @@ import static com.yourname.radaraddon.tank.client.TankSeatClient.AIM;
 public final class TankHud {
     private static final int PANEL = 0xcc10161b, LINE = 0xa379908c, GREEN = 0xff3ce87a, AMBER = 0xfff5a623;
     private static final int RED = 0xffe84545, WHITE = 0xfff4fbf9, MUTED = 0xffa8bcb9, GOLD = 0xffffcf6a;
-    // GPS red-orange reticle & LED palette
-    private static final int GPS_RETICLE = 0xffe83c1e, GPS_LED = 0xffff5528, GPS_DIM = 0xffb8381d;
     // Right-side cool silver-gray fluorescent 2D weapon selector palette
     private static final int SILVER_GLOW = 0xffd2e4f0, SILVER_BRIGHT = 0xffeef8ff, SILVER_EDGE = 0x998aa8bc, SILVER_BG = 0xbb0a1015;
     private static final String[] AMMO = {"----", "APFSDS", "HEAT", "HE", "ATGM"};
@@ -122,7 +121,8 @@ public final class TankHud {
         }
         if (blend > 0.04) scope((float) blend);
         compass();
-        if (blend < 0.55) reticles();
+        if (TankSeatClient.impact != null) impact(TankSeatClient.impact);
+        else if (blend < 0.55) reticles();
         if (TankSeatClient.messageTime > 0) badge(TankSeatClient.message, x, 35, GOLD);
         else if (!AIM.scoped() && TankSeatClient.inspectionTime > 0) {
             String mainLbl = p.caliber() > 0 ? (p.caliber() + " mm")
@@ -260,123 +260,65 @@ public final class TankHud {
         return (a << 24) | (argb & 0x00ffffff);
     }
 
-    /**
-     * GPS (Gunner's Primary Sight) optical overlay:
-     * <ul>
-     *   <li>Luminous red-orange ballistic reticle with open center aiming dot, horizontal lead mil-ticks,
-     *       vertical ballistic stadia &amp; choke rangefinder ticks, and wide-FOV corner brackets.</li>
-     *   <li>Compact bottom red-amber LED bar (LRF range, read-only loaded shell, READY/RELOAD, zoom).</li>
-     *   <li>Right-side cool silver-gray fluorescent 2D dual weapon selector (Upper = LMB Primary, Lower = RMB Secondary;
-     *       hold Left Alt to unlock cursor and scroll over Upper/Lower box to cycle weapons on THIS turret).</li>
-     * </ul>
-     */
+    private static final int[] SEGMENTS = {63,6,91,79,102,109,125,7,127,111};
+    private static final net.minecraft.resources.ResourceLocation MASK =
+            new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/tank_optic_mask.png");
+    private static final net.minecraft.resources.ResourceLocation SIGHT =
+            new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/tank_reticle.png");
+
     private void scope(float alpha) {
-        boolean commander = AIM.panoramic();
-        int ret = fade(commander ? GOLD : GPS_RETICLE, alpha);
-        int led = fade(commander ? GOLD : GPS_LED, alpha);
-        int dim = fade(commander ? 0xffa8893a : GPS_DIM, alpha);
-        int vig = fade(0x22040608, alpha);
-        int edge = Math.min(w, h) / 7;
-        for (int i = 0; i < 5; i++) {
-            int n = edge / (i + 1);
-            box(0, 0, w, n, vig);
-            box(0, h - n, w, n, vig);
-            box(0, n, n, h - 2 * n, vig);
-            box(w - n, n, n, h - 2 * n, vig);
-        }
-        if (alpha < 0.25f) return;
-
-        // Subtle optical border
-        g.renderOutline(2, 2, w - 4, h - 4, fade(0x7014191e, alpha));
-        if (commander) g.renderOutline(4, 4, w - 8, h - 8, fade(0xb6ffcf6a, alpha));
-
-        // ---- GPS Reticle ----
-        // 1. Center precision open aiming dot (1px dot, 5px clear gap)
-        box(x, y, 1, 1, ret);
-
-        // 2. Horizontal lead stadia lines + mil lead ticks (5, 10, 15, 20 mil) + thick outer posts
-        int innerGap = 6;
-        int fineSpan = Math.min(72, x - 95);
-        int heavySpan = Math.min(130, x - 38);
-        for (int sign : new int[]{-1, 1}) {
-            // Fine horizontal stadia line
-            int fx0 = sign < 0 ? x - fineSpan : x + innerGap;
-            box(fx0, y, fineSpan - innerGap, 1, ret);
-            // Heavy outer horizontal post
-            if (heavySpan > fineSpan + 4) {
-                int hx0 = sign < 0 ? x - heavySpan : x + fineSpan;
-                box(hx0, y - 1, heavySpan - fineSpan, 3, ret);
-            }
-            // Crisp vertical lead ticks along fine stadia
-            for (int k = 1; k <= 4; k++) {
-                int tx = x + sign * (innerGap + k * 14);
-                if (Math.abs(tx - x) >= fineSpan) break;
-                int th = (k % 2 == 0) ? 5 : 3;
-                box(tx, y - th, 1, th * 2 + 1, ret);
+        com.yourname.radaraddon.client.eo.FlightPhotoRecognition.draw(g,mc,w,h,alpha,mc.gameRenderer.getMainCamera().getPosition());
+        Vec3 track = TankSeatClient.trackPoint();
+        if (track != null) {
+            int[] pt = project(track);
+            if (pt[2] != 0) {
+                g.renderOutline(pt[0]-17,pt[1]-17,34,34,fade(0xcc4dff7a,alpha));
+                text("PT",pt[0]+18,pt[1]-17,fade(GREEN,alpha));
             }
         }
-
-        // 3. Vertical upper fine post + lower ballistic stadia & choke rangefinder ticks
-        int upFine = Math.min(48, y - 48);
-        int upHeavy = Math.min(82, y - 34);
-        box(x, y - upFine, 1, upFine - innerGap, ret);
-        if (upHeavy > upFine + 4) {
-            box(x - 1, y - upHeavy, 3, upHeavy - upFine, ret);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1,1,1,alpha);
+        int diameter = Math.max(w, h);
+        g.blit(MASK,x-diameter/2,y-diameter/2,diameter,diameter,0,0,512,512,512,512);
+        int halfWidth=Math.round(Math.min(w*.18f,h*.325f));
+        int halfHeight=Math.round(halfWidth*7f/22f);
+        g.blit(SIGHT,x-halfWidth,y-halfHeight,2*halfWidth,2*halfHeight,0,0,880,280,880,280);
+        RenderSystem.setShaderColor(1,1,1,1);
+        RenderSystem.disableBlend();
+        int readout = Math.min(h-38, h*80/100);
+        int distance = Math.min(9999, Math.round((float)p.range()));
+        int green = fade(0xff4dff7a,alpha);
+        for (int i=0; i<4; ++i) {
+            digit(x+17-i*15,readout,p.range()>0 ? SEGMENTS[distance%10] : 64,green,alpha);
+            distance /= 10;
         }
-        int dnFine = Math.min(68, y - 62);
-        box(x, y + innerGap, 1, dnFine - innerGap, ret);
-        // ballistic elevation / stadiametric choke ticks below center
-        int[] dropY = {14, 24, 36, 50};
-        int[] dropHalfW = {12, 9, 7, 5};
-        for (int i = 0; i < dropY.length; i++) {
-            int dy = dropY[i];
-            if (dy >= dnFine) break;
-            int hw = dropHalfW[i];
-            box(x - hw, y + dy, hw * 2 + 1, 1, ret);
-            // Tiny downward choke end-ticks (stadiametric brackets)
-            box(x - hw, y + dy, 1, 3, ret);
-            box(x + hw, y + dy, 1, 3, ret);
-        }
-
-        // 4. Wide-FOV corner L-brackets (indicates 10x narrow FOV gate when in 3x wide view)
-        int gateX = Math.min(96, x - 64);
-        int gateY = Math.min(62, y - 54);
-        int brk = 10;
-        for (int sx : new int[]{-1, 1}) {
-            for (int sy : new int[]{-1, 1}) {
-                int cx = x + sx * gateX;
-                int cy = y + sy * gateY;
-                box(sx < 0 ? cx : cx - brk, cy, brk + 1, 1, dim);
-                box(cx, sy < 0 ? cy : cy - brk, 1, brk + 1, dim);
-            }
-        }
-
-        // ---- Top-left compact sight mode tag ----
-        box(10, 34, 62, 22, fade(0xaa080a0c, alpha));
-        g.renderOutline(10, 34, 62, 22, fade(0x883c2420, alpha));
-        text((commander ? "CITV " : "GPS ") + MODES[AIM.channel()], 14, 38, led);
-        text(AIM.zoomLabel() + "X", 14, 47, fade(WHITE, alpha));
-
-        // ---- Compact Bottom Red-Amber LED Bar ----
-        int barW = 248, barH = 20;
-        int bx = x - barW / 2, by = h - 34;
-        box(bx, by, barW, barH, fade(0xd407090b, alpha));
-        g.renderOutline(bx, by, barW, barH, fade(0x8844221a, alpha));
-        String lrfTxt = (TankSeatClient.laseTime > 0 ? "----" : p.range() > 0
-                ? String.format(Locale.ROOT, "%04d", Math.round(p.range())) : "0000") + "M";
-        String shellTxt = loadedShellText();
-        if (shellTxt.isEmpty()) shellTxt = "----";
-        String rdyTxt = p.damaged() ? "FAULT" : (loaded() ? "READY" : loadState());
-        text(lrfTxt, bx + 8, by + 6, led);
-        box(bx + 54, by + 4, 1, 12, fade(0x6644221a, alpha));
-        center(shellTxt, bx + 108, by + 6, led);
-        box(bx + 160, by + 4, 1, 12, fade(0x6644221a, alpha));
-        center(rdyTxt, bx + 188, by + 6, p.damaged() ? RED : led);
-        box(bx + 216, by + 4, 1, 12, fade(0x6644221a, alpha));
-        right(AIM.zoomLabel() + "X", bx + barW - 6, by + 6, led);
-
-        // ---- Right-Side Cool Silver-Gray Fluorescent 2D Dual Weapon Selector ----
+        if (p.range()>0) g.renderOutline(x-46,readout-12,9,9,green);
+        center((AIM.panoramic()?"CITV ":"GPS ")+MODES[AIM.channel()]+"   "+AIM.zoomLabel()+"×   "+loadedShellText()+"   "+loadState(),
+                x,readout+23,fade(SILVER_BRIGHT,alpha));
         drawRightWeaponPanels(alpha);
+    }
+
+    private void digit(int a,int b,int bits,int color,float alpha) {
+        for(int i=0;i<7;i++) {
+            if((bits & (1<<i))==0)continue;
+            boolean bar=i==0||i==3||i==6;
+            int left=a+(i==1||i==2?10:0);
+            int top=b+(i==3?16:i==2||i==4||i==6?8:0);
+            int width=bar?11:1, height=bar?1:9;
+            box(left-1,top-1,width+2,height+2,fade(0x304dff7a,alpha));
+            box(left,top,width,height,color);
+        }
+    }
+
+    private void impact(Vec3 hit) {
+        int[] pt=project(hit);
+        int color=TankSeatClient.beyond?AMBER:GREEN;
+        if(pt[2]!=0) {
+            box(pt[0]-4,pt[1],9,1,color);
+            box(pt[0],pt[1]-4,1,9,color);
+        }
+        if(TankSeatClient.beyond) badge("超出射程",x,y+28,AMBER);
     }
 
     private void drawRightWeaponPanels(float alpha) {
@@ -394,8 +336,8 @@ public final class TankHud {
         drawWeaponSlotBox(rx, topY, "LMB", p.primaryWeapons(), TankSeatClient.primaryIdx(), hovered == 1, alpha);
         drawWeaponSlotBox(rx, botY, "RMB", p.secondaryWeapons(), TankSeatClient.secondaryIdx(), hovered == 2, alpha);
 
-        int hintColor = fade(alt ? SILVER_BRIGHT : SILVER_EDGE, alpha);
-        center(alt ? "滚轮切换悬停栏位" : "ALT+滚轮切换武器", rx + WPN_W / 2, botY + WPN_H + 5, hintColor);
+        int hintColor = fade(alt ? SILVER_BRIGHT : SILVER_GLOW, alpha);
+        center(alt ? "滚轮浏览 · 点击勾选" : "ALT 选择编组", rx + WPN_W / 2, botY + WPN_H + 5, hintColor);
     }
 
     private void drawWeaponSlotBox(int sx, int sy, String keyTag, List<TankWeaponEntry> list,
@@ -419,6 +361,8 @@ public final class TankHud {
             return;
         }
         // Count badge (x2, x3...) & multi-weapon scroll dots
+        boolean lower="RMB".equals(keyTag);
+        if (TankSeatClient.selected(lower,idx)) text("✓",sx+23,sy+3,glow);
         if (active.count() > 1) {
             right("×" + active.count(), sx + WPN_W - 4, sy + 3, glow);
         }
@@ -426,93 +370,23 @@ public final class TankHud {
             int cur = Math.floorMod(idx, list.size());
             int dotStart = sx + WPN_W / 2 - (list.size() * 4) / 2;
             for (int i = 0; i < list.size(); i++) {
-                box(dotStart + i * 5, sy + 5, 3, 2, fade(i == cur ? SILVER_BRIGHT : 0x666c8492, alpha));
+                box(dotStart + i * 4, sy + 5, 3, i==cur?4:2, fade(TankSeatClient.selected(lower,i) ? SILVER_BRIGHT : 0x99567b91, alpha));
             }
         }
 
         // 2D Cool Silver-Gray Fluorescent Side-Profile Weapon Silhouette
-        drawWeaponSilhouette(sx + 8, sy + 14, WPN_W - 16, 16, active.icon(), glow, fade(0x40a4c8dc, alpha));
+        com.yourname.radaraddon.client.screen.TankWeaponBlueprintCache.draw(g,active.key(),sx+6,sy+12,WPN_W-12,19);
 
         // Weapon label at bottom of slot
         center(active.label(), sx + WPN_W / 2, sy + WPN_H - 11, glow);
-    }
-
-    /** Crisp 2D side-profile fluorescent cool silver-gray silhouettes for each turret weapon class. */
-    private void drawWeaponSilhouette(int ox, int oy, int sw, int sh, int icon, int fg, int halo) {
-        int midY = oy + sh / 2;
-        switch (icon) {
-            case TurretWeaponCatalog.ICON_CBC -> {
-                // mantlet collar -> stepped thick breech -> bore evacuator -> tapered tube -> slotted muzzle brake
-                box(ox, midY - 4, 10, 9, halo);
-                box(ox + 1, midY - 3, 8, 7, fg);
-                box(ox + 9, midY - 3, 26, 6, fg);
-                // Bore evacuator bulge
-                box(ox + 35, midY - 4, 14, 8, halo);
-                box(ox + 36, midY - 3, 12, 6, fg);
-                // Forward barrel tube
-                box(ox + 49, midY - 2, 16, 4, fg);
-                // Slotted muzzle brake
-                box(ox + 65, midY - 4, 11, 8, fg);
-                box(ox + 68, midY - 2, 2, 4, 0xff0a1015);
-                box(ox + 72, midY - 2, 2, 4, 0xff0a1015);
-            }
-            case TurretWeaponCatalog.ICON_LANCE -> {
-                // Light Lance: twin energy accelerator rails + glowing core slit + housing
-                box(ox + 2, midY - 5, 20, 10, halo);
-                box(ox + 3, midY - 4, 18, 8, fg);
-                box(ox + 21, midY - 4, 46, 2, fg);
-                box(ox + 21, midY + 2, 46, 2, fg);
-                box(ox + 23, midY - 1, 50, 2, SILVER_BRIGHT);
-                box(ox + 67, midY - 3, 7, 6, halo);
-            }
-            case TurretWeaponCatalog.ICON_HEAVY_AUTO -> {
-                // >30mm Heavy Autocannon: receiver + recoil jacket + long barrel + flash hider
-                box(ox + 4, midY - 4, 18, 8, fg);
-                box(ox + 22, midY - 3, 16, 6, halo);
-                box(ox + 22, midY - 2, 42, 4, fg);
-                box(ox + 64, midY - 3, 9, 6, fg);
-            }
-            case TurretWeaponCatalog.ICON_MISSILE -> {
-                // Missile Pod / Rail Launcher: twin stacked warhead tubes
-                box(ox + 12, midY - 6, 40, 12, halo);
-                g.renderOutline(ox + 12, midY - 6, 40, 12, fg);
-                box(ox + 16, midY - 4, 34, 3, fg);
-                box(ox + 50, midY - 3, 8, 1, fg);
-                box(ox + 16, midY + 1, 34, 3, fg);
-                box(ox + 50, midY + 2, 8, 1, fg);
-            }
-            case TurretWeaponCatalog.ICON_ROTARY_AUTO -> {
-                // <=30mm Rotary Autocannon: motor drum + multi-barrel cluster + clamp rings
-                box(ox + 6, midY - 5, 18, 10, fg);
-                box(ox + 24, midY - 3, 44, 1, fg);
-                box(ox + 24, midY, 46, 1, fg);
-                box(ox + 24, midY + 3, 44, 1, fg);
-                box(ox + 38, midY - 4, 3, 9, halo);
-                box(ox + 56, midY - 4, 3, 9, halo);
-            }
-            case TurretWeaponCatalog.ICON_FLAME -> {
-                // Flamethrower: pressurized cylinder + nozzle wand + igniter pilot
-                box(ox + 6, midY - 4, 22, 8, halo);
-                g.renderOutline(ox + 6, midY - 4, 22, 8, fg);
-                box(ox + 28, midY - 2, 32, 4, fg);
-                box(ox + 60, midY - 3, 8, 6, fg);
-                box(ox + 69, midY - 1, 4, 2, SILVER_BRIGHT);
-            }
-            default -> {
-                // 12.7mm HMG: receiver + ammo box + slender heavy barrel
-                box(ox + 8, midY - 3, 22, 6, fg);
-                box(ox + 14, midY + 3, 10, 4, halo);
-                box(ox + 30, midY - 2, 36, 3, fg);
-                box(ox + 66, midY - 3, 5, 5, fg);
-            }
-        }
     }
 
     private String loadedShellText() {
         if (p.loadedShell() != null && !p.loadedShell().isEmpty()) {
             return p.loadedShell();
         }
-        int idx = p.chamber() == 0 ? p.selected() : p.chamber();
+        if (!p.primaryWeapons().isEmpty()) return "";
+        int idx = p.chamber();
         return idx > 0 && idx < AMMO.length ? AMMO[idx] : "";
     }
 

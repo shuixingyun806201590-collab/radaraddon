@@ -82,6 +82,30 @@ final class TechProjection {
         return p;
     }
 
+    void addAt(TechProjection model,int x,int y,int z){
+        if(model==null)return;
+        float[] row=new float[12];
+        for(int i=0;i<model.count && faces()<MAX_FACES;i+=12){
+            for(int j=0;j<12;j+=3){
+                row[j]=model.points[i+j]+x*16;
+                row[j+1]=model.points[i+j+1]+y*16;
+                row[j+2]=model.points[i+j+2]+z*16;
+            }
+            quad(row);
+        }
+    }
+
+    void profile(net.minecraft.core.Direction along){
+        pixels=new int[WIDTH*HEIGHT];
+        float[] projected=new float[count];
+        for(int i=0;i<count;i+=3){
+            projected[i]=points[i]*along.getStepX()+points[i+2]*along.getStepZ();
+            projected[i+1]=-points[i+1];
+            projected[i+2]=points[i]*along.getStepZ()-points[i+2]*along.getStepX();
+        }
+        raster(0,projected);
+    }
+
     TechProjection draw() { return draw(false); }
 
     TechProjection draw(boolean nuclear) {
