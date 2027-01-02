@@ -41,7 +41,7 @@ def mutations():
         ('wing elevation narrowed by wrong trigonometry', math_checks, math, 'Math.tan(Math.toRadians(WINGTIP_ELEVATION_DEG))', 'Math.sin(Math.toRadians(WINGTIP_ELEVATION_DEG))'),
         ('UUID direction unstable across identities', math_checks, math, '(identity & 1L) == 0 ? OFFSET : -OFFSET', 'true ? OFFSET : -OFFSET'),
         ('ordinary effect hook removed', guidance_checks, flight,
-         'aim=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(l,target,m.getUUID(),pos,aim);', 'aim=aim;'),
+         'aim=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(l,target,m.getUUID(),pos,aim,vel);', 'aim=aim;'),
         ('MEMORY accepted as TRACK', guidance_checks, flight, 's.outcome!=IrSeekerStep.TRACK', 's.outcome==IrSeekerStep.SEARCH'),
         ('remembered fuze identity replaces current target', guidance_checks, flight, 'Long.parseLong(s.key.substring(5))', 's.fuzeShip'),
         ('managed observe is biased before consume', guidance_checks, flight,

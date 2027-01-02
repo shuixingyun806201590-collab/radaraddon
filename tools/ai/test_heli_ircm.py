@@ -458,7 +458,9 @@ def verify_effect_exception(path, old, new):
         check(remove_java_method(java_tokens(new), 'consumeIrcm') == java_tokens(old), path + ': existing command behavior changed')
     elif path == J + 'munition/runtime/MunitionRuntime.java':
         hook = 'CloseMissileCommand.consumeIrcm(level,r);'
-        check(new.count(hook) == 1 and java_tokens(new.replace(hook, '')) == java_tokens(old), path + ': existing runtime behavior changed')
+        cleanup = 'if(r.kind==CloseMissileCommand.KIND)com.yourname.radaraddon.heliircm.HeliIrcmAutoDispense.release(level,r.id);'
+        check(new.count(hook) == new.count(cleanup) == 1 and
+              java_tokens(new.replace(hook, '').replace(cleanup, '')) == java_tokens(old), path + ': existing runtime behavior changed')
     elif path == 'tools/ai/test_munition_runtime.py':
         restored = re.sub(r' # HELI-IRCM:[\s\S]*?(?=    # Diagnostics)', '', new, count=1)
         for addition in ('public static final Vec3 ZERO=new Vec3(0,0,0);',

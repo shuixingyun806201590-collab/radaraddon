@@ -105,9 +105,10 @@ public final class CloseMissileCommand {
         if(target==0||seeker.aimRange<=0||now<seeker.lastStep)return;
         Vec3 pos=record.position();
         Vec3 aim=pos.add(seeker.aimDir.scale(seeker.aimRange)).add(seeker.aimVel.scale((now-seeker.lastStep)/20.0));
-        Vec3 shifted=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(level,target,record.id,pos,aim);
+        Vec3 velocity=record.velocity().scale(.05);
+        Vec3 shifted=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(level,target,record.id,pos,aim,velocity);
         if(shifted==null||shifted.equals(aim))return;
-        Vec3 direction=com.yourname.radaraddon.guidance.ir.IrSeekerFlight.ircmDirection(entity,pos,record.velocity().scale(.05),shifted,seeker.aimVel);
+        Vec3 direction=com.yourname.radaraddon.guidance.ir.IrSeekerFlight.ircmDirection(entity,pos,velocity,shifted,seeker.aimVel);
         if(direction==null||direction.lengthSqr()<1e-12||!Double.isFinite(direction.lengthSqr()))return;
         record.command.guidance.set(direction.x,direction.y,direction.z,true,Math.PI,expiry);
     }

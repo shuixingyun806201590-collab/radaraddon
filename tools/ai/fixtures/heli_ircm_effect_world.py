@@ -71,6 +71,8 @@ public class Blocks {public static final Block AIR=new Block("air"),STONE=new Bl
 'net/minecraft/world/level/block/HorizontalDirectionalBlock.java': '''package net.minecraft.world.level.block; public class HorizontalDirectionalBlock {public static final Object FACING=new Object();}''',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
 public class BlockState {private final net.minecraft.world.level.block.Block block;private final net.minecraft.core.Direction facing;
+ public Shape getCollisionShape(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p){throw new AssertionError("unexpected collision query");}
+ public static class Shape {public boolean isEmpty(){return true;}}
  public BlockState(net.minecraft.world.level.block.Block b,net.minecraft.core.Direction f){block=b;facing=f;}
  public net.minecraft.world.level.block.Block getBlock(){return block;}public boolean isAir(){return block==net.minecraft.world.level.block.Blocks.AIR;}
  public boolean is(net.minecraft.world.level.block.Block b){return block==b;}public boolean hasProperty(Object p){return true;}
@@ -131,7 +133,13 @@ public class Level {
  public void put(BlockPos p,BlockState s,Object ship){LevelChunk c=chunks.computeIfAbsent(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4),k->new LevelChunk(this,p.getX()>>4,p.getZ()>>4));c.put(p,s);owners.put(p.immutable(),ship);}
 }''',
 'net/minecraft/server/level/ServerLevel.java': '''package net.minecraft.server.level;
-public class ServerLevel extends net.minecraft.world.level.Level {public ServerLevel(String d,boolean live){super(d,live);}}''',
+public class ServerLevel extends net.minecraft.world.level.Level {public ServerLevel(String d,boolean live){super(d,live);}
+ public boolean isLoaded(net.minecraft.core.BlockPos p){return false;}
+ public static class RandomSource {public double triangle(double a,double b){return a;}public double nextGaussian(){return 0;}}
+ public RandomSource random=new RandomSource();
+ public static class Player {public double distanceToSqr(double x,double y,double z){return 0;}}
+ public java.util.List<Player> players(){return java.util.List.of();}
+ public void sendParticles(Object... args){throw new AssertionError("unexpected particles");}}''',
 'com/yourname/radaraddon/heliircm/HeliIrcmMountBlock.java': '''package com.yourname.radaraddon.heliircm; public class HeliIrcmMountBlock {public static final Object FACING=new Object();}''',
 'com/yourname/radaraddon/heliircm/HeliIrcmRegistry.java': '''package com.yourname.radaraddon.heliircm;
 public class HeliIrcmRegistry {public record Entry(net.minecraft.world.level.block.Block get){}
@@ -146,7 +154,7 @@ public class LoadedChunkScan {public static boolean forEachLoadedChunk(net.minec
 'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
 import net.minecraft.world.level.Level;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.*;
 public class VsPhysics {
- public static class Ship {public final long id;public String dimension;public boolean loaded=true,transformFails,worldFails,localFails,nonFinite;public Level yard;public double scale=1;public AABB box;public Vec3 translation=Vec3.ZERO,anchor=Vec3.ZERO;public double[][] rotation={{1,0,0},{0,1,0},{0,0,1}};public int pointCalls,directionCalls,localCalls;
+ public static class Ship {public final long id;public String dimension;public boolean loaded=true,transformFails,worldFails,localFails,nonFinite;public Level yard;public double scale=1;public AABB box;public Vec3 translation=Vec3.ZERO,anchor=Vec3.ZERO,velocity=Vec3.ZERO;public boolean sampleCenter;public double[][] rotation={{1,0,0},{0,1,0},{0,0,1}};public int pointCalls,directionCalls,localCalls;
   public Ship(long id,String dimension,AABB box){this.id=id;this.dimension=dimension;this.box=box;}
   public Vec3 rotate(Vec3 p){return new Vec3(rotation[0][0]*p.x+rotation[0][1]*p.y+rotation[0][2]*p.z,rotation[1][0]*p.x+rotation[1][1]*p.y+rotation[1][2]*p.z,rotation[2][0]*p.x+rotation[2][1]*p.y+rotation[2][2]*p.z);}
  }
@@ -159,13 +167,34 @@ public class VsPhysics {
  public static boolean isShipInDimension(Level l,Object o){read(l,"ship dimension");return o instanceof Ship s&&s.dimension.equals(l.dim);}
  public static String levelDimension(Level l){read(l,"level dimension");return l.dim;}
  public static AABB localBounds(Object o){return o instanceof Ship s?s.box:null;}
- public static Vec3 worldPos(Object o){throw new AssertionError("fallback to ship center forbidden");}
+ public static Vec3 linearVelocity(Object o){return ((Ship)o).velocity;}
+ public static Vec3 worldPos(Object o){if(((Ship)o).sampleCenter)return ((Ship)o).translation;throw new AssertionError("fallback to ship center forbidden");}
  public static Level shipLevel(Level l,Object ship){return ship instanceof Ship s&&s.yard!=null?s.yard:l;}
  public static Vec3 pointToWorld(Object o,Vec3 p,boolean render){Ship s=(Ship)o;s.pointCalls++;if(render)throw new AssertionError("render pose used on server");return s.transformFails||s.worldFails?null:s.nonFinite?new Vec3(Double.NaN,0,0):s.rotate(p.subtract(s.anchor)).scale(s.scale).add(s.translation);}
  public static Vec3 pointToLocal(Object o,Vec3 p,boolean render){Ship s=(Ship)o;s.localCalls++;if(render)throw new AssertionError("render inverse used on server");if(s.transformFails||s.localFails)return null;Vec3 v=p.subtract(s.translation).scale(1/s.scale);return new Vec3(s.rotation[0][0]*v.x+s.rotation[1][0]*v.y+s.rotation[2][0]*v.z,s.rotation[0][1]*v.x+s.rotation[1][1]*v.y+s.rotation[2][1]*v.z,s.rotation[0][2]*v.x+s.rotation[1][2]*v.y+s.rotation[2][2]*v.z).add(s.anchor);}
  public static Vec3 directionToWorld(Object o,Vec3 p,boolean render){Ship s=(Ship)o;s.directionCalls++;if(render)throw new AssertionError("render direction used on server");return s.transformFails?null:s.rotate(p);}
 }
 ''',
+'net/minecraft/core/particles/SimpleParticleType.java': 'package net.minecraft.core.particles;public class SimpleParticleType {}',
+'net/minecraft/core/particles/ParticleTypes.java': 'package net.minecraft.core.particles;public class ParticleTypes {public static SimpleParticleType FLAME;}',
+'com/yourname/radaraddon/bread/init/MianbaosModernwarfareModParticleTypes.java': '''package com.yourname.radaraddon.bread.init;
+public class MianbaosModernwarfareModParticleTypes {
+ public static MianbaosModernwarfareModParticleTypes COUNTERMEASURE_TRAIL,COUNTERMEASURETRAIL_1,NEWSMOKE_5;
+ public net.minecraft.core.particles.SimpleParticleType get(){throw new AssertionError("unexpected particles");}
+}''',
+'com/yourname/radaraddon/guidance/aam/CountermeasureCloud.java': '''package com.yourname.radaraddon.guidance.aam;
+public class CountermeasureCloud {public static final String TYPE_BOTH="BOTH",TYPE_FLARE="FLARE";
+ public static boolean matchesType(String have,String want){return want==null||want.equals(have)||TYPE_BOTH.equals(have);}}''',
+'net/minecraftforge/event/TickEvent.java': '''package net.minecraftforge.event;
+public class TickEvent {public enum Phase {START,END} public static class LevelTickEvent {
+ public Phase phase=Phase.END;public net.minecraft.world.level.Level level;
+ public LevelTickEvent(net.minecraft.world.level.Level level){this.level=level;}}}''',
+'net/minecraftforge/event/entity/EntityLeaveLevelEvent.java': '''package net.minecraftforge.event.entity;
+public record EntityLeaveLevelEvent(Object getLevel,net.minecraft.world.entity.Entity getEntity){}''',
+'net/minecraft/world/entity/Entity.java': '''package net.minecraft.world.entity;
+public record Entity(java.util.UUID getUUID,boolean managed){}''',
+'com/yourname/radaraddon/munition/runtime/MunitionRuntime.java': '''package com.yourname.radaraddon.munition.runtime;
+public class MunitionRuntime {public static boolean managed(net.minecraft.world.entity.Entity entity){return entity.managed();}}''',
 'net/minecraftforge/eventbus/api/SubscribeEvent.java': '''package net.minecraftforge.eventbus.api; public @interface SubscribeEvent {}''',
 'net/minecraftforge/fml/common/Mod.java': '''package net.minecraftforge.fml.common; public @interface Mod {public @interface EventBusSubscriber {String modid();}}''',
 'net/minecraftforge/event/level/ChunkEvent.java': '''package net.minecraftforge.event.level;
@@ -191,6 +220,10 @@ import net.minecraft.world.phys.*;
 import com.yourname.radaraddon.vs2.VsPhysics.Ship;
 import net.minecraftforge.event.level.*;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraft.world.entity.Entity;
+import com.yourname.radaraddon.guidance.aam.*;
 
 public final class HeliIrcmWorldHarness {
  private static int checks;
@@ -337,14 +370,117 @@ public final class HeliIrcmWorldHarness {
   HeliIrcmEvents.load(new ChunkEvent.Load(fake));g.expect(g.origin().add(0,-20,0),false,"preview chunk load does not invalidate real-world caches");
   check(fake.worldReads==0,"preview event does not read fake world");
  }
- public static void main(String[] arguments){guards();loadedAndPalette();ownershipAndInvalidation();coordinatesAndCoverage();clearing();System.out.println("PASS world checks="+checks);}
+ private static Scene armed(int kind){
+  Scene s=scene(kind);s.ship.sampleCenter=true;s.ship.anchor=s.origin();
+  DecoyCloudIndex.clearDimension(s.level.dimension());
+  return s;
+ }
+ private static List<DecoySim> clouds(Scene s){return DecoyCloudIndex.query(s.level,Vec3.ZERO,1000,null);}
+ private static void sample(Scene s,UUID id,int tick,Vec3 relative,Vec3 worldVelocity){
+  s.level.time=tick;
+  HeliIrcmService.offsetAim(s.level,s.ship.id,id,s.ship.translation.add(relative),s.aim(),worldVelocity);
+ }
+ private static void end(Scene s,int tick){
+  s.level.time=tick;HeliIrcmEvents.tick(new TickEvent.LevelTickEvent(s.level));
+ }
+ private static void approach(){
+  Scene s=armed(2);
+  Vec3 carrier=new Vec3(.5,.25,-.5);
+  s.ship.velocity=carrier.scale(20);
+  s.query(s.origin().add(100,0,0));check(clouds(s).isEmpty(),"legacy offset is aim-only");
+  for(int tick=0;tick<=18;tick++){
+   s.ship.translation=carrier.scale(tick);
+   Vec3 r=new Vec3(290-10*tick,0,0);
+   sample(s,MISSILE,tick,r,carrier.add(-10,0,0));
+   sample(s,MISSILE,tick,r,carrier.add(-10,0,0));
+   check(clouds(s).size()==1+tick/6,"right wing cadence at "+tick);
+   if(tick%6==0){
+    DecoySim flare=clouds(s).stream().filter(d->equal(d.pos,s.ship.translation)).findFirst().orElseThrow(()->new AssertionError("flare origin must follow wing in world space"));
+    check(flare.type.equals("FLARE")&&flare.launchShip==7,"flare type and launch ship");
+    Vec3 kick=flare.vel.subtract(carrier);
+    check(kick.x>1&&kick.y<0&&kick.z>0&&Math.abs(kick.length()-1.2)<1e-6,"right outward kick plus carrier velocity");
+   }
+   end(s,tick);
+  }
+  s.level.put(s.pos,Blocks.AIR.defaultBlockState(),s.ship);
+  sample(s,MISSILE,24,new Vec3(50,0,0),new Vec3(-1,0,0));
+  check(clouds(s).size()==4,"no emission after removal");
+  s.add();s.ship.loaded=false;
+  sample(s,MISSILE,25,new Vec3(40,0,0),new Vec3(-1,0,0));
+  check(clouds(s).size()==4,"no emission from unloaded ship");
+  Scene rotated=armed(1);
+  rotated.ship.rotation=new double[][]{{0,0,-1},{0,1,0},{1,0,0}};
+  sample(rotated,MISSILE,0,new Vec3(0,0,-100),new Vec3(0,0,1));
+  check(clouds(rotated).size()==1&&clouds(rotated).get(0).vel.z < -1,"left wing follows rotated ship");
+  Scene head=armed(0);sample(head,MISSILE,0,new Vec3(0,-100,0),new Vec3(0,1,0));
+  check(clouds(head).size()==1&&clouds(head).get(0).vel.y < -1,"head ejects through lower hemisphere");
+ }
+ private static void overlap(){
+  Scene s=armed(2);s.ship.box=new AABB(1,1,1,6,1,1);
+  s.level.put(new BlockPos(6,1,1),block(1).defaultBlockState(),s.ship);
+  Vec3 r=new Vec3(2,0,100),v=new Vec3(0,0,-1);
+  UUID second=new UUID(0,3);
+  for(int t=0;t<=12;t++){
+   sample(s,MISSILE,t,r,v);sample(s,second,t,r,v);end(s,t);
+   check(clouds(s).size()==1+t/4,"one ship cooldown across two incoming missiles at "+t);
+  }
+  for(DecoySim flare:clouds(s))check(equal(flare.pos,Vec3.ZERO)&&flare.vel.x>1,"first overlapping wing supplies origin and direction");
+ }
+ private static void overshoot(){
+  Scene edge=armed(2);
+  sample(edge,MISSILE,0,new Vec3(6,0,0),new Vec3(-1,0,0));
+  sample(edge,MISSILE,3,new Vec3(10,0,0),new Vec3(1,0,0));
+  sample(edge,MISSILE,6,new Vec3(11,0,0),new Vec3(0,0,1));
+  check(clouds(edge).size()==2,"exact squared margin and zero radial velocity do not mark passed");
+  sample(edge,MISSILE,7,new Vec3(11,0,0),new Vec3(1,0,0));
+  sample(edge,MISSILE,12,new Vec3(9,0,0),new Vec3(-1,0,0));
+  check(clouds(edge).size()==2,"CPA on cooldown still latches before the next shot");
+  Scene s=armed(2);s.ship.velocity=new Vec3(-100,0,0);
+  for(int t=0;t<=24;t++){
+   s.ship.translation=new Vec3(200-5*t,0,0);
+   // Absolute velocity stays negative while relative velocity changes sign.
+   double x=t<6?22-2*t:t<12?10+2*(t-6):Math.max(3,22-(t-12));
+   sample(s,MISSILE,t,new Vec3(x,0,0),new Vec3(t<6?-7:t<12?-3:-6,0,0));end(s,t);
+   check(clouds(s).size()==(t<6?1:2),"CPA latch survives later inward turn at "+t);
+  }
+  check(HeliIrcmAutoDispense.tracked(s.level,MISSILE),"passed heartbeat retained");
+  for(int t=25;t<40;t++){
+   sample(s,MISSILE,t,new Vec3(-3,0,0),new Vec3(-6,0,0));end(s,t);
+  }
+  sample(s,MISSILE,40,new Vec3(2,0,0),new Vec3(-6,0,0));
+  check(clouds(s).size()==2,"angular blind sector inside 300 does not reset passed");
+  HeliIrcmAutoDispense.release(s.level,7,MISSILE);
+  check(!HeliIrcmAutoDispense.tracked(s.level,MISSILE),"explicit release removes passed entry");
+ }
+ private static void lifecycle(){
+  Scene s=armed(2);Vec3 r=new Vec3(40,0,0),v=new Vec3(-1,0,0);
+  sample(s,MISSILE,0,r,v);
+  HeliIrcmEvents.leave(new EntityLeaveLevelEvent(s.level,new Entity(MISSILE,true)));
+  check(HeliIrcmAutoDispense.tracked(s.level,MISSILE),"logical transfer is not termination");
+  HeliIrcmEvents.leave(new EntityLeaveLevelEvent(s.level,new Entity(MISSILE,false)));
+  check(!HeliIrcmAutoDispense.tracked(s.level,MISSILE),"ordinary explosion/removal releases immediately");
+  sample(s,new UUID(0,3),1,r,v);check(clouds(s).size()==1,"release preserves global ship interval");
+  for(int t=2;t<=10;t++)end(s,t);
+  check(HeliIrcmAutoDispense.tracked(s.level,new UUID(0,3)),"alive at nine missed ticks");
+  end(s,11);check(!HeliIrcmAutoDispense.tracked(s.level,new UUID(0,3)),"expired at ten missed ticks");
+  check(clouds(s).size()==1,"cleanup cannot dispense without a seeker heartbeat");
+  Scene a=armed(2),b=armed(2);sample(a,MISSILE,0,r,v);sample(b,MISSILE,0,r,v);
+  check(clouds(a).size()==2,"same dimension and UUID in different levels do not share cooldown");
+  HeliIrcmEvents.unload(new LevelEvent.Unload(a.level));
+  check(!HeliIrcmAutoDispense.tracked(a.level,MISSILE)&&HeliIrcmAutoDispense.tracked(b.level,MISSILE),"unload only its level");
+  HeliIrcmEvents.stop(new ServerStoppedEvent());
+  check(!HeliIrcmAutoDispense.tracked(b.level,MISSILE),"server stop clears remaining levels");
+ }
+ public static void main(String[] arguments){approach();overlap();overshoot();lifecycle();
+  System.out.println("PASS automatic flares checks="+checks+" cadence=0/6/12/18 ship=0/4/8/12 CPA release stale unload");
+  guards();loadedAndPalette();ownershipAndInvalidation();coordinatesAndCoverage();clearing();System.out.println("PASS world checks="+checks);}
 }
 '''
 
 
 SOURCE_PREFIX = 'src/main/java/com/yourname/radaraddon/heliircm/'
 SOURCE_NAMES = ('HeliIrcmService.java', 'HeliIrcmLevelCache.java', 'HeliIrcmMath.java',
-                'HeliIrcmGeometry.java', 'HeliIrcmEvents.java')
+                'HeliIrcmGeometry.java', 'HeliIrcmEvents.java', 'HeliIrcmAutoDispense.java')
 
 
 def _sources(root, source_overrides=None):
@@ -356,6 +492,9 @@ def _sources(root, source_overrides=None):
         if text is None:
             text = (Path(root) / relative).read_text(encoding='utf-8')
         result[relative] = text.decode('utf-8') if isinstance(text, bytes) else text
+    for name in ('DecoyCloudIndex.java', 'DecoySim.java'):
+        relative = SOURCE_PREFIX.replace('heliircm/', 'guidance/aam/') + name
+        result[relative] = (Path(root) / relative).read_text(encoding='utf-8')
     return result
 
 
@@ -409,7 +548,16 @@ def _mutants(sources):
     """All mutations keep Java syntax/type correctness; compilation is mandatory."""
     service = SOURCE_PREFIX + 'HeliIrcmService.java'
     events = SOURCE_PREFIX + 'HeliIrcmEvents.java'
+    dispense = SOURCE_PREFIX + 'HeliIrcmAutoDispense.java'
     edits = [
+        ('per-missile rate lost', dispense, 'DISPENSE_INTERVAL_TICKS = 6', 'DISPENSE_INTERVAL_TICKS = 4'),
+        ('shared cooldown lost', dispense, 'SHIP_MIN_INTERVAL_TICKS = 4', 'SHIP_MIN_INTERVAL_TICKS = 1'),
+        ('margin is strict', dispense, 'distSqr > track.minDistSqr', 'distSqr >= track.minDistSqr'),
+        ('tangent is not receding', dispense, 'subtract(shipVel)) > 0', 'subtract(shipVel)) >= 0'),
+        ('absolute missile velocity used', dispense, 'r.dot(missileVel.subtract(shipVel))', 'r.dot(missileVel)'),
+        ('passed latch reset', dispense, 'track.samples++;', 'track.samples++; track.passed = false;'),
+        ('no heartbeat expiry', dispense, '>= STALE_TICKS', '> STALE_TICKS'),
+        ('combined cloud emitted', dispense, 'CountermeasureCloud.TYPE_FLARE', 'CountermeasureCloud.TYPE_BOTH'),
         ('FakeLevel first guard removed', service, '!VsPhysics.isLiveLevel(level) ||', 'level == null ||'),
         ('loaded ship ID verification removed', service, 'ship == null || VsPhysics.shipId(ship) != targetShipId', 'ship == null'),
         ('cached device ownership recheck removed', service,
@@ -442,9 +590,9 @@ def _mutants(sources):
         ('global cache clear disabled', service, 'public static void clearAll() { CACHE.clear(); }', 'public static void clearAll() {}'),
         ('chunk load invalidation disabled', events, 'void load(ChunkEvent.Load event) { chunk(event); }', 'void load(ChunkEvent.Load event) {}'),
         ('chunk unload invalidation disabled', events, 'void unloadChunk(ChunkEvent.Unload event) { chunk(event); }', 'void unloadChunk(ChunkEvent.Unload event) {}'),
-        ('level unload invalidation disabled', events, 'if (event.getLevel() instanceof ServerLevel) HeliIrcmService.clearAll();',
-         'if (event.getLevel() instanceof ServerLevel) { /* lost invalidation */ }'),
-        ('server stop invalidation disabled', events, 'void stop(ServerStoppedEvent event) { HeliIrcmService.clearAll(); }', 'void stop(ServerStoppedEvent event) {}'),
+        ('level unload invalidation disabled', events, 'HeliIrcmService.clearAll();\n            HeliIrcmAutoDispense.clear(level);',
+         'HeliIrcmAutoDispense.clear(level);'),
+        ('server stop invalidation disabled', events, 'HeliIrcmService.clearAll();\n        HeliIrcmAutoDispense.clearAll();', 'HeliIrcmAutoDispense.clearAll();'),
     ]
     result = []
     for label, path, before, after in edits:

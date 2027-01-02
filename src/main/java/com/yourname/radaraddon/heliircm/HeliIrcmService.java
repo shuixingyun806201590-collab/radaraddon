@@ -3,6 +3,7 @@ package com.yourname.radaraddon.heliircm;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.LoadedChunkScan;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,11 +21,17 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server-only, loaded-block lookup for the exact ship currently tracked by a seeker. */
 public final class HeliIrcmService {
-    private static final Map<ServerLevel, HeliIrcmLevelCache> CACHE = new IdentityHashMap<>();
+    private static final Map<ServerLevel, HeliIrcmLevelCache> CACHE = Collections.synchronizedMap(new IdentityHashMap<>());
     private HeliIrcmService() {}
 
     public static Vec3 offsetAim(ServerLevel level, long targetShipId, UUID missileId,
                                  Vec3 missileWorldPos, Vec3 realAim) {
+        return offsetAim(level, targetShipId, missileId, missileWorldPos, realAim, null);
+    }
+
+    /** The original aim-only overload has no dispensing side effects. Velocity is in blocks/tick. */
+    public static Vec3 offsetAim(ServerLevel level, long targetShipId, UUID missileId,
+                                 Vec3 missileWorldPos, Vec3 realAim, Vec3 missileVelocity) {
         // FakeLevel must fail before time, chunks, dimensions or ship lookup are touched.
         if (!VsPhysics.isLiveLevel(level) || targetShipId <= 0 || missileId == null
                 || !finite(missileWorldPos) || !finite(realAim)) return realAim;
@@ -36,9 +43,12 @@ public final class HeliIrcmService {
         if (!finite(missileLocal)) return realAim;
         HeliIrcmLevelCache cache = CACHE.computeIfAbsent(level, ignored -> new HeliIrcmLevelCache());
         long tick = level.getGameTime();
-        if (cache.tick != tick) { cache.positions.clear(); cache.tick = tick; }
-        List<BlockPos> positions = cache.positions.computeIfAbsent(targetShipId,
-                ignored -> scan(source, ship, targetShipId));
+        List<BlockPos> positions;
+        synchronized (cache) {
+            if (cache.tick != tick) { cache.positions.clear(); cache.tick = tick; }
+            positions = cache.positions.computeIfAbsent(targetShipId, ignored -> scan(source, ship, targetShipId));
+        }
+        boolean inRange = false;
         for (BlockPos pos : positions) {
             LevelChunk chunk = source.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             if (chunk == null) continue;
@@ -55,12 +65,22 @@ public final class HeliIrcmService {
             Vec3 worldOrigin = VsPhysics.pointToWorld(ship, origin, false);
             if (!finite(worldOrigin) || missileWorldPos.distanceToSqr(worldOrigin)
                     > HeliIrcmMath.RANGE * HeliIrcmMath.RANGE) continue;
-            Vec3 outward = rotate(new Vec3(left ? -1 : 1, 0, 0), facing);
+            inRange = true;
+            Vec3 outward = head ? new Vec3(0, -1, 0) : rotate(new Vec3(left ? -1 : 1, 0, 0), facing);
             if (HeliIrcmMath.covers(head ? HeliIrcmMath.POD : HeliIrcmMath.WINGTIP,
                     origin, missileLocal, outward)) {
+                if (finite(missileVelocity)) {
+                    Vec3 localKick = outward.add(rotate(new Vec3(0, -.2, .15), facing));
+                    HeliIrcmAutoDispense.sample(level, tick, targetShipId, ship, missileId,
+                            missileWorldPos, missileVelocity, worldOrigin, localKick);
+                }
                 // One valid device contributes once; additional devices never sum strength.
                 return HeliIrcmMath.offsetAim(missileId, missileWorldPos, realAim);
             }
+        }
+        if (inRange && finite(missileVelocity)) {
+            HeliIrcmAutoDispense.sample(level, tick, targetShipId, ship, missileId,
+                    missileWorldPos, missileVelocity, null, null);
         }
         return realAim;
     }
@@ -112,7 +132,7 @@ public final class HeliIrcmService {
         };
     }
 
-    private static boolean finite(Vec3 v) {
+    static boolean finite(Vec3 v) {
         return v != null && Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
     }
 
