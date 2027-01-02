@@ -1,0 +1,12 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "model": "radaraddon:models/block/turret_ring_5x5_half.obj",
+  "mtl_override": "radaraddon:models/block/turret_ring_tan.mtl",
+  "textures": {
+    "particle": "radaraddon:block/turret_ring_tan"
+  }
+}
