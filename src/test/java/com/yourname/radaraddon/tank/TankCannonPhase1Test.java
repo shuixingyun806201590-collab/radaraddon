@@ -77,27 +77,27 @@ public class TankCannonPhase1Test {
         assertTrue(rack.stream().allMatch(Objects::isNull));
     }
 
-    @Test public void timedTransferReturnsToSightAndNeverFiresWhileLoading() {
+    @Test public void cooldownKeepsAimAndUsesLatestSelectionWithoutARack() {
         for (int caliber : CALIBERS) {
             int expected = caliber == 105 ? 90 : caliber == 120 ? 110 : 130;
             TankBreech breech = new TankBreech(TankGunSpec.of(caliber));
             breech.aim(new Vec3(0,Math.tan(Math.toRadians(12)),1));
             breech.load();
             assertEquals(12, breech.elevation(),1e-5);
-            assertEquals(expected / 20f, breech.snapshot(TankAmmoKind.HEFRAG,8,false).reloadSeconds(), 1e-6);
+            assertEquals(expected / 20f, breech.snapshot(false).reloadSeconds(), 1e-6);
             for (int t = 1; t <= expected; ++t) {
                 assertEquals(t == expected, breech.step());
                 if (t == 25) breech.select(TankAmmoKind.HEATFS);
-                if (t == 65) assertEquals(caliber == 125 ? 3 : 12, breech.elevation(),1e-5);
-                TankReloadSnapshot status = breech.snapshot(TankAmmoKind.HEFRAG,8,false);
+                if (t == 65) assertEquals(12, breech.elevation(),1e-5);
+                TankReloadSnapshot status = breech.snapshot(false);
                 assertEquals(t / (double)expected,status.progress(),1e-10);
-                assertEquals(t == expected ? TankAmmoKind.HEFRAG : null,status.chambered());
-                assertEquals(8,status.remaining());
+                assertEquals(t == expected ? TankAmmoKind.HEATFS : null,status.chambered());
+                assertEquals(0,status.remaining());
             }
             assertEquals(12,breech.elevation(),1e-5);
             assertEquals(TankAmmoKind.HEATFS,breech.selected);
             assertFalse(breech.step());
-            assertNull(breech.snapshot(null,0,false).chambered());
+            assertSame(TankAmmoKind.HEATFS, breech.snapshot(false).chambered());
         }
     }
 
@@ -112,7 +112,7 @@ public class TankCannonPhase1Test {
             assertEquals(breech.spec.minPitch(),breech.pitch,1e-6);
             breech.aim(FORWARD);
             assertFalse(breech.limited);
-            assertTrue(breech.snapshot(TankAmmoKind.APFSDS,0,true).limited());
+            assertTrue(breech.snapshot(true).limited());
         }
     }
 

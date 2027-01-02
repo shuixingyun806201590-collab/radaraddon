@@ -94,7 +94,7 @@ public final class TankHud {
         if (TankSeatClient.messageTime > 0) badge(TankSeatClient.message, x, 35, GOLD);
         else if (!AIM.scoped() && TankSeatClient.inspectionTime > 0) {
             String systems = "行走部件 " + p.wheels() + "   主炮 " + (p.caliber() > 0 ? p.caliber() + " mm" : "搜索中")
-                    + "   待发架 " + p.racks() + (p.hasPanorama() ? "   周视已连接" : "");
+                    + (p.hasPanorama() ? "   周视已连接" : "");
             badge(systems, x, 35, p.caliber() > 0 ? GREEN : AMBER);
         }
         float exit = TankKeys.exitProgress();
@@ -175,7 +175,6 @@ public final class TankHud {
         frame(a, b, 176, 55, GREEN);
         text(p.caliber() == 0 ? "OFF" : p.caliber() + " mm", a + 6, b + 5, WHITE);
         center(loadState(), a + 87, b + 5, loaded() ? GREEN : AMBER);
-        right("待发 " + p.remaining(), a + 170, b + 5, MUTED);
         bar(a + 6, b + 16, 164, 2, p.progress(), GREEN);
         for (int i = 1; i <= 4; i++) {
             boolean live = TankAim.accepts(p.caliber(), i), chamber = live && p.chamber() == i;
@@ -280,7 +279,7 @@ public final class TankHud {
     private String loadState() {
         if (p.damaged()) return "OFF";
         if (loaded()) return "RDY";
-        return p.reloadSeconds() > 0 ? String.format(Locale.ROOT, "%.1f s", p.reloadSeconds()) : "EMPTY";
+        return p.reloadSeconds() > 0 ? String.format(Locale.ROOT, "%.1f s", p.reloadSeconds()) : "RDY";
     }
 
     private static String three(int val) { return val < 10 ? "00" + val : val < 100 ? "0" + val : Integer.toString(val); }

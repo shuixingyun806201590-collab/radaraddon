@@ -3,7 +3,6 @@ package com.yourname.radaraddon.tank;
 import com.yourname.radaraddon.cannon.ModernCannonScopeBind;
 import com.yourname.radaraddon.cannon.ModernCannonScopeOps;
 import com.yourname.radaraddon.turret.TurretFrames;
-import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,17 +64,6 @@ public final class TankCannonBlock extends BaseEntityBlock {
             if (player instanceof ServerPlayer sp) ModernCannonScopeOps.bind(sp, sp.serverLevel(), pos, stack);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        TankAmmoKind kind = TankAmmoKind.of(stack);
-        if (kind == null) return InteractionResult.PASS;
-        if (!kind.allowed(caliber)) return InteractionResult.FAIL;
-        if (!level.isClientSide && ExistingBlockEntities.get(level, pos) instanceof TankCannonBlockEntity gun
-                && gun.offer(stack) && !player.getAbilities().instabuild) stack.shrink(1);
-        return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
-        if (!state.is(next.getBlock()) && !moving && !level.isClientSide
-                && ExistingBlockEntities.get(level, pos) instanceof TankCannonBlockEntity gun) gun.spill();
-        super.onRemove(state, level, pos, next, moving);
+        return InteractionResult.PASS;
     }
 }

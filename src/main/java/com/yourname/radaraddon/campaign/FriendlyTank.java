@@ -25,7 +25,7 @@ final class FriendlyTank {
     final ArmorApproach approach = new ArmorApproach();
     long regroup;
     int escort = Integer.MIN_VALUE;
-    boolean cease, airDelivery, logistics, exercise;
+    boolean cease, airDelivery, logistics, exercise, custom;
     com.yourname.radaraddon.logistics.AirliftStock airlift;
     // The FOB ledger owns this tag. Referenced only while the async builder allocates a hull.
     net.minecraft.nbt.CompoundTag assembling;

@@ -187,7 +187,7 @@ final class TankSeatSession {
                 reload==null?0:index(reload.chambered()),reload==null?0:index(reload.selected()),reload==null?0:reload.remaining(),
                 reload==null?0:(float)reload.progress(),reload==null?0:reload.reloadSeconds(),secondary.heat,laser.range,laser.lead,
                 laser.sequence,damaged,reload!=null && reload.limited(),sighted,!rig.secondaries.isEmpty(),
-                hasGun?rig.readyRacks:0,rig.wheels.size()));
+                0,rig.wheels.size()));
     }
 
     private static int index(TankAmmoKind kind) { return kind==null?0:kind.ordinal()+1; }

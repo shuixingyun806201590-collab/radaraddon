@@ -154,8 +154,7 @@ public class CrewBoardGoal extends Goal {
         // R6: a reservation that is making progress is renewed
         if (!o.exit && (before == CrewBoardState.WALK || before == CrewBoardState.ROUTE || before == CrewBoardState.FORM_IN)
                 && CrewRules.renewDue(now, o.lastRenew) && mine) {
-            CrewSeatBlockEntity be = CrewSeats.seatBe(level, o.seat);
-            if (be != null) be.reserve(mob.getUUID(), now + CrewRules.RESERVATION_TICKS);
+            CrewSeats.reserveSeat(level, o.seat, mob.getUUID(), now + CrewRules.RESERVATION_TICKS);
             o.lastRenew = now;
         }
         switch (out.action()) {

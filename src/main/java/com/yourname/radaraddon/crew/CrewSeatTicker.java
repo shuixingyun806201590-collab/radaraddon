@@ -67,8 +67,8 @@ public final class CrewSeatTicker {
         return null;
     }
 
-    static List<CrewSeatEntity> snapshot() {
-        return new ArrayList<>(LIVE);
+    public static List<CrewSeatEntity> snapshot() {
+        return LIVE.isEmpty() ? List.of() : new ArrayList<>(LIVE);
     }
 
     /** Average microseconds per END pass since start (cost evidence, r4 review 9 / code review 4). */

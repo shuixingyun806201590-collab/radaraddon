@@ -40,18 +40,18 @@ public final class CrewBoarding {
         if (ship != null) {
             // user 11-19: the ship box and a live turret's cells (a turret's gunner seat stands outside VS's box once it is up)
             CrewShipScan.forEach(level, ship, be -> {
-                if (be instanceof CrewSeatBlockEntity && crewSeat(level, be.getBlockPos())) out.add(be.getBlockPos().immutable());
+                if (CrewSeats.isSeatBe(be) && crewSeat(level, be.getBlockPos())) out.add(be.getBlockPos().immutable());
             });
         } else {
             ExistingBlockEntities.forEachBox(level, pos.getX() - GROUND_BOX, pos.getY() - GROUND_BOX, pos.getZ() - GROUND_BOX,
                     pos.getX() + GROUND_BOX, pos.getY() + GROUND_BOX, pos.getZ() + GROUND_BOX, be -> {
-                        if (be instanceof CrewSeatBlockEntity && crewSeat(level, be.getBlockPos()) && VsPhysics.shipAt(level, be.getBlockPos()) == null) out.add(be.getBlockPos().immutable());
+                        if (CrewSeats.isSeatBe(be) && crewSeat(level, be.getBlockPos()) && VsPhysics.shipAt(level, be.getBlockPos()) == null) out.add(be.getBlockPos().immutable());
                     });
         }
         return out;
     }
 
-    /** CREW-P1b R15 / K3: only the three crew seat blocks (never a troop seat or anything else sharing the block entity). */
+    /** CREW-P1b R15 / K3: only crew seats and the tank command seat (never a troop seat or anything else sharing the block entity). */
     static boolean crewSeat(ServerLevel level, BlockPos p) {
         return CrewRules.crewSeatBlock(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()).toString());
     }
@@ -71,7 +71,10 @@ public final class CrewBoarding {
     }
 
     static int role(ServerLevel level, BlockPos seat) {
-        return level.getBlockState(seat).getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+        net.minecraft.world.level.block.Block blk = level.getBlockState(seat).getBlock();
+        if (blk instanceof CrewSeatBlock b) return b.role();
+        if (blk instanceof com.yourname.radaraddon.tank.TankCommandSeatBlock) return CrewSeatAssign.ROLE_COMMANDER;
+        return CrewSeatAssign.ROLE_OTHER;
     }
 
     // ------------------------------------------------------------------ commands
@@ -87,11 +90,12 @@ public final class CrewBoarding {
         long now = level.getGameTime();
         List<CrewAssignSeat> s = new ArrayList<>();
         for (BlockPos p : seats) {
-            CrewSeatBlockEntity be = CrewSeats.seatBe(level, p);
             CrewSeatEntity se = CrewSeats.seatEntityAt(level, p);
             Vec3 w = CrewSeats.blockWorld(level, p);
+            boolean taken = (se != null && !se.getPassengers().isEmpty())
+                    || com.yourname.radaraddon.tank.TankSeatSessions.playerOccupied(level, p);
             s.add(new CrewAssignSeat(role(level, p), p.getX(), p.getY(), p.getZ(), CrewSeats.arr(w),
-                    se != null && !se.getPassengers().isEmpty(), be == null ? null : be.reservedBy(), be == null ? 0 : be.reservedUntil()));
+                    taken, CrewSeats.reservedByOf(level, p), CrewSeats.reservedUntilOf(level, p)));
         }
         List<CrewAssignCrew> c = new ArrayList<>();
         for (PathfinderMob m : crew) {
@@ -106,9 +110,7 @@ public final class CrewBoarding {
         List<UUID> who = new ArrayList<>();
         for (CrewAssignPick pick : CrewSeatAssign.assign(s, c, now)) {
             BlockPos seat = seats.get(pick.seat());
-            CrewSeatBlockEntity be = CrewSeats.seatBe(level, seat);
-            if (be == null) continue;
-            be.reserve(pick.crew(), now + CrewRules.RESERVATION_TICKS);
+            if (!CrewSeats.reserveSeat(level, seat, pick.crew(), now + CrewRules.RESERVATION_TICKS)) continue;
             if (car!=null && car.stoodDown.remove(pick.crew())) CrewVehicleData.get(level.getServer()).setDirty();
             CrewOrder o = new CrewOrder(level.dimension(), seat, issuer == null ? null : issuer.getUUID(), now);
             CrewOrders.put(pick.crew(), o);
@@ -272,8 +274,7 @@ public final class CrewBoarding {
     // ------------------------------------------------------------------ order bookkeeping
 
     static boolean reservationMine(ServerLevel level, CrewOrder o, UUID crew) {
-        CrewSeatBlockEntity be = CrewSeats.seatBe(level, o.seat);
-        return be != null && crew.equals(be.reservedBy()) && be.reservedUntil() > level.getGameTime();
+        return crew.equals(CrewSeats.reservedByOf(level, o.seat)) && CrewSeats.reservedUntilOf(level, o.seat) > level.getGameTime();
     }
 
     /** Ends an order: frees the reservation if it is still this crew member's, tells the issuer why when there is a reason key. */
@@ -282,8 +283,7 @@ public final class CrewBoarding {
         CrewOrder o = CrewOrders.get(crew.getUUID());
         CrewOrders.remove(crew.getUUID());
         if (o == null) return;
-        CrewSeatBlockEntity be = CrewSeats.seatBe(level, o.seat);
-        if (be != null && crew.getUUID().equals(be.reservedBy())) be.reserve(null, 0);
+        if (crew.getUUID().equals(CrewSeats.reservedByOf(level, o.seat))) CrewSeats.reserveSeat(level, o.seat, null, 0);
         ServerPlayer p = reasonKey == null || o.issuer == null ? null : level.getServer().getPlayerList().getPlayer(o.issuer);
         if (p != null) p.displayClientMessage(Component.translatable(reasonKey, crew.getDisplayName()), false);
     }
@@ -327,7 +327,6 @@ public final class CrewBoarding {
 
     /** Does a block entity exist for the seat (loaded)? */
     static boolean seatLoaded(ServerLevel level, BlockPos seat) {
-        BlockEntity be = ExistingBlockEntities.get(level, seat);
-        return be instanceof CrewSeatBlockEntity;
+        return CrewSeats.isSeatBe(ExistingBlockEntities.get(level, seat));
     }
 }

@@ -455,13 +455,13 @@ public final class RegionControl {
             if(u.type()==Participant.VEHICLE){
                 FriendlyTank tank=FriendlyArmor.transport(p.serverLevel(),u.key(),u.owner());
                 if(tank!=null){
-                    row.putBoolean("ride",p.getUUID().equals(tank.owner));
+                    if(!tank.custom) row.putBoolean("ride",p.getUUID().equals(tank.owner));
                     row.putString("name",owner.getScoreboardName()+" · "+tank.model.toUpperCase(Locale.ROOT));
                     row.putString("model",tank.model.toUpperCase(Locale.ROOT));
                     row.putString("detail",FriendlyArmor.condition(tank));
-                    if(!tank.service.status().isEmpty())row.putBoolean("damage",true);
-                    if(tank.service.busy())row.putBoolean("service",true);
-                    if(tank.owner.equals(p.getUUID()) && tank.service.canRequest()
+                    if(!tank.custom && !tank.service.status().isEmpty())row.putBoolean("damage",true);
+                    if(!tank.custom && tank.service.busy())row.putBoolean("service",true);
+                    if(!tank.custom && tank.owner.equals(p.getUUID()) && tank.service.canRequest()
                             && (tank.ride==null || tank.ride.empty()))row.putBoolean("repair",true);
                     if(tank.ride!=null)row.putString("state",tank.ride.status());
                     row.putIntArray("drive",com.yourname.radaraddon.ai.ground.GroundNavGoto.preview(tank.ship,u.x(),u.z()));

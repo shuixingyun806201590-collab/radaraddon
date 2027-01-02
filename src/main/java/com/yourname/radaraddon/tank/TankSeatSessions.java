@@ -44,9 +44,14 @@ public final class TankSeatSessions {
         var s=USERS.get(player.getUUID());
         return s!=null && s.rider==player && player.getVehicle()==s.entity?s.token:0;
     }
-    static boolean occupied(ServerLevel level,BlockPos pos) {
+    public static boolean playerOccupied(ServerLevel level,BlockPos pos) {
         for(var s:USERS.values()) if(s.level==level && s.pos.equals(pos)) return true;
         return false;
+    }
+    public static boolean occupied(ServerLevel level,BlockPos pos) {
+        if (playerOccupied(level, pos)) return true;
+        var ce = CrewSeats.seatEntityAt(level, pos);
+        return ce != null && !ce.getPassengers().isEmpty();
     }
     static boolean allowed(ServerPlayer player,long ship) {
         return ship==0 || (CrewVehicleData.permitsDrive(player.serverLevel().getServer(),ship,player.getUUID())
@@ -77,7 +82,10 @@ public final class TankSeatSessions {
         }
         var session=new TankSeatSession(player,entity,seat,ship);
         USERS.put(player.getUUID(),session);
-        if(id>0) HULLS.put(id,session);
+        if(id>0) {
+            HULLS.put(id,session);
+            TankCrewAi.playerTookOver(id);
+        }
         seat.powered(true);
         session.tick();
         return USERS.get(player.getUUID())==session;

@@ -122,31 +122,70 @@ public final class CrewSeats {
         return be instanceof CrewSeatBlockEntity c ? c : null;
     }
 
+    static boolean isSeatBlock(net.minecraft.world.level.block.Block b) {
+        return b instanceof CrewSeatBlock || b instanceof com.yourname.radaraddon.tank.TankCommandSeatBlock;
+    }
+
+    static boolean isSeatBe(@Nullable BlockEntity be) {
+        return be instanceof CrewSeatBlockEntity || be instanceof com.yourname.radaraddon.tank.TankSeatBlockEntity;
+    }
+
+    @Nullable
+    static UUID seatIdOf(@Nullable BlockEntity be) {
+        if (be instanceof CrewSeatBlockEntity c) return c.seatId();
+        if (be instanceof com.yourname.radaraddon.tank.TankSeatBlockEntity t) return t.seatId();
+        return null;
+    }
+
+    @Nullable
+    static UUID reservedByOf(ServerLevel level, BlockPos pos) {
+        BlockEntity be = ExistingBlockEntities.get(level, pos);
+        if (be instanceof CrewSeatBlockEntity c) return c.reservedBy();
+        if (be instanceof com.yourname.radaraddon.tank.TankSeatBlockEntity t) return t.reservedBy();
+        return null;
+    }
+
+    static long reservedUntilOf(ServerLevel level, BlockPos pos) {
+        BlockEntity be = ExistingBlockEntities.get(level, pos);
+        if (be instanceof CrewSeatBlockEntity c) return c.reservedUntil();
+        if (be instanceof com.yourname.radaraddon.tank.TankSeatBlockEntity t) return t.reservedUntil();
+        return 0;
+    }
+
+    static boolean reserveSeat(ServerLevel level, BlockPos pos, @Nullable UUID who, long until) {
+        BlockEntity be = ExistingBlockEntities.get(level, pos);
+        if (be instanceof CrewSeatBlockEntity c) { c.reserve(who, until); return true; }
+        if (be instanceof com.yourname.radaraddon.tank.TankSeatBlockEntity t) { t.reserve(who, until); return true; }
+        return false;
+    }
+
     /** Puts {@code rider} on the seat at {@code pos}. False if no seat there or it is taken. */
     public static boolean sit(ServerLevel level, BlockPos pos, LivingEntity rider) {
-        CrewSeatBlockEntity be = seatBe(level, pos);
-        if (be == null || rider == null || !rider.isAlive()) return false;
+        BlockEntity be = ExistingBlockEntities.get(level, pos);
+        UUID sid = seatIdOf(be);
+        if (sid == null || rider == null || !rider.isAlive()) return false;
+        if (com.yourname.radaraddon.tank.TankSeatSessions.playerOccupied(level, pos)) return false;
         CrewSeatEntity seat = seatEntityAt(level, pos);
         if (seat != null && !seat.getPassengers().isEmpty()) return false;
         if (seat == null) {
             // code review 1: a seat entity of this seat id that lost its block still holds riders -> this is its seat on the move;
             // probe it now and never create a second seat entity beside it (the old one would see the seat "taken" and kill)
-            CrewSeatEntity twin = CrewSeatTicker.riddenTwin(level, be.seatId());
+            CrewSeatEntity twin = CrewSeatTicker.riddenTwin(level, sid);
             if (twin != null && footing(level, twin) != CrewSeatCheck.PRESENT) {
                 checkSeat(level, twin, true);
-                log("seat %s at %s not offered: its riders' seat entity is still relocating (now at %s)", be.seatId(), pos.toShortString(),
+                log("seat %s at %s not offered: its riders' seat entity is still relocating (now at %s)", sid, pos.toShortString(),
                         twin.seatPos == null ? "?" : twin.seatPos.toShortString());
                 return false;
             }
             seat = new CrewSeatEntity(CrewContent.SEAT_ENTITY, level);
             seat.setPos(pos.getX() + 0.5, pos.getY() + SEAT_ENTITY_Y, pos.getZ() + 0.5);
-            seat.bind(be.seatId(), pos);
+            seat.bind(sid, pos);
             remember(level, seat);
             if (!level.addFreshEntity(seat)) return false;
         }
         if (rider.isPassenger()) rider.stopRiding();
         boolean ok = rider.startRiding(seat, true);
-        if (ok) log("sat %s on seat %s at %s", rider.getStringUUID(), be.seatId(), pos.toShortString());
+        if (ok) log("sat %s on seat %s at %s", rider.getStringUUID(), sid, pos.toShortString());
         return ok;
     }
 
@@ -378,10 +417,11 @@ public final class CrewSeats {
         }
         BlockState st = LoadedBlocks.state(level, seat.seatPos);
         if (st == null) return CrewSeatCheck.UNLOADED;
-        if (!(st.getBlock() instanceof CrewSeatBlock)) return CrewSeatCheck.ABSENT;
+        if (!isSeatBlock(st.getBlock())) return CrewSeatCheck.ABSENT;
         BlockEntity be = ExistingBlockEntities.get(level, seat.seatPos);
         if (be == null) return CrewSeatCheck.UNLOADED;
-        return be instanceof CrewSeatBlockEntity c && c.seatId().equals(seat.seatId) ? CrewSeatCheck.PRESENT : CrewSeatCheck.ABSENT;
+        UUID sid = seatIdOf(be);
+        return sid != null && sid.equals(seat.seatId) ? CrewSeatCheck.PRESENT : CrewSeatCheck.ABSENT;
     }
 
     static void checkSeat(ServerLevel level, CrewSeatEntity seat) {
@@ -599,7 +639,6 @@ public final class CrewSeats {
 
     @Nullable
     public static UUID seatIdAt(ServerLevel level, BlockPos pos) {
-        CrewSeatBlockEntity be = seatBe(level, pos);
-        return be == null ? null : be.seatId();
+        return seatIdOf(ExistingBlockEntities.get(level, pos));
     }
 }

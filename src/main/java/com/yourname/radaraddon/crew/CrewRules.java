@@ -177,10 +177,10 @@ public final class CrewRules {
         return (int) Math.min(8, Math.floor(unit(bits, 2) * 9));
     }
 
-    /** R15: crew boarding only takes the three crew seat blocks (never troop seats or anything else). */
+    /** R15: crew boarding only takes crew seats and the tank command seat (never troop seats or anything else). */
     public static boolean crewSeatBlock(String blockId) {
         return "radaraddon:crew_seat_driver".equals(blockId) || "radaraddon:crew_seat_gunner".equals(blockId)
-                || "radaraddon:crew_seat_commander".equals(blockId);
+                || "radaraddon:crew_seat_commander".equals(blockId) || "radaraddon:tank_command_seat".equals(blockId);
     }
 
     /** User 11-19 (CrewShipScan): a block cell inside an inclusive block box (a live turret cell there is not read twice). */

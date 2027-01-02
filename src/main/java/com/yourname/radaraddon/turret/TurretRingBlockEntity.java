@@ -584,8 +584,6 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		com.yourname.radaraddon.magazine.MagazineZone magazine = liveBe instanceof com.yourname.radaraddon.block.entity.MagazineBlockEntity m ? m.zone() : null;
 		if (magazine != null) liveUnits += TurretAmmo.units(magazine.rack.shells);
 		boolean goesOff = TurretCookoff.storeCooksOff(bigRound, TurretAmmo.units(p, local) + liveUnits, roll);
-		if (goesOff && magazine != null && level instanceof ServerLevel server
-				&& com.yourname.radaraddon.tank.TankFeed.vent(server, liveReal, magazine)) goesOff = false;
 		if (goesOff && liveUnits > 0.0) {
 			// the real block must outlive this call: the cook-off (next tick) counts and uses up what it holds; broken after it
 			cookoffNextTick = true;
@@ -698,9 +696,6 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		TurretAmmo.consume(p);
 		for (net.minecraftforge.items.IItemHandler h : racks) {
 			TurretAmmo.consume(h);
-		}
-		for (BlockPos real : live) {
-			if (com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, real) instanceof com.yourname.radaraddon.tank.TankCannonBlockEntity gun) gun.cookOff();
 		}
 		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
 		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);

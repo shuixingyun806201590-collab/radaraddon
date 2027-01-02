@@ -118,7 +118,7 @@ public final class CrewCommandOps {
             sp.displayClientMessage(Component.translatable("crew.radaraddon.cmd_far"), true);
             return;
         }
-        boolean seatBlock = level.getBlockState(pos).getBlock() instanceof CrewSeatBlock;
+        boolean seatBlock = CrewSeats.isSeatBlock(level.getBlockState(pos).getBlock());
         boolean onShip = VsPhysics.shipAt(level, pos) != null;
         if (seatBlock || onShip) {
             List<BlockPos> seats = CrewBoarding.vehicleSeats(level, pos);

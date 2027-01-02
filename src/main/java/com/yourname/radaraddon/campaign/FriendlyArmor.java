@@ -186,6 +186,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     private static boolean ownsCore(FriendlyTank t) {
+        if (t.custom) {
+            return t.ship > 0 && t.level.getGameTime() - t.seen <= 5
+                    && VsPhysics.loadedShipById(t.level, t.ship) != null;
+        }
         Object ship = VsPhysics.loadedShipById(t.level,t.ship);
         if (ship == null || t.corePos == null) return false;
         Level yard = VsPhysics.shipLevel(t.level,ship);
@@ -214,6 +218,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     static boolean valid(FriendlyTank t) {
         if (t.ship <= 0 || CampaignGroundTanks.byShip(t.ship) != null) return false;
+        if (t.custom) {
+            return VsPhysics.loadedShipById(t.level, t.ship) instanceof ServerShip;
+        }
         // The cached pool can still contain the id immediately after a new deployment.
         if (t.build != null ? TaovAiBridge.availableNow().contains(t.ship)
                 : TaovAiBridge.pooled(t.ship) && (!t.logistics || TaovAiBridge.availableNow().contains(t.ship))) return false;
@@ -557,6 +564,47 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return supportReady && !t.cease && !t.mode.equals("goto");
     }
 
+    /** Player-built VS tank crewed via tank_command_seat: joins ACTIVE + Tactical Radio RTS without a GroundCore. */
+    public static boolean readyCustom(ServerLevel l, long shipId, net.minecraft.core.BlockPos seatPos,
+                                      UUID token, UUID owner, String team) {
+        if (!VsPhysics.isLiveLevel(l) || shipId <= 0 || token == null || owner == null || team == null || team.isBlank()) return false;
+        if (!GroundIfvTargets.register(l, INDEX)) return false;
+        FriendlyTank t = ACTIVE.get(shipId);
+        if (t != null && !t.custom) return false;
+        if (t == null || t.level != l || !token.equals(t.token) || !owner.equals(t.owner) || !team.equals(t.team)) {
+            if (t != null) stop(t);
+            t = new FriendlyTank(l, owner, token, team);
+            t.custom = true;
+            t.ship = shipId;
+            t.corePos = seatPos.immutable();
+            t.model = "自制坦克";
+            t.mode = "auto";
+            t.driveStatus = "待命，请在战术地图下令";
+            t.home = VsPhysics.worldPos(VsPhysics.loadedShipById(l, shipId));
+            ACTIVE.put(shipId, t);
+            if (l == l.getServer().overworld()) RegionOrders.get(l).urgent = true;
+        }
+        t.seen = l.getGameTime();
+        t.corePos = seatPos.immutable();
+        if (!(l.getPlayerByUUID(owner) instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
+                || !t.team.equals(RegionOrders.team(player))) {
+            if (t.routed != null) stop(t);
+            t.driveStatus = "指挥员不可用";
+            return false;
+        }
+        if (t.seen >= t.nextDrive && !t.mode.equals("hold")) drive(t, player);
+        return !t.cease && !t.mode.equals("goto");
+    }
+
+    public static void releaseCustom(ServerLevel l, long shipId, UUID token) {
+        FriendlyTank t = ACTIVE.get(shipId);
+        if (t == null || !t.custom || t.level != l) return;
+        if (token != null && !token.equals(t.token)) return;
+        stop(t);
+        ACTIVE.remove(shipId, t);
+        if (l != null && l == l.getServer().overworld()) RegionOrders.get(l).urgent = true;
+    }
+
     static boolean riding(FriendlySoldier soldier){
         for(var t:ACTIVE.values())if(t.ride!=null && t.ride.contains(soldier.getUUID()))return true;
         return false;
@@ -740,13 +788,13 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         if(shared!=null) {
             goal=shared;
-            if (t.logistics) t.goal = null;
+            if (t.logistics || t.custom) t.goal = null;
             t.escort=Integer.MIN_VALUE;
             t.returning=false;
-        } else if (auto && t.logistics) {
+        } else if (auto && (t.logistics || t.custom)) {
             if (goal == null) {
                 if (t.routed != null) stop(t);
-                t.driveStatus = "FOB 待命";
+                t.driveStatus = t.custom ? "待命，请在战术地图下令" : "FOB 待命";
                 return;
             }
         } else if (auto && CampaignIntel.inWorld(here)) {
@@ -791,7 +839,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 t.returning = false;
                 t.regroup = t.seen + 100;
                 t.driveStatus = "已回防";
-            } else if (auto && t.logistics && shared == null) t.goal = null;
+            } else if (auto && (t.logistics || t.custom) && shared == null) t.goal = null;
             else if (t.mode.equals("goto") || t.mode.equals("attack")) {
                 t.mode = "auto";
                 t.goal = null;
@@ -855,9 +903,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if(ACTIVE.isEmpty())return;
         ServerLevel l=viewer.serverLevel();
         String team=TaovFactionBridge.teamKey(viewer);
-        if(team==null || team.isBlank())return;
+        String customTeam=team==null || team.isBlank()?viewer.getUUID().toString():team;
         for(var t:ACTIVE.values()){
-            if(t.level!=l || !team.equals(t.team) || t.build!=null)continue;
+            if(t.level!=l || !t.team.equals(t.custom ? customTeam : team) || t.build!=null)continue;
             var field=FRONT.get(t.ship);
             if(field!=null){
                 if(!field.home || !field.present(l) || !field.token.equals(t.token))continue;
@@ -881,7 +929,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (t == null || t.level != level || t.build != null || level.getGameTime() < t.seen
                 || level.getGameTime()-t.seen > 5 || !valid(t) || !ownsCore(t)) return null;
         if (!(level.getPlayerByUUID(t.owner) instanceof ServerPlayer owner) || !owner.isAlive()
-                || owner.isSpectator() || !t.team.equals(TaovFactionBridge.teamKey(owner))) return null;
+                || owner.isSpectator() || !(t.custom ? t.team.equals(RegionOrders.team(owner)) : t.team.equals(TaovFactionBridge.teamKey(owner)))) return null;
         return t.token;
     }
 

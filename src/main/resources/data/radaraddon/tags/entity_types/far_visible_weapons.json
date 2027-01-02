@@ -115,10 +115,6 @@
       "required": false
     },
     {
-      "id": "radaraddon:tank_apfsds_round",
-      "required": false
-    },
-    {
       "id": "radaraddon:naval_landing_pod",
       "required": false
     },

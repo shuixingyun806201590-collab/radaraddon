@@ -104,7 +104,10 @@ public class CrewSeatEntity extends Entity {
     public int seatRole() {
         BlockPos p = anchor();
         if (p == null) return CrewSeatAssign.ROLE_OTHER;
-        return level().getBlockState(p).getBlock() instanceof CrewSeatBlock b ? b.role() : CrewSeatAssign.ROLE_OTHER;
+        net.minecraft.world.level.block.Block blk = level().getBlockState(p).getBlock();
+        if (blk instanceof CrewSeatBlock b) return b.role();
+        if (blk instanceof com.yourname.radaraddon.tank.TankCommandSeatBlock) return CrewSeatAssign.ROLE_COMMANDER;
+        return CrewSeatAssign.ROLE_OTHER;
     }
 
     /** User 11-24 (the hull camera at the seat's hatch): the seat's cell either side (ship frame on a ship); null before binding. */
@@ -118,7 +121,9 @@ public class CrewSeatEntity extends Entity {
         BlockPos p = anchor();
         if (p == null) return net.minecraft.core.Direction.NORTH;
         BlockState s = level().getBlockState(p);
-        return s.getBlock() instanceof CrewSeatBlock ? s.getValue(CrewSeatBlock.FACING) : net.minecraft.core.Direction.NORTH;
+        if (s.getBlock() instanceof CrewSeatBlock) return s.getValue(CrewSeatBlock.FACING);
+        if (s.getBlock() instanceof com.yourname.radaraddon.tank.TankCommandSeatBlock) return s.getValue(com.yourname.radaraddon.tank.TankStationBlock.FACING);
+        return net.minecraft.core.Direction.NORTH;
     }
 
     /** The seat's cell: {@link #seatPos} on the server, the synced anchor on the client; null before binding. */
@@ -199,8 +204,10 @@ public class CrewSeatEntity extends Entity {
         BlockPos p = anchor() != null ? anchor() : blockPosition();
         if (!level().isLoaded(p)) return otherwise;
         BlockState s = level().getBlockState(p);
-        if (!(s.getBlock() instanceof CrewSeatBlock)) return otherwise;
-        net.minecraft.core.Direction f = s.getValue(CrewSeatBlock.FACING);
+        net.minecraft.core.Direction f;
+        if (s.getBlock() instanceof CrewSeatBlock) f = s.getValue(CrewSeatBlock.FACING);
+        else if (s.getBlock() instanceof com.yourname.radaraddon.tank.TankCommandSeatBlock) f = s.getValue(com.yourname.radaraddon.tank.TankStationBlock.FACING);
+        else return otherwise;
         // user 11-18: on an active turret the seat faces where the turret has turned it (unchanged when not live)
         Vec3 d = com.yourname.radaraddon.turret.TurretFrames.direction(level(), p, Vec3.atLowerCornerOf(f.getNormal()), 1f);
         return d == null ? f.toYRot() : (float) Math.toDegrees(Math.atan2(-d.x, d.z));

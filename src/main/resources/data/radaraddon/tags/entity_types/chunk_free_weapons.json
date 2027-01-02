@@ -515,10 +515,6 @@
       "required": false
     },
     {
-      "id": "radaraddon:tank_apfsds_round",
-      "required": false
-    },
-    {
       "id": "radaraddon:vikhr_missile",
       "required": false
     },

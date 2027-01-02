@@ -38,7 +38,6 @@ final class TankTopology {
     TurretRingBlockEntity ring;
     BlockEntity mount;
     ITankMainGun gun;
-    int readyRacks;
     boolean tracks,tires;
     int left,right,working;
     double width=2;
@@ -60,7 +59,6 @@ final class TankTopology {
             }
         }
         chooseGun(assemble);
-        if(mount!=null) readyRacks=TankFeed.racks(level,mount.getBlockPos()).size();
         panorama=sights.stream().min(Comparator.comparingDouble(this::distance)).orElse(null);
         secondaries.sort(Comparator.comparingInt((BlockEntity be)->
                 TurretFrames.ringAt(level,be.getBlockPos())==ring?0:1).thenComparingDouble(this::distance));

@@ -1,49 +1,34 @@
 package com.yourname.radaraddon.tank;
 
 import com.yourname.radaraddon.cannon.CannonScopeOccupancy;
-import com.yourname.radaraddon.magazine.MagazineZone;
 import com.yourname.radaraddon.turret.TurretFrames;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
-import java.util.List;
 import java.util.UUID;
-import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Containers;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
 
 public final class TankCannonBlockEntity extends BlockEntity implements ITankMainGun {
     private final TankBreech breech;
-    private final TankRoundStore store;
-    private LazyOptional<IItemHandler> handler;
     private float previousPitch, sentPitch;
     private boolean obstructed;
     private float visible;
-    private int spares;
     private Vec3 sight;
     private boolean stabilized;
-    private long sightTick = -100, shotTick = -100, started = -100;
-    private TankAmmoKind clientRound;
+    private long sightTick = -100, shotTick = -100;
 
     public TankCannonBlockEntity(BlockPos pos, BlockState state) {
         super(TankContent.GUN_BE.get(), pos, state);
         breech = new TankBreech(TankGunSpec.of(((TankCannonBlock) state.getBlock()).caliber()));
         visible = (float) breech.spec.barrelLength();
-        store = new TankRoundStore(this);
-        handler = LazyOptional.of(() -> store);
     }
 
     @Override public int caliber() { return breech.spec.caliber(); }
@@ -83,8 +68,7 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
     }
 
     public TankAmmoKind round() {
-        if (level != null && level.isClientSide) return clientRound;
-        return TankAmmoKind.of(store.getStackInSlot(0));
+        return breech.selected;
     }
 
     public boolean mayOperate(net.minecraft.server.level.ServerPlayer player) {
@@ -104,9 +88,9 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
     }
 
     private void solveSight() {
-        TankAmmoKind kind = round();
+        TankAmmoKind kind = breech.selected;
         double flightRange = Math.max(0, breech.measuredRange - breech.spec.muzzleOffset());
-        Vec3 aim = TankFlight.compensate(kind == null ? breech.selected : kind, sight, flightRange);
+        Vec3 aim = TankFlight.compensate(kind, sight, flightRange);
         Object ship = TankFeed.carrier(level, worldPosition);
         if (ship != null) {
             Vec3 local = VsPhysics.directionToLocal(ship, aim, level.isClientSide);
@@ -130,52 +114,11 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
     }
 
     @Override public boolean forceAmmoType(TankAmmoKind kind) {
-        if (!(level instanceof ServerLevel sl) || !selectAmmoType(kind)) return false;
-        if (round() == kind) return true;
-        return startTransfer(sl, TankFeed.racks(sl, worldPosition));
-    }
-
-    /** Accept one physical round into a free pocket. The caller accounts for the source stack. */
-    public boolean offer(ItemStack stack) {
-        if (!(level instanceof ServerLevel sl) || !store.isItemValid(1, stack)) return false;
-        int open = store.find(null);
-        if (open < 0) return false;
-        ItemStack one = stack.copy();
-        one.setCount(1);
-        store.setStackInSlot(open, one);
-        if (round() == null) {
-            breech.select(TankAmmoKind.of(one));
-            return startTransfer(sl, TankFeed.racks(sl, worldPosition));
-        }
-        breech.select(TankAmmoKind.of(one));
-        spares++;
-        sync();
-        return true;
-    }
-
-    private boolean startTransfer(ServerLevel sl, List<MagazineZone> racks) {
-        int pocket = store.find(breech.selected);
-        if (pocket < 0) {
-            int available = store.find(null);
-            ItemStack next = available < 0 && round() != null
-                    ? TankFeed.exchange(racks, breech.selected, store.getStackInSlot(0))
-                    : TankFeed.take(racks, breech.selected);
-            if (next.isEmpty()) return false;
-            if (available >= 0) store.setStackInSlot(available, store.getStackInSlot(0));
-            store.setStackInSlot(0, next);
-        } else {
-            store.swap(pocket);
-        }
-        started = sl.getGameTime();
-        breech.load();
-        spares = store.spares() + TankFeed.count(racks, caliber());
-        effect(sl, "load", round());
-        sync();
-        return true;
+        return selectAmmoType(kind);
     }
 
     @Override public TankReloadSnapshot getReloadSnapshot() {
-        return breech.snapshot(round(), spares, obstructed);
+        return breech.snapshot(obstructed);
     }
 
     private void checkClearance(ServerLevel sl, Vec3 pivot, Vec3 dir, Vec3 muzzle) {
@@ -186,7 +129,7 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
     @Override public boolean requestFire(UUID gunnerId) {
         if (!(level instanceof ServerLevel sl) || gunnerId == null || isRemoved() || !VsPhysics.isLiveLevel(sl)
                 || ExistingBlockEntities.get(sl, worldPosition) != this) return false;
-        TankAmmoKind ammo = round();
+        TankAmmoKind ammo = breech.selected;
         if (ammo == null || !ammo.allowed(caliber()) || breech.ticks != 0 || breech.limited) return false;
         UUID occupant = CannonScopeOccupancy.occupant(sl, worldPosition);
         if (occupant != null && !occupant.equals(gunnerId)) return false;
@@ -196,18 +139,10 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
         checkClearance(sl, pivot, dir, muzzle);
         if (obstructed) { sync(); return false; }
         TankBallisticsManager.fire(sl, this, gunnerId, ammo, breech.spec, pivot, dir, muzzle, breech.measuredRange);
-        store.setStackInSlot(0, ItemStack.EMPTY);
         shotTick = sl.getGameTime();
-        if (!startTransfer(sl, TankFeed.racks(sl, worldPosition))) {
-            breech.ticks = 0;
-            sync();
-        }
+        breech.load();
+        sync();
         return true;
-    }
-
-    private void effect(ServerLevel sl, String name, TankAmmoKind kind) {
-        Vec3 pivot = pivotWorld();
-        if (!VsPhysics.inShipyard(sl, pivot)) TankEffects.emit(sl, name, caliber(), kind, pivot, directionWorld());
     }
 
     void tickGun() {
@@ -222,31 +157,11 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
         long now = sl.getGameTime();
         if (stabilized && sight != null && now > sightTick && now - sightTick <= 5) solveSight();
         boolean update = false;
-        TankAmmoKind held = round();
-        if (held != null && breech.ticks > 0 && started != now) {
-            if (breech.step()) {
-                effect(sl, "lock", held);
-                update = true;
-            } else if (breech.ticks == 30) effect(sl, "ram", held);
+        if (breech.ticks > 0) {
+            if (breech.step()) update = true;
             setChanged();
         }
         breech.pitch = breech.elevation();
-        if (now % 10 == Math.floorMod(worldPosition.asLong(), 10)) {
-            List<MagazineZone> racks = TankFeed.racks(sl, worldPosition);
-            if (held == null && startTransfer(sl, racks)) held = round();
-            if (caliber() == 125) {
-                int empty = store.find(null);
-                if (empty >= 0) {
-                    ItemStack round = TankFeed.take(racks, breech.selected);
-                    if (!round.isEmpty()) store.setStackInSlot(empty, round);
-                }
-            }
-            int available = store.spares() + TankFeed.count(racks, caliber());
-            if (available != spares) {
-                spares = available;
-                update = true;
-            }
-        }
         int interval = now - sightTick < 10 || obstructed ? 4 : 20;
         if (now % interval == Math.floorMod(worldPosition.asLong(), interval)) {
             float before = visible;
@@ -258,35 +173,11 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
         if (update || Math.abs(sentPitch - breech.demand) > .02f || (breech.ticks > 0 && now % 20 == 0)) sync();
     }
 
-    public void cookOff() {
-        store.consumeAll();
-        breech.ticks = 0;
-        spares = 0;
-        sync();
-    }
-
-    void spill() {
-        if (!(level instanceof ServerLevel sl)) return;
-        Vec3 p = pivotWorld();
-        for (int i = 0; i < store.getSlots(); i++) {
-            ItemStack stack = store.getStackInSlot(i);
-            if (!stack.isEmpty()) Containers.dropItemStack(sl, p.x, p.y, p.z, stack.copy());
-        }
-        store.consumeAll();
-    }
-
     private void sync() {
         setChanged();
         sentPitch = breech.demand;
         if (level instanceof ServerLevel sl) sl.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
-
-    @Override public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
-        if (cap == ForgeCapabilities.ITEM_HANDLER) return handler.cast();
-        return super.getCapability(cap, side);
-    }
-    @Override public void invalidateCaps() { super.invalidateCaps(); handler.invalidate(); }
-    @Override public void reviveCaps() { super.reviveCaps(); handler = LazyOptional.of(() -> store); }
 
     @Override public AABB getRenderBoundingBox() {
         var ring = TurretFrames.ringAt(level, worldPosition);
@@ -304,13 +195,10 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
     @Override protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         writeStatus(tag);
-        tag.put("Rounds", store.save());
     }
     @Override public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
         writeStatus(tag);
-        tag.putInt("Round", round() == null ? -1 : round().ordinal());
-        tag.putInt("Spares", spares);
         tag.putBoolean("Blocked", obstructed);
         tag.putFloat("Clear", visible);
         return tag;
@@ -321,19 +209,14 @@ public final class TankCannonBlockEntity extends BlockEntity implements ITankMai
     @Override public void load(CompoundTag tag) {
         super.load(tag);
         TankAmmoKind[] kinds = TankAmmoKind.values();
-        int next = tag.getInt("Next"), loaded = tag.getInt("Round");
+        int next = tag.getInt("Next");
         if (next >= 0 && next < kinds.length) breech.select(kinds[next]);
         breech.ticks = Mth.clamp(tag.getInt("Loading"), 0, breech.spec.reloadTicks());
         breech.demand = (float) Mth.clamp(tag.getFloat("Demand"), breech.spec.minPitch(), breech.spec.maxPitch());
         if (!Float.isFinite(breech.demand)) breech.demand = 0;
         breech.limited = tag.getBoolean("Limit");
         shotTick = tag.contains("Shot") ? tag.getLong("Shot") : -100;
-        if (tag.contains("Rounds")) {
-            store.restore(tag.getCompound("Rounds"));
-            if (store.getStackInSlot(0).isEmpty()) breech.ticks = 0;
-        } else if (tag.contains("Round")) {
-            clientRound = loaded >= 0 && loaded < kinds.length ? kinds[loaded] : null;
-            spares = tag.getInt("Spares");
+        if (tag.contains("Blocked")) {
             obstructed = tag.getBoolean("Blocked");
             visible = tag.getFloat("Clear");
         }
