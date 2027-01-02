@@ -16,7 +16,7 @@ public final class CannonSupplyItem extends Item {
         this.type = type;
     }
 
-    static ItemStack partial(CannonAmmo type, int rounds) {
+    public static ItemStack partial(CannonAmmo type, int rounds) {
         var item = switch (type) {
             case HEI -> AircraftCannonRegistry.HEI;
             case API -> AircraftCannonRegistry.API;
@@ -29,7 +29,7 @@ public final class CannonSupplyItem extends Item {
         return stack;
     }
 
-    static int rounds(ItemStack stack) {
+    public static int rounds(ItemStack stack) {
         var data = stack.getTag();
         return data != null && data.contains("ammo") ? AircraftCannonRules.remaining(data.getInt("ammo"))
                 : AircraftCannonRules.CAPACITY;

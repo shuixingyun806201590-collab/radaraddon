@@ -2,6 +2,10 @@ package com.yourname.radaraddon.rcws;
 
 import com.yourname.radaraddon.bread.block.BreadHmgRules;
 import com.yourname.radaraddon.network.RcwsShotPacket;
+import com.yourname.radaraddon.cannon.CannonAmmo;
+import com.yourname.radaraddon.cannon.CannonSupplyItem;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import io.netty.buffer.Unpooled;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -39,6 +43,27 @@ public class DualTurretTest {
         return state;
     }
 
+    private static void set(Class<?> owner, Object target, String name, Object value) throws Exception {
+        var f = owner.getDeclaredField(name);
+        f.setAccessible(true);
+        f.set(target, value);
+    }
+
+    // Bind only this stack. Do not unfreeze or modify the process-wide Forge item registry.
+    private static ItemStack box(CannonAmmo ammo) throws Exception {
+        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        var allocator = (sun.misc.Unsafe)field.get(null);
+        var supply = (CannonSupplyItem) allocator.allocateInstance(CannonSupplyItem.class);
+        set(CannonSupplyItem.class, supply, "type", ammo);
+        ItemStack stack = new ItemStack(Items.STICK);
+        set(ItemStack.class, stack, "item", supply);
+        set(ItemStack.class, stack, "delegate", Holder.Reference.createIntrusive(BuiltInRegistries.ITEM.holderOwner(), supply));
+        stack.getOrCreateTag().putString("marker", "original");
+        assertSame(supply, stack.getItem());
+        return stack;
+    }
+
     @Test public void armTargetAndRouting() throws Exception {
         DualTurretArmType arm = new DualTurretArmType();
         assertTrue(arm.canCreatePoint(null, BlockPos.ZERO, turretState()));
@@ -46,23 +71,43 @@ public class DualTurretTest {
         var f = feed();
         assertEquals(2, f.getSlots());
         assertEquals(-1, f.slot(new ItemStack(Items.STICK)));
-        for (int i=0; i<2; i++) {
-            ItemStack offer = new ItemStack(i == 0 ? Items.ARROW : Items.SNOWBALL, 3);
-            assertEquals(i, f.slot(offer));
-            assertSame(offer, f.insertItem(1-i, offer, false));
-            assertTrue(f.insertItem(i, offer, true).isEmpty());
-            assertFalse(f.ready(i));
-            assertTrue(f.insertItem(i, offer, false).isEmpty());
-            assertEquals(3, f.getStackInSlot(i).getCount());
+        assertEquals(-1, f.slot(new ItemStack(Items.SNOWBALL)));
+        for (CannonAmmo type : CannonAmmo.values()) {
+            var offer = box(type);
+            int target = type == CannonAmmo.HEI ? 1 : type == CannonAmmo.VT ? -1 : 0;
+            assertEquals(target, f.slot(offer));
+            if (target < 0) continue;
+            assertSame(offer, f.insertItem(1-target, offer, false));
+            assertTrue(f.insertItem(target, offer, true).isEmpty());
+            assertFalse(f.ready(target));
         }
+    }
+
+    @Test public void partialSupplyAndPriority() throws Exception {
+        var f = feed();
+        var offer = box(CannonAmmo.HEI);
+        assertEquals(1, DualTurretFeed.manualSlot(CannonAmmo.HEI,false));
+        assertEquals(0, DualTurretFeed.manualSlot(CannonAmmo.HEI,true));
+        assertEquals(1, f.slot(offer));
+        f.setStackInSlot(1, offer);
+        assertEquals(0, f.slot(offer));
+        for (int n=250; n>0; n--) {
+            assertTrue(f.ready(1));
+            assertEquals(n, CannonSupplyItem.rounds(f.getStackInSlot(1)));
+            f.consume(1);
+        }
+        assertFalse(f.ready(1));
+        var empty = box(CannonAmmo.HEI);
+        empty.getOrCreateTag().putInt("ammo",0);
+        assertEquals(-1, f.slot(empty));
     }
 
     @Test public void everySignalDebitsOnlyAcceptedShots() {
         for (int s=0; s<=15; s++) {
             var f = feed();
             var c = new DualTurretCycle();
-            f.insertItem(0, new ItemStack(Items.ARROW), false);
-            f.insertItem(1, new ItemStack(Items.SNOWBALL), false);
+            f.setStackInSlot(0, new ItemStack(Items.ARROW));
+            f.setStackInSlot(1, new ItemStack(Items.SNOWBALL));
             int mask = DualTurretCycle.selection(s);
             for (int i=0; i<2; i++) {
                 boolean fire = s == 15 || (i == 0 ? s >= 1 && s <= 7 : s >= 8);
@@ -81,8 +126,8 @@ public class DualTurretTest {
     @Test public void independentCooldownAndRecoil() {
         var c = new DualTurretCycle();
         var f = feed();
-        f.insertItem(0, new ItemStack(Items.ARROW, 8), false);
-        f.insertItem(1, new ItemStack(Items.SNOWBALL, 8), false);
+        f.setStackInSlot(0, new ItemStack(Items.ARROW, 8));
+        f.setStackInSlot(1, new ItemStack(Items.SNOWBALL, 8));
         assertTrue(c.fire(0, f, i -> true));
         assertTrue(c.fire(1, f, i -> true));
         assertTrue(c.recoil(1,0) > c.recoil(0,0));
@@ -102,7 +147,7 @@ public class DualTurretTest {
 
     @Test public void openBeltSurvivesReload() {
         var f = feed();
-        assertTrue(f.insertItem(0, new ItemStack(Items.CHEST), false).isEmpty());
+        f.setStackInSlot(0, new ItemStack(Items.CHEST));
         f.consume(0);
         var loaded = feed();
         loaded.deserializeNBT(f.serializeNBT());

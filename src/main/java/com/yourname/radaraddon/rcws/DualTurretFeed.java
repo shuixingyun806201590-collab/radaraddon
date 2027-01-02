@@ -1,13 +1,17 @@
 package com.yourname.radaraddon.rcws;
 
 import com.yourname.radaraddon.bread.block.BreadHmgRules;
+import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.cannon.AircraftCannonRules;
+import com.yourname.radaraddon.cannon.CannonAmmo;
+import com.yourname.radaraddon.cannon.CannonSupplyItem;
 import java.util.function.IntConsumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.ItemStackHandler;
 
-/** Physical feed slots. A sealed box is opened only on the first accepted shot. */
+/** One supply case per slot. Old saves can still drain their original ammunition. */
 public final class DualTurretFeed extends ItemStackHandler {
     public static final int MG = 0, GL = 1;
     private final Item loose, box, grenade;
@@ -22,11 +26,29 @@ public final class DualTurretFeed extends ItemStackHandler {
         this.changed = changed;
     }
 
+    static boolean accepts(int index, CannonAmmo type) {
+        return index == GL ? type == CannonAmmo.HEI
+                : index == MG && AircraftCannonProfile.HMG_127.accepts(type);
+    }
+
+    static int manualSlot(CannonAmmo type, boolean shift) {
+        return type == CannonAmmo.HEI && !shift ? GL : MG;
+    }
+
+    private int space(int index, ItemStack offer) {
+        if (offer.isEmpty() || offer.getCount() != 1 || !(offer.getItem() instanceof CannonSupplyItem supply)
+                || !accepts(index, supply.type) || (index == MG && belt > 0)) return 0;
+        ItemStack old = getStackInSlot(index);
+        if (old.isEmpty()) return AircraftCannonRules.CAPACITY;
+        return old.is(offer.getItem()) ? AircraftCannonRules.CAPACITY - CannonSupplyItem.rounds(old) : 0;
+    }
+
     public int slot(ItemStack s) {
-        if (s.isEmpty()) return -1;
-        if (s.is(grenade)) return GL;
-        if (s.is(loose) || (s.is(box) && s.getDamageValue() == 0)) return MG;
-        return -1;
+        if (!(s.getItem() instanceof CannonSupplyItem)) return -1;
+        int n = CannonSupplyItem.rounds(s);
+        if (n == 0) return -1;
+        if (space(GL, s) >= n) return GL;
+        return space(MG, s) >= n ? MG : -1;
     }
 
     @Override public boolean isItemValid(int index, ItemStack s) {
@@ -34,21 +56,50 @@ public final class DualTurretFeed extends ItemStackHandler {
     }
 
     @Override public ItemStack insertItem(int index, ItemStack s, boolean simulate) {
-        ItemStack left = super.insertItem(index, s, simulate);
-        if (!simulate && left.getCount() < s.getCount()) changed.accept(index);
-        return left;
+        if (!isItemValid(index, s)) return s;
+        if (!simulate) refill(index, s);
+        return ItemStack.EMPTY;
+    }
+
+    int refill(int index, ItemStack offer) {
+        int free = space(index, offer);
+        int taken = Math.min(free, CannonSupplyItem.rounds(offer));
+        if (taken == 0) return 0;
+        ItemStack stored = offer.copy();
+        stored.getOrCreateTag().putInt("ammo", AircraftCannonRules.CAPACITY - free + taken);
+        setStackInSlot(index, stored);
+        changed.accept(index);
+        return taken;
+    }
+
+    ItemStack unload(int index) {
+        ItemStack old = extractItem(index, 64, false);
+        return old.getItem() instanceof CannonSupplyItem supply
+                ? CannonSupplyItem.partial(supply.type, CannonSupplyItem.rounds(old)) : old;
     }
 
     @Override protected void onContentsChanged(int slot) { changed.accept(-1); }
 
     public boolean ready(int index) {
-        return (index == MG && belt > 0) || isItemValid(index, getStackInSlot(index));
+        if (index == MG && belt > 0) return true;
+        ItemStack stack = getStackInSlot(index);
+        if (stack.getItem() instanceof CannonSupplyItem supply)
+            return accepts(index, supply.type) && CannonSupplyItem.rounds(stack) > 0;
+        return index == GL ? stack.is(grenade) : stack.is(loose) || (stack.is(box) && !stack.isDamaged());
     }
 
     void consume(int index) {
         if (index == MG && belt > 0) {
             belt--;
             changed.accept(-1);
+        } else if (getStackInSlot(index).getItem() instanceof CannonSupplyItem) {
+            ItemStack stack = getStackInSlot(index);
+            int left = CannonSupplyItem.rounds(stack) - 1;
+            if (left <= 0) setStackInSlot(index, ItemStack.EMPTY);
+            else {
+                stack.getOrCreateTag().putInt("ammo", left);
+                changed.accept(-1);
+            }
         } else if (extractItem(index, 1, false).is(box)) {
             belt = BreadHmgRules.BELT - 1;
         }

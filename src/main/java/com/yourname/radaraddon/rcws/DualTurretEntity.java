@@ -2,7 +2,10 @@ package com.yourname.radaraddon.rcws;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
-import com.yourname.radaraddon.init.ModSounds;
+import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.cannon.CannonSupplyItem;
+import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
+import com.yourname.radaraddon.vs2.ShipAnchor;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
@@ -10,7 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -122,17 +125,34 @@ public final class DualTurretEntity extends BlockEntity {
     private void changed(int slot) {
         if (slot < 0) { setChanged(); return; }
         if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(server) || server.getGameTime() < loadSoundAt[slot]) return;
-        Vec3 at = Vec3.atCenterOf(worldPosition);
-        Object ship = VsPhysics.shipAt(server, worldPosition);
-        if (ship != null) at = VsPhysics.pointToWorld(ship, at, false);
-        if (at == null) return;
+        var anchor = ShipAnchor.at(server, Vec3.atCenterOf(worldPosition));
+        if (anchor == null) return;
         loadSoundAt[slot] = server.getGameTime() + 12;
-        server.playSound(null, at.x, at.y, at.z, (slot == 0 ? ModSounds.DUAL_MG_LOAD : ModSounds.DUAL_GL_LOAD).get(),
-                SoundSource.BLOCKS, .68f, 1);
+        var profile = slot == DualTurretFeed.GL ? AircraftCannonProfile.SINGLE_40 : AircraftCannonProfile.HMG_127;
+        new CannonAudioPacket(server.dimension().location(), worldPosition.asLong(), profile,
+                CannonAudioPacket.LOAD, anchor).broadcast(server);
+    }
+
+    void refill(Player player, ItemStack stack) {
+        if (!(stack.getItem() instanceof CannonSupplyItem supply)) return;
+        int taken = feed.refill(DualTurretFeed.manualSlot(supply.type, player.isShiftKeyDown()), stack);
+        if (taken == 0 || player.getAbilities().instabuild) return;
+        int left = CannonSupplyItem.rounds(stack) - taken;
+        if (left == 0) stack.shrink(1);
+        else stack.getOrCreateTag().putInt("ammo", left);
+    }
+
+    void unload(Player player) {
+        for (int i = 0; i < 2; i++) give(player, feed.unload(i));
+        for (ItemStack s = feed.drainBelt(); !s.isEmpty(); s = feed.drainBelt()) give(player, s);
+    }
+
+    private static void give(Player player, ItemStack s) {
+        if (!s.isEmpty() && !player.getInventory().add(s)) player.drop(s, false);
     }
 
     void dropContents() {
-        for (int i=0; i<2; i++) Block.popResource(level, worldPosition, feed.extractItem(i, 64, false));
+        for (int i=0; i<2; i++) Block.popResource(level, worldPosition, feed.unload(i));
         for (ItemStack s = feed.drainBelt(); !s.isEmpty(); s = feed.drainBelt()) Block.popResource(level, worldPosition, s);
     }
 
