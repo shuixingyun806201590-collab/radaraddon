@@ -97,8 +97,9 @@ public final class TurretFrames {
 			return built;
 		}
 		Vec3 c = ring.pivotCentre();
+		double dy = ring.dockVerticalOffset();
 		double[] v = CraneRigMath.rotate(TurretRingBlockEntity.rotation(ring.yaw(partialTicks)), built.x - c.x, built.y - c.y, built.z - c.z);
-		return new Vec3(c.x + v[0], c.y + v[1], c.z + v[2]);
+		return new Vec3(c.x + v[0], c.y + v[1] + dy, c.z + v[2]);
 	}
 
 	/** A direction as built → as the turret carries it now (same coordinates). Unchanged when not live. */
@@ -123,7 +124,7 @@ public final class TurretFrames {
 
 	/**
 	 * For a block entity renderer (its pose stack is at the block's corner): the turret's yaw (deg, Minecraft's
-	 * convention) and the pivot centre relative to the block's corner - {x, y, z, yaw}; null when not live. Draw with
+	 * convention) and the pivot centre relative to the block's corner - {x, y, z, yaw, drop}; null when not live. Draw with
 	 * translate(x, y, z), rotate about +Y by −yaw, translate(−x, −y, −z).
 	 */
 	@Nullable
@@ -133,6 +134,6 @@ public final class TurretFrames {
 			return null;
 		}
 		Vec3 c = ring.pivotCentre();
-		return new double[] {c.x - pos.getX(), c.y - pos.getY(), c.z - pos.getZ(), ring.yaw(partialTicks)};
+		return new double[] {c.x - pos.getX(), c.y - pos.getY(), c.z - pos.getZ(), ring.yaw(partialTicks), ring.dockVerticalOffset()};
 	}
 }

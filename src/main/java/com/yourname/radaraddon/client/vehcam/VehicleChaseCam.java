@@ -56,7 +56,11 @@ public final class VehicleChaseCam {
 
     /** This frame the ground-vehicle chase camera owns the view. */
     public static boolean active() {
-        return active && !broken && !TankSeatClient.scoped();
+        return active && !broken && !TankSeatClient.fullyScoped();
+    }
+
+    public static Vec3 lastPos() {
+        return last;
     }
 
     @SubscribeEvent
@@ -85,7 +89,7 @@ public final class VehicleChaseCam {
 
     static Object eligibleShip(Minecraft mc) {
         if (broken || mc.player == null || mc.level == null) return null;
-        if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) return null;
+        if (mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK && !TankSeatClient.transitioning()) return null;
         if (mc.getCameraEntity() != mc.player) return null;
         if (ObserverController.active() || CameraOwnership.observerBlocked() || CameraOwnership.feedCapturing()) return null;
         if (com.yourname.radaraddon.crew.client.CrewGunView.active()) return null;          // CREW-P3: the gun sight has the view

@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "radaraddon:block/turret_ring_5x5_full_tan"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/turret_ring_5x5_full_tan",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/turret_ring_5x5_full_tan",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/turret_ring_5x5_full_tan",
+      "y": 270
     }
   }
 }

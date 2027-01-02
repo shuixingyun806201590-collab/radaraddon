@@ -52,6 +52,8 @@ public final class ModernCannonScopeOps {
     public static boolean bind(ServerPlayer player, ServerLevel level, BlockPos mount, ItemStack stack) {
         if (player == null || level == null || mount == null || stack == null || stack.isEmpty()) return false;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return false;
+        var master = com.yourname.radaraddon.turret.TurretRingBlock.resolveMaster(level, mount);
+        if (master != null) mount = master.getBlockPos();
         BlockEntity be = ExistingBlockEntities.sensorAt(level, mount);
         if (!CannonScopeAim.isScopeMount(be)) {                                // user 11-18: a turret trunnion binds too
             player.displayClientMessage(Component.literal("§c请对准火炮底座绑定"), true);
@@ -141,8 +143,19 @@ public final class ModernCannonScopeOps {
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("radaraddon.scope_m1.turret_crew_only"), true);
             return;
         }
-        boolean tank = be instanceof com.yourname.radaraddon.tank.ITankMainGun;
-        if (tank && (com.yourname.radaraddon.tank.TankSeatSessions.controls(level, mount)
+        com.yourname.radaraddon.turret.TurretRingBlockEntity ring =
+                com.yourname.radaraddon.turret.TurretRingBlock.resolveMaster(level, mount);
+        if (ring != null) {
+            mount = ring.getBlockPos();
+            be = ring;
+            if (!ring.active()) {
+                ring.assemble();
+                player.displayClientMessage(Component.literal("§e炮塔座圈正在组装，请稍候再进镜"), true);
+                return;
+            }
+        }
+        boolean tank = be instanceof com.yourname.radaraddon.tank.ITankMainGun || ring != null;
+        if (be instanceof com.yourname.radaraddon.tank.ITankMainGun && (com.yourname.radaraddon.tank.TankSeatSessions.controls(level, mount)
                 || be instanceof com.yourname.radaraddon.tank.TankCannonBlockEntity gun && !gun.mayOperate(player))) {
             player.displayClientMessage(Component.translatable("radaraddon.scope_m1.crew_busy"), true);
             return;
@@ -195,7 +208,9 @@ public final class ModernCannonScopeOps {
         // SCOPE-M1 (card 3.1.5, review M1): the M1 rangefinder (CrewLaser: the spot's rays, multi-return, MC-scale gates);
         // laseMount / laseSight stay as they were (CC turrets use laseMount)
         var nativeGun = TankCannonScope.gun(level, mount);
-        ModernCannonScopeLase hit = nativeGun == null ? laseM1(level, mount, camSide, camFwd, gps)
+        var nativeRing = nativeGun == null ? TankCannonScope.ring(level, mount) : null;
+        boolean tankScope = nativeGun != null || nativeRing != null;
+        ModernCannonScopeLase hit = !tankScope ? laseM1(level, mount, camSide, camFwd, gps)
                 : gps != null && gps.hasSight ? laseSight(level, mount, camSide, camFwd, gps.sightYaw, gps.sightPitch)
                 : laseMount(level, mount, camSide, camFwd);
         // SCOPE-M1 (review 8.1.1 / R1): only an OK lase lays the gun (the single gun-write path: the GPS hold's superelevation)
@@ -207,6 +222,14 @@ public final class ModernCannonScopeOps {
             }
             gps.tankRange = hit.ok ? hit.range : 0;
             TankCannonScope.steer(player, level, nativeGun, gps.sightYaw, gps.sightPitch);
+        } else if (nativeRing != null) {
+            if (gps == null) {
+                float[] angles = TankCannonScope.ringAngles(nativeRing, 1);
+                CannonScopeGps.noteSight(player.getUUID(), mount, angles[0], angles[1]);
+                gps = CannonScopeGps.get(player.getUUID());
+            }
+            gps.tankRange = hit.ok ? hit.range : 0;
+            TankCannonScope.steerRing(player, level, nativeRing, gps.sightYaw, gps.sightPitch);
         } else if (hit.ok) {
             CannonScopeAimSample samp = gps != null && gps.hasSight
                     ? CannonScopeAim.sampleModernSight(level, mount, 1f, camSide, camFwd, gps.sightYaw, gps.sightPitch)

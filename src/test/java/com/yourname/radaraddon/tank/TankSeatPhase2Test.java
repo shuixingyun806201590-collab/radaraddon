@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.tank;
 
 import com.yourname.radaraddon.tank.client.TankAim;
+import com.yourname.radaraddon.tank.client.TankScopeMotion;
 import com.yourname.radaraddon.turret.TurretLease;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
@@ -130,6 +131,25 @@ public class TankSeatPhase2Test {
         assertTrue(source("ai/ground/GroundPilots").contains("TankSeatSessions.driving(sid)"));
     }
 
+    @Test public void tapLatchesButHoldGlidesBack() {
+        TankScopeMotion sight = new TankScopeMotion();
+        sight.updateHold(true, 0);
+        sight.updateHold(false, 239_000_000L);
+        assertTrue(sight.engaged());
+        assertEquals(1, sight.blend(420_000_000L), 0);
+        sight.updateHold(true, 500_000_000L);
+        sight.updateHold(false, 501_000_000L);
+        assertFalse(sight.engaged());
+        assertEquals(0, sight.blend(1_000_000_000L), 0);
+        sight.updateHold(true, 1_000_000_000L);
+        double atRelease = sight.blend(1_240_000_000L);
+        assertTrue(atRelease > 0 && atRelease < 1);
+        sight.updateHold(false, 1_240_000_000L);
+        assertFalse(sight.engaged());
+        assertEquals(atRelease, sight.blend(1_240_000_000L), 0);
+        assertEquals(0, sight.blend(1_660_000_000L), 0);
+    }
+
     @Test public void isolatedControlsAndCameraTransitions() throws IOException {
         TankAim camera=new TankAim();
         camera.reset(120,5);
@@ -144,7 +164,8 @@ public class TankSeatPhase2Test {
         assertFalse(camera.scoped());
         String chase=source("client/vehcam/VehicleChaseCam");
         String ownership=source("client/CameraOwnership");
-        assertTrue(chase.contains("!TankSeatClient.scoped()"));
+        assertTrue(chase.contains("!TankSeatClient.fullyScoped()"));
+        assertTrue(chase.contains("TankSeatClient.transitioning()"));
         assertTrue(chase.contains("TankSeatClient.shipId()"));
         String detached=ownership.substring(ownership.indexOf("boolean detachedWorldCamera()"));
         assertTrue(detached.contains("TankSeatClient.scoped()") && detached.contains("VehicleChaseCam.active()"));
@@ -216,7 +237,7 @@ public class TankSeatPhase2Test {
             Vec3 seat=new Vec3(7500000.5,74.8,-4532760.3);
             for(boolean optic:new boolean[]{true,false}) {
                 var packet=new TankStatePacket(555,334,4294967297L,seat,seat.add(0,1,0),seat.add(.1,2,2),seat.add(4,0,0),
-                        new Vec3(.6,0,.8),126,90,36,-6,-1,-2,100,80,125,4,2,19,.42f,3.4f,.81f,1200,12,3,true,false,optic,true,2,16);
+                        new Vec3(.6,0,.8),126,90,36,-6,-1,-2,100,80,125,4,2,19,.42f,3.4f,.81f,1200,12,3,true,false,optic,true,!optic,2,16);
                 TankStatePacket.encode(packet,buf);
                 assertTrue(buf.readableBytes()<150);
                 var decoded=TankStatePacket.decode(buf);
@@ -224,6 +245,7 @@ public class TankSeatPhase2Test {
                 assertEquals(packet.seat(),decoded.seat());
                 assertTrue((optic?packet.panorama():packet.optic()).distanceTo(decoded.panorama())<1e-5);
                 assertEquals(4,decoded.chamber());
+                assertEquals(!optic,decoded.horizontalCannon());
                 assertEquals(2,decoded.racks());
                 assertEquals(16,decoded.wheels());
                 assertEquals(2,decoded.selected());

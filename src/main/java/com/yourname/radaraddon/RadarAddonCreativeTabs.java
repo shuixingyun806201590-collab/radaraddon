@@ -325,7 +325,11 @@ public final class RadarAddonCreativeTabs {
 				|| "rocket_warhead".equals(path)
 				|| "rocket_fuel_tank".equals(path)
 				|| "rocket_thruster".equals(path)
-				|| "laser_targeting_pod".equals(path);
+				|| "laser_targeting_pod".equals(path)
+				|| "turret_ring".equals(path)
+				|| "turret_ring_part".equals(path)
+				|| "turret_trunnion".equals(path)
+				|| "turret_elevation".equals(path);
 	}
 
 	@SafeVarargs

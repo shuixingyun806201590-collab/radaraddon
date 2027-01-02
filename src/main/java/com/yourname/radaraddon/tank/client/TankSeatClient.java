@@ -37,6 +37,7 @@ public final class TankSeatClient {
     private TankSeatClient() {}
 
     static final TankAim AIM = new TankAim();
+    static final TankScopeMotion MOTION = new TankScopeMotion();
     private static final TankKeys[] AMMO = {TankKeys.AMMO_1, TankKeys.AMMO_2, TankKeys.AMMO_3, TankKeys.AMMO_4};
     private static TankStatePacket state, pending;
     private static ClientLevel level;
@@ -59,7 +60,10 @@ public final class TankSeatClient {
 
     public static TankStatePacket state() { return active() ? state : null; }
     public static long shipId() { return state != null ? state.ship() : 0; }
-    public static boolean scoped() { return active() && AIM.scoped(); }
+    public static boolean scoped() { return active() && (AIM.scoped() || scopeBlend() > 0.001); }
+    public static double scopeBlend() { return active() ? (AIM.panoramic() ? 1.0 : MOTION.blend(System.nanoTime())) : 0.0; }
+    public static boolean fullyScoped() { return active() && scopeBlend() >= 0.999; }
+    public static boolean transitioning() { double b = scopeBlend(); return active() && b > 0.001 && b < 0.999; }
     public static int channel() { return AIM.channel(); }
     public static float viewYaw() { return AIM.viewYaw(); }
     public static float viewPitch() { return AIM.viewPitch(); }
@@ -86,6 +90,7 @@ public final class TankSeatClient {
             Vec3 bore = snapshot.bore();
             double yaw = bore.horizontalDistanceSqr() > 1e-6 ? Math.toDegrees(Math.atan2(-bore.x, bore.z)) : snapshot.hullYaw();
             AIM.reset(yaw, Math.toDegrees(Math.atan2(-bore.y, bore.horizontalDistance())));
+            MOTION.reset();
             blocked = true;
             lastFrame = 0;
             messageTime = laseTime = 0;
@@ -104,18 +109,23 @@ public final class TankSeatClient {
         before = null;
         level = null;
         AIM.reset(0, 0);
+        MOTION.reset();
         TankKeys.clear();
         TankAudio.reset();
     }
 
     private static void applyPerspective(Minecraft mc) {
-        CameraType wanted = AIM.scoped() ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
+        CameraType wanted = scopeBlend() > 0.45 ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
         if (mc.options.getCameraType() != wanted) mc.options.setCameraType(wanted);
     }
 
     private static void announce(String text) {
         message = text;
         messageTime = 40;
+    }
+
+    static void sightEdge(boolean down, long now) {
+        MOTION.updateHold(down, now);
     }
 
     private static int readKeys() {
@@ -128,7 +138,10 @@ public final class TankSeatClient {
         if (TankKeys.BRAKE.down()) bits |= BRAKE;
         if (TankKeys.UP.pressed()) bits |= UP;
         if (TankKeys.DOWN.pressed()) bits |= DOWN;
-        if (TankKeys.SIGHT.pressed() | TankKeys.OPTIC.pressed()) AIM.toggleScope();
+        long nowNs = System.nanoTime();
+        MOTION.updateHold(TankKeys.SIGHT.held(), nowNs);
+        if (TankKeys.OPTIC.pressed()) MOTION.toggleTap(nowNs);
+        AIM.setScoped(MOTION.engaged());
         if (TankKeys.PANORAMA.pressed()) {
             if (state.hasPanorama()) AIM.togglePanorama();
             else announce("未安装车长周视镜");
@@ -173,7 +186,7 @@ public final class TankSeatClient {
         }
         if (messageTime > 0) --messageTime;
         if (laseTime > 0) --laseTime;
-        if (inspectionTime > 0 && state.caliber() > 0) --inspectionTime;
+        if (inspectionTime > 0 && (state.caliber() > 0 || state.horizontalCannon())) --inspectionTime;
         boolean suspend = mc.screen != null || !mc.isWindowActive() || mc.getCameraEntity() != mc.player;
         int bits;
         if (suspend) {
@@ -227,7 +240,7 @@ public final class TankSeatClient {
     }
 
     @SubscribeEvent public static void hand(RenderHandEvent event) {
-        if (scoped()) event.setCanceled(true);
+        if (scopeBlend() > 0.35) event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -241,8 +254,11 @@ public final class TankSeatClient {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void zoom(ViewportEvent.ComputeFov event) {
-        if (!scoped() || !event.usedConfiguredFov() || CameraOwnership.feedCapturing()) return;
-        event.setFOV(AIM.fieldOfView(event.getFOV()));
+        double b = scopeBlend();
+        if (b <= 0.001 || !event.usedConfiguredFov() || CameraOwnership.feedCapturing()) return;
+        double factor = Math.pow(Math.max(1.0, AIM.rawMagnification()), b);
+        double fov = Math.toDegrees(2.0 * Math.atan(Math.tan(Math.toRadians(event.getFOV()) * 0.5) / factor));
+        event.setFOV(fov);
         HudWorldProjector.noteWorldFov(event.getFOV());
     }
 
@@ -251,9 +267,13 @@ public final class TankSeatClient {
         if (!active() || CameraOwnership.feedCapturing()) return;
         if (Minecraft.getInstance().getCameraEntity() != Minecraft.getInstance().player) return;
         try {
-            if (AIM.scoped()) {
-                Vec3 eye = AIM.panoramic() ? state.panorama() : state.optic();
-                CameraPositions.set(event.getCamera(), eye.add(renderOffset((float)event.getPartialTick())));
+            double blend = scopeBlend();
+            if (blend > 0.001) {
+                Vec3 opticEye = (AIM.panoramic() ? state.panorama() : state.optic())
+                        .add(renderOffset((float)event.getPartialTick()));
+                Vec3 chasePos = VehicleChaseCam.lastPos();
+                Vec3 pos = (blend >= 0.999 || chasePos == null) ? opticEye : chasePos.lerp(opticEye, blend);
+                CameraPositions.set(event.getCamera(), pos);
                 event.setYaw(viewYaw());
                 event.setPitch(viewPitch());
                 event.setRoll(0);

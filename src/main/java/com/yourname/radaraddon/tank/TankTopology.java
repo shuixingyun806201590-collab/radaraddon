@@ -86,21 +86,28 @@ final class TankTopology {
     private double distance(BlockEntity be) { return be.getBlockPos().distSqr(anchor); }
 
     private void chooseGun(boolean assemble) {
-        if(guns.isEmpty()) return;
         guns.sort(Comparator.comparingDouble(this::distance).thenComparing(BlockEntity::getBlockPos));
         rings.sort(Comparator.comparingInt((TurretRingBlockEntity r)->r.isLive(anchor)?0:1)
                 .thenComparingDouble(this::distance).thenComparing(BlockEntity::getBlockPos));
         for(var candidate:rings) {
             if(!valid(candidate) || candidate.stowing() || TurretWrecks.marker(candidate.part())!=null) continue;
             List<BlockPos> cells=candidate.liveCells();
+            boolean hasCbcOrModWeapon=false;
             if(!candidate.active()) {
                 if(!assemble || candidate.crewAutomatic()) continue;
-                var search=new TurretSearchContraption(candidate.getBlockPos());
+                // A stowed rotor and its companion cells are anchors, not a weapon payload.
+                if (candidate.prefabReady(level)) {
+                    ring=candidate;
+                    candidate.assemble();
+                    return;
+                }
+                var search=new TurretSearchContraption(candidate.getBlockPos(), candidate.footprint());
                 try {
                     if(!search.search(level)) continue;
                     cells=search.worldPositions();
+                    hasCbcOrModWeapon=!search.cannonCells().isEmpty()
+                            || com.yourname.radaraddon.turret.TurretRingWeaponCheck.hasAnyWeapon(level, cells);
                 } catch(AssemblyException | IllegalArgumentException rejected) {
-                    // The normal ring assembler rejects incomplete or unloaded structures too.
                     continue;
                 }
             }
@@ -111,6 +118,14 @@ final class TankTopology {
                 mount=be;
                 gun=(ITankMainGun)be;
                 return;
+            }
+            if(!candidate.active() && hasCbcOrModWeapon) {
+                ring=candidate;
+                candidate.assemble();
+                return;
+            }
+            if(candidate.active() && ring==null) {
+                ring=candidate;
             }
         }
     }

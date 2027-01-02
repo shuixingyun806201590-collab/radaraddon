@@ -194,6 +194,8 @@ public final class ScopeTaovBridge {
                                      double targetYaw, double targetPitch) {
         var nativeGun = TankCannonScope.gun(level, mount);
         if (nativeGun != null) return TankCannonScope.steer(player, level, nativeGun, targetYaw, targetPitch);
+        var nativeRing = TankCannonScope.ring(level, mount);
+        if (nativeRing != null) return TankCannonScope.steerRing(player, level, nativeRing, targetYaw, targetPitch);
         if (!isPresent()) return false;
         if (loadHeld(level, mount)) return false;                 // LOADER-OPEN-1: the player's laying does nothing in the window
         return ScopeTaovBridgeInner.applySteer(player, level, mount, targetYaw, targetPitch);
@@ -207,6 +209,8 @@ public final class ScopeTaovBridge {
         var nativeGun = TankCannonScope.gun(level, mount);
         if (nativeGun != null) return player != null && CannonScopeOccupancy.isOccupiedBy(level, mount, player.getUUID())
                 && nativeGun.requestFire(player.getUUID());
+        var nativeRing = TankCannonScope.ring(level, mount);
+        if (nativeRing != null) return TankCannonScope.fireRing(player, level, nativeRing);
         if (!isPresent() || player == null || level == null || mount == null) return false;
         return ScopeTaovBridgeInner.tryFire(player, level, mount);
     }
@@ -217,6 +221,8 @@ public final class ScopeTaovBridge {
         if (level == null || mount == null) return null;
         var nativeGun = TankCannonScope.gun(level, mount);
         if (nativeGun != null) return TankCannonScope.angles(nativeGun, partialTick);
+        var nativeRing = TankCannonScope.ring(level, mount);
+        if (nativeRing != null) return TankCannonScope.ringAngles(nativeRing, partialTick);
         if (isPresent()) {
             float[] a = ScopeTaovBridgeInner.readMountAngles(level, mount);
             if (a != null) return a;

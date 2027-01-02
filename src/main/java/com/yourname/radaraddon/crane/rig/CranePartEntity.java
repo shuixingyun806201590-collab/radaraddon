@@ -320,7 +320,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
             if (host instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring) {
                 // Preserve the ring's existing mixed-save duplicate recovery.
                 if (!ring.active() && ring.bindPart(this)) {farTicks=0;return;}
-                if (ring.active() && ring.bindPart(this)) partReach=1;
+                if (ring.active() && ring.bindPart(this)) partReach=3;
             } else if (host instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb
                     && limb.listsPart(getUUID())) partReach=limb.partReach();
             else if (host instanceof CraneBaseBlockEntity crane && !crane.isRemoved()

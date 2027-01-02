@@ -3,41 +3,87 @@ package com.yourname.radaraddon.turret;
 import com.simibubi.create.content.contraptions.AssemblyException;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.ContraptionType;
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
-import rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 
 /**
- * PL-023 P2: Create's own structure search over a turret standing on a turret ring (glue, attachments and sticky blocks
- * as Create links them), used only to learn the block set - never removed, started or spawned. The ring is the anchoring
- * block. Cannon blocks (CBC's and its add-ons': every {@link CannonContraptionProviderBlock}) are passed over: they are
- * not part of the turning part - a {@link TurretTrunnionBlockEntity} makes them a CBC cannon of its own - and a pack may
- * forbid Create to move loose cannon blocks at all (TK-010: {@code unmovableBlock}). Top-level class.
+ * Create structure search over a turret standing on a single- or multi-block turret ring.
+ * Anchors on every cell of the ring's footprint and seeds from every cell directly above the ring,
+ * allowing CBC cannons and mod CBC-assemblable weapons anywhere on the glued structure to join directly.
  */
 public class TurretSearchContraption extends Contraption {
 
 	private final BlockPos base;
-	private final List<BlockPos> cannonCells = new ArrayList<>();
+	private final Set<BlockPos> anchors;
+	private final boolean includeAnchor;
+	private final List<BlockPos> weaponCells = new ArrayList<>();
 
 	public TurretSearchContraption(BlockPos base) {
+		this(base, List.of(base), false);
+	}
+
+	public TurretSearchContraption(BlockPos base, List<BlockPos> footprint) {
+		this(base, footprint, false);
+	}
+
+	public TurretSearchContraption(BlockPos base, List<BlockPos> footprint, boolean includeAnchor) {
 		this.base = base.immutable();
+		this.includeAnchor = includeAnchor;
+		Set<BlockPos> set = new HashSet<>();
+		set.add(this.base);
+		if (footprint != null) {
+			for (BlockPos p : footprint) {
+				if (p != null) {
+					set.add(p.immutable());
+				}
+			}
+		}
+		this.anchors = Set.copyOf(set);
 	}
 
-	/** Search from the cell on the ring; Create's failures (unloaded chunk, unmovable block, too big) are thrown. */
+	/** Search from every block sitting directly on top of the ring/rotor footprint. */
 	public boolean search(Level level) throws AssemblyException {
-		return searchMovedStructure(level, base.above(), null);
+		this.anchor = includeAnchor ? base : base.above();
+		// Create resets anchor on each search. Seed all contacts in one traversal.
+		if (!searchMovedStructure(level, anchor, null) || blocks.isEmpty()) {
+			return false;
+		}
+		if (includeAnchor) {
+			BlockState state = level.getBlockState(base);
+			BlockEntity be = level.getBlockEntity(base);
+			blocks.put(BlockPos.ZERO, new StructureBlockInfo(BlockPos.ZERO, state, be == null ? null : be.saveWithFullMetadata()));
+		}
+		return true;
 	}
 
-	/** Cells of the cannon blocks passed over (review L14: the ring checks afterwards that a trunnion took each). */
+	@Override
+	protected boolean addToInitialFrontier(Level level, BlockPos origin, @Nullable Direction direction, Queue<BlockPos> frontier) {
+		frontier.clear();
+		for (BlockPos cell : anchors) {
+			BlockPos start = cell.above();
+			if (level.isLoaded(start) && !level.getBlockState(start).isAir()) {
+				frontier.add(start);
+			}
+		}
+		return !frontier.isEmpty();
+	}
+
+	/** Cells of CBC cannons / mod CBC-assemblable weapons captured into the turret. */
 	public List<BlockPos> cannonCells() {
-		return List.copyOf(cannonCells);
+		return List.copyOf(weaponCells);
 	}
 
 	/** World (or shipyard) positions of every block found. */
@@ -52,18 +98,59 @@ public class TurretSearchContraption extends Contraption {
 	@Override
 	protected boolean moveBlock(Level world, @Nullable Direction forcedDirection, Queue<BlockPos> frontier, Set<BlockPos> visited) throws AssemblyException {
 		BlockPos pos = frontier.peek();
-		if (pos != null && world.isLoaded(pos) && world.getBlockState(pos).getBlock() instanceof CannonContraptionProviderBlock) {
-			frontier.poll();
-			visited.add(pos);
-			cannonCells.add(pos.immutable());
-			return true;
+		if (pos != null && world.isLoaded(pos)) {
+			BlockState state = world.getBlockState(pos);
+			if (TurretRingWeaponCheck.isCbcCannonBlock(state)) {
+				// Traverse CBC cannon blocks and record them for CBC's own live PitchOrientedContraptionEntity assembly
+				// (so they rotate AND load/fire natively on the horizontal turret ring), while still following glued neighbors.
+				frontier.poll();
+				visited.add(pos);
+				weaponCells.add(pos.immutable());
+				for (Direction d : Direction.values()) {
+					BlockPos next = pos.relative(d);
+					if (visited.contains(next) || isAnchoringBlockAt(next)) {
+						continue;
+					}
+					if (!world.isLoaded(next) || world.getBlockState(next).isAir()) {
+						continue;
+					}
+					if (SuperGlueEntity.isGlued(world, pos, d, null)
+							|| TurretRingWeaponCheck.isCbcCannonBlock(world.getBlockState(next))) {
+						frontier.add(next);
+					}
+				}
+				return true;
+			}
+			if (TurretRingWeaponCheck.isModWeaponBlock(state)) {
+				// Capture CBC-assemblable mod weapons directly instead of letting Create reject them as unmovable.
+				frontier.poll();
+				visited.add(pos);
+				BlockPos local = pos.subtract(anchor);
+				BlockEntity be = world.getBlockEntity(pos);
+				CompoundTag nbt = be == null ? null : be.saveWithFullMetadata();
+				blocks.put(local, new StructureBlockInfo(local, state, nbt));
+				for (Direction d : Direction.values()) {
+					BlockPos next = pos.relative(d);
+					if (visited.contains(next) || isAnchoringBlockAt(next)) {
+						continue;
+					}
+					if (!world.isLoaded(next) || world.getBlockState(next).isAir()) {
+						continue;
+					}
+					if (SuperGlueEntity.isGlued(world, pos, d, null)
+							|| TurretRingWeaponCheck.isModWeaponBlock(world.getBlockState(next))) {
+						frontier.add(next);
+					}
+				}
+				return true;
+			}
 		}
 		return super.moveBlock(world, forcedDirection, frontier, visited);
 	}
 
 	@Override
 	protected boolean isAnchoringBlockAt(BlockPos pos) {
-		return pos.equals(base);
+		return anchors.contains(pos);
 	}
 
 	@Override
@@ -78,7 +165,6 @@ public class TurretSearchContraption extends Contraption {
 
 	@Override
 	public ContraptionType getType() {
-		// never saved: only a search
 		return RadarAddonContraptionTypes.CRANE_PART;
 	}
 }

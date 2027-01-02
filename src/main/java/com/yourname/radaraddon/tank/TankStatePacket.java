@@ -10,10 +10,10 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         Vec3 muzzle, Vec3 bore, float hullYaw, float turretYaw, float turretDps, float speed, float throttle,
         int gear, int leftTracks, int rightTracks, int caliber, int chamber, int selected, int remaining,
         float progress, float reloadSeconds, float heat, float range, float lead, int laseSeq,
-        boolean damaged, boolean limited, boolean hasPanorama, boolean hasSecondary,int racks,int wheels) {
+        boolean damaged, boolean limited, boolean hasPanorama, boolean hasSecondary,boolean horizontalCannon,int racks,int wheels) {
     static TankStatePacket closed(int id) {
         return new TankStatePacket(0,id,0,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,
-                0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,false,false,false,false,0,0);
+                0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,false,false,false,false,false,0,0);
     }
     private static void vector(FriendlyByteBuf b,Vec3 v) {
         b.writeFloat((float)v.x).writeFloat((float)v.y).writeFloat((float)v.z);
@@ -26,7 +26,7 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         b.writeVarInt(p.entityId);
         if(p.token==0) return;
         b.writeVarLong(p.ship);
-        b.writeByte((p.damaged?1:0)|(p.limited?2:0)|(p.hasPanorama?4:0)|(p.hasSecondary?8:0));
+        b.writeByte((p.damaged?1:0)|(p.limited?2:0)|(p.hasPanorama?4:0)|(p.hasSecondary?8:0)|(p.horizontalCannon?16:0));
         b.writeDouble(p.seat.x).writeDouble(p.seat.y).writeDouble(p.seat.z);
         vector(b,p.optic.subtract(p.seat));
         if (p.hasPanorama) vector(b,p.panorama.subtract(p.seat));
@@ -55,7 +55,7 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         return new TankStatePacket(token,id,ship,seat,optic,panorama,muzzle,bore,hull,turret,rate,speed,throttle,
                 gear,left,right,caliber,ammo>>4,ammo&15,b.readVarInt(),b.readUnsignedByte()/255f,b.readFloat(),
                 b.readUnsignedByte()/255f,b.readFloat(),b.readFloat(),b.readVarInt(),(flags&1)!=0,(flags&2)!=0,
-                (flags&4)!=0,(flags&8)!=0,b.readVarInt(),b.readVarInt());
+                (flags&4)!=0,(flags&8)!=0,(flags&16)!=0,b.readVarInt(),b.readVarInt());
     }
     public static void handle(TankStatePacket p,Supplier<NetworkEvent.Context> context) {
         var ctx=context.get();

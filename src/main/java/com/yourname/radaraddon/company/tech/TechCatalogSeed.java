@@ -218,9 +218,7 @@ final class TechCatalogSeed {
         r("crew_seat_gunner", "炮手座", "dev_wheel", 2, "radaraddon:crew_seat_gunner", 1, 30);
         r("crew_seat_commander", "车长座", "dev_wheel", 2, "radaraddon:crew_seat_commander", 1, 30);
         r("gunner_seat", "炮长椅", "dev_wheel", 2, "radaraddon:gunner_seat", 1, 30);
-        r("turret_ring", "炮塔座圈", "dev_wheel", 4, "radaraddon:turret_ring", 1, 40);
-        r("turret_elevation", "炮塔高低机", "dev_wheel", 4, "radaraddon:turret_elevation", 1, 40);
-        r("turret_trunnion", "炮耳轴", "dev_wheel", 4, "radaraddon:turret_trunnion", 1, 40);
+        r("turret_ring", "炮塔座圈", "dev_wheel", 4, "radaraddon:turret_ring_2x2_half_green", 1, 40);
         r("tankperiscope_1", "坦克潜望镜 I", "dev_wheel", 4, "radaraddon:tankperiscope_1", 1, 40);
         r("tankperiscope_2", "坦克潜望镜 II", "dev_wheel", 4, "radaraddon:tankperiscope_2", 1, 40);
         r("tankperiscope_3", "坦克潜望镜 III", "dev_wheel", 4, "radaraddon:tankperiscope_3", 1, 40);

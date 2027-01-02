@@ -75,6 +75,8 @@ public final class CannonScopeAim {
         BlockEntity be = ExistingBlockEntities.get(level, mountPos);
         if (be instanceof com.yourname.radaraddon.tank.TankCannonBlockEntity gun)
             return TankCannonScope.sample(gun, partialTick, camSide, camFwd, null);
+        if (be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring)
+            return TankCannonScope.sampleRing(ring, partialTick, camSide, camFwd, null);
         if (!isMount(be)) return null;
 
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, mountPos);
@@ -135,6 +137,8 @@ public final class CannonScopeAim {
         BlockEntity be = ExistingBlockEntities.get(level, mountPos);
         if (be instanceof com.yourname.radaraddon.tank.TankCannonBlockEntity gun)
             return TankCannonScope.sample(gun, partialTick, camSide, camFwd, lookFromMountAngles(yawDeg, pitchDeg, gun.facing()));
+        if (be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring)
+            return TankCannonScope.sampleRing(ring, partialTick, camSide, camFwd, lookFromMountAngles(yawDeg, pitchDeg, ring.ringFacing()));
         if (!isMount(be)) return null;
 
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, mountPos);
@@ -198,7 +202,9 @@ public final class CannonScopeAim {
      * crew's sight only (P3S S1).
      */
     public static boolean isScopeMount(@Nullable BlockEntity be) {
-        return isMount(be) || be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity
+        return isMount(be) || be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity
+                || be instanceof com.yourname.radaraddon.turret.TurretRingPartBlockEntity
+                || be instanceof com.yourname.radaraddon.turret.TurretTrunnionBlockEntity
                 || be instanceof com.yourname.radaraddon.tank.ITankMainGun;
     }
 

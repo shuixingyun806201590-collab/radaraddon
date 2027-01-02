@@ -2,7 +2,6 @@ package com.yourname.radaraddon.turret;
 
 import com.simibubi.create.content.contraptions.AssemblyException;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
-import com.yourname.radaraddon.crane.rig.CranePartContraption;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
 import com.yourname.radaraddon.crane.rig.CraneRigMath;
 import java.util.ArrayList;
@@ -20,12 +19,8 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 /**
- * PL-023 P1, server: turns the glued structure standing on a turret ring into one turning part (the flat crane's
- * {@link CranePartEntity}, TK-013 - no VS ship, no VS joint, no CBC mount) and puts it back. Order as the crane assembler
- * (RIG-1 / TK-016 #1-#6): Create's own search only to learn the block set (the ring is the anchoring block, so the search
- * stops there; unloaded chunks, unmovable blocks and Create's size limit are Create's own refusals - the world is
- * untouched); the part captures its blocks; the glue boxes are noted (the ring keeps them, a part's own glue would be
- * trimmed); only then the blocks leave the world; the glue entities go last. Top-level class.
+ * Turns the glued structure standing on a turret ring (1x1 or 2x2..5x5) into one turning {@link CranePartEntity}
+ * and puts it back cleanly when stowed. Supports CBC cannons and mod weapons at any position on the turret.
  */
 public final class TurretAssembler {
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
@@ -36,64 +31,75 @@ public final class TurretAssembler {
 		return Component.translatable("message.radaraddon.turret_ring." + key, args);
 	}
 
-	/** The turret's pivot cell: the block on top of the ring (the part's anchor; the turret turns about its centre). */
+	/** The turret's integer pivot cell: the block directly above the master ring cell. */
 	public static BlockPos pivot(BlockPos ring) {
 		return ring.above();
 	}
 
+	/** Footprint cells of the ring at {@code ring} (works for 1x1 and 2x2..5x5 rings). */
+	public static List<BlockPos> footprint(ServerLevel level, BlockPos ring) {
+		BlockState st = level.getBlockState(ring);
+		if (st.getBlock() instanceof TurretRingBlock blk) {
+			return TurretRingSpec.footprint(ring, blk.ringSize(), blk.facingOf(st));
+		}
+		return List.of(ring.immutable());
+	}
+
 	public static TurretAssembly assemble(ServerLevel level, BlockPos ring) {
-        List<com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity> started = List.of();
-        // User 12-02: an elevation hub assembled before the ring had already taken its box and racks away, so the ring found
-        // one block and no hub ("先右键俯仰轴，再组装炮塔环": the missiles never became the turret's). Such hubs near the ring
-        // are put down first; the normal order then takes them as the turret's children. One not in this turret goes back up.
-        List<TurretElevationBlockEntity> settled = settleHubs(level, ring);
-        try {
-            TurretSearchContraption preflight = new TurretSearchContraption(ring);
-            List<BlockPos> cells = List.of();
-            if (preflight.search(level)) { cells = preflight.worldPositions(); started = TurretBearings.prepare(level, ring, cells); }
-            TurretAssembly result = assembleBody(level, ring);
-            if (!result.ok()) { TurretBearings.rollback(started); restoreHubs(settled, List.of()); }
-            else restoreHubs(settled, cells);
-            return result;
-        } catch (AssemblyException | IllegalArgumentException ex) {
-            TurretBearings.rollback(started);
-            restoreHubs(settled, List.of());
-            return TurretAssembly.failed(Component.literal(ex.getMessage() == null ? "Invalid turret bearing structure" : ex.getMessage()));
-        } catch (RuntimeException ex) {
-            TurretBearings.rollback(started);
-            restoreHubs(settled, List.of());
-            throw ex;
-        }
-    }
+		List<com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity> started = List.of();
+		List<TurretElevationBlockEntity> settled = settleHubs(level, ring);
+		List<BlockPos> fp = footprint(level, ring);
+		try {
+			TurretSearchContraption preflight = new TurretSearchContraption(ring, fp);
+			List<BlockPos> cells = List.of();
+			if (preflight.search(level)) {
+				cells = preflight.worldPositions();
+				started = TurretBearings.prepare(level, ring, cells);
+			}
+			TurretAssembly result = assembleBody(level, ring, fp);
+			if (!result.ok()) {
+				TurretBearings.rollback(started);
+				restoreHubs(settled, List.of());
+			} else {
+				restoreHubs(settled, cells);
+			}
+			return result;
+		} catch (AssemblyException | IllegalArgumentException ex) {
+			TurretBearings.rollback(started);
+			restoreHubs(settled, List.of());
+			return TurretAssembly.failed(Component.literal(ex.getMessage() == null ? "Invalid turret bearing structure" : ex.getMessage()));
+		} catch (RuntimeException ex) {
+			TurretBearings.rollback(started);
+			restoreHubs(settled, List.of());
+			throw ex;
+		}
+	}
 
-    /** Hubs searched for about the ring: this far sideways, this high over it (a turret's box with racks on it fits). */
-    static final int HUB_REACH = 8, HUB_HEIGHT = 12;
+	static final int HUB_REACH = 8, HUB_HEIGHT = 12;
 
-    /** Running elevation hubs near the ring that belong to no turret yet: disassembled (their blocks back in place). */
-    private static List<TurretElevationBlockEntity> settleHubs(ServerLevel level, BlockPos ring) {
-        List<TurretElevationBlockEntity> out = new ArrayList<>();
-        for (BlockPos p : BlockPos.betweenClosed(ring.offset(-HUB_REACH, 1, -HUB_REACH), ring.offset(HUB_REACH, HUB_HEIGHT, HUB_REACH))) {
-            if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof TurretElevationBlockEntity hub) || !hub.isRunning()) continue;
-            if (TurretFrames.ringAt(level, p) != null) continue;           // already some turret's child: left alone
-            hub.disassemble();
-            if (!hub.isRunning()) {
-                out.add(hub);
-                LOG.info("[turret] ring {}: elevation hub {} was assembled on its own; put down to join the turret", ring.toShortString(), p.toShortString());
-            }
-        }
-        return out;
-    }
+	private static List<TurretElevationBlockEntity> settleHubs(ServerLevel level, BlockPos ring) {
+		List<TurretElevationBlockEntity> out = new ArrayList<>();
+		for (BlockPos p : BlockPos.betweenClosed(ring.offset(-HUB_REACH, 1, -HUB_REACH), ring.offset(HUB_REACH, HUB_HEIGHT, HUB_REACH))) {
+			if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof TurretElevationBlockEntity hub) || !hub.isRunning()) continue;
+			if (TurretFrames.ringAt(level, p) != null) continue;
+			hub.disassemble();
+			if (!hub.isRunning()) {
+				out.add(hub);
+				LOG.info("[turret] ring {}: elevation hub {} was assembled on its own; put down to join the turret", ring.toShortString(), p.toShortString());
+			}
+		}
+		return out;
+	}
 
-    /** Hubs put down by {@link #settleHubs} that did not become this turret's children: assembled again as they were. */
-    private static void restoreHubs(List<TurretElevationBlockEntity> settled, List<BlockPos> turretCells) {
-        for (TurretElevationBlockEntity hub : settled) {
-            if (hub.isRemoved() || hub.isRunning() || turretCells.contains(hub.getBlockPos())) continue;
-            hub.assemble();
-        }
-    }
+	private static void restoreHubs(List<TurretElevationBlockEntity> settled, List<BlockPos> turretCells) {
+		for (TurretElevationBlockEntity hub : settled) {
+			if (hub.isRemoved() || hub.isRunning() || turretCells.contains(hub.getBlockPos())) continue;
+			hub.assemble();
+		}
+	}
 
-    private static TurretAssembly assembleBody(ServerLevel level, BlockPos ring) {
-		TurretSearchContraption search = new TurretSearchContraption(ring);
+	private static TurretAssembly assembleBody(ServerLevel level, BlockPos ring, List<BlockPos> fp) {
+		TurretSearchContraption search = new TurretSearchContraption(ring, fp);
 		try {
 			if (!search.search(level)) {
 				return TurretAssembly.failed(msg("no_structure"));
@@ -106,13 +112,12 @@ public final class TurretAssembler {
 			return TurretAssembly.failed(msg("no_structure"));
 		}
 		for (BlockPos p : world) {
-			// never a second ring (no nesting in P1) and never the ring itself
-			if (level.getBlockState(p).getBlock() instanceof TurretRingBlock) {
+			BlockState st = level.getBlockState(p);
+			if (st.getBlock() instanceof TurretRingBlock || st.getBlock() instanceof TurretRingPartBlock) {
 				return TurretAssembly.failed(msg("nested", p.toShortString()));
 			}
 		}
 		BlockPos pivot = pivot(ring);
-		// P1b: our live blocks stay in the world; the part gets a stand-in for each (TurretFrames)
 		List<BlockPos> taken = new ArrayList<>(), live = new ArrayList<>();
 		for (BlockPos p : world) {
 			(level.getBlockState(p).is(TurretRegistry.LIVE) ? live : taken).add(p.immutable());
@@ -135,7 +140,6 @@ public final class TurretAssembler {
 			glueBoxes.add(g.getBoundingBox().move(-ring.getX(), -ring.getY(), -ring.getZ()));
 		}
 		int count = part.getBlocks().size();
-		// only now: the blocks leave the world; the glue entities last
 		part.removeBlocksFromWorld(level, BlockPos.ZERO);
 		for (SuperGlueEntity g : glue) {
 			g.discard();
@@ -144,7 +148,6 @@ public final class TurretAssembler {
 			BlockState st = level.getBlockState(p);
 			part.addStandIn(p, st);
 			if (st.hasProperty(TurretRegistry.CARRIED)) {
-				// its model is drawn by the stand-in from here on (flag 2 | 16: clients told, no neighbour reactions)
 				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
 			}
 		}
@@ -162,11 +165,218 @@ public final class TurretAssembler {
 	}
 
 	/**
-	 * The turret back as blocks, as built (the caller turned it back to yaw 0; {@code force}: the ring was broken,
-	 * whatever is there goes back at once). Blocks shot off the turret (air entries) are dropped from the part first, so
-	 * nothing is written over what stands there now; so are the stand-ins of {@code live} blocks (P1b). A part that is gone while its chunk is loaded counts as lost; one
-	 * whose chunk is not loaded refuses the stow unless forced.
+	 * Assemble a prefabricated glued turret anchored on an inner {@link TurretRotorBlock} (either directly above the
+	 * outer ring or nearby on the ground/deck) and snap-dock it onto the outer {@code ring}.
 	 */
+	/**
+	 * Relocate a ground-built prefabricated turret (rotor + glued hull + live blocks with full NBT + CBC cannons + glue)
+	 * directly onto {@code ring.above()} in the vehicle's shipyard/world, rotated to match {@code ringFacing}.
+	 * Returns the new rotor {@link BlockPos}, or {@code null} if destination cells are obstructed or search failed.
+	 */
+	@Nullable
+	public static BlockPos relocatePrefabTurret(ServerLevel level, BlockPos ring, int size, Direction ringFacing,
+			BlockPos rotorPos, List<BlockPos> rotorFp, Direction rotorFacing) {
+		TurretSearchContraption search = new TurretSearchContraption(rotorPos, rotorFp, true);
+		try {
+			if (!search.search(level)) {
+				return null;
+			}
+		} catch (AssemblyException e) {
+			return null;
+		}
+		Set<BlockPos> srcCells = new HashSet<>(search.worldPositions());
+		srcCells.addAll(search.cannonCells());
+		if (srcCells.size() <= 1) {
+			return null;
+		}
+		int steps = (ringFacing.get2DDataValue() - rotorFacing.get2DDataValue()) & 3;
+		net.minecraft.world.level.block.Rotation rot = switch (steps) {
+			case 1 -> net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
+			case 2 -> net.minecraft.world.level.block.Rotation.CLOCKWISE_180;
+			case 3 -> net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90;
+			default -> net.minecraft.world.level.block.Rotation.NONE;
+		};
+		double[] gc = TurretRingSpec.centerOffset(size, rotorFacing);
+		double[] tc = TurretRingSpec.centerOffset(size, ringFacing);
+		double gcx = rotorPos.getX() + gc[0], gcz = rotorPos.getZ() + gc[1];
+		double tcx = ring.getX() + tc[0], tcz = ring.getZ() + tc[1];
+
+		java.util.Map<BlockPos, BlockPos> mapping = new java.util.LinkedHashMap<>();
+		for (BlockPos src : srcCells) {
+			double rx = src.getX() + 0.5 - gcx;
+			double rz = src.getZ() + 0.5 - gcz;
+			double nx = switch (steps) {
+				case 1 -> -rz;
+				case 2 -> -rx;
+				case 3 -> rz;
+				default -> rx;
+			};
+			double nz = switch (steps) {
+				case 1 -> rx;
+				case 2 -> -rz;
+				case 3 -> -rx;
+				default -> rz;
+			};
+			int dx = (int) Math.round(tcx + nx - 0.5);
+			int dy = ring.getY() + 1 + (src.getY() - rotorPos.getY());
+			int dz = (int) Math.round(tcz + nz - 0.5);
+			BlockPos dst = new BlockPos(dx, dy, dz);
+			if (level.isOutsideBuildHeight(dst) || !level.isLoaded(dst)) {
+				return null;
+			}
+			BlockState existing = level.getBlockState(dst);
+			if (!srcCells.contains(dst) && !existing.isAir() && !existing.canBeReplaced()) {
+				return null;
+			}
+			mapping.put(src.immutable(), dst);
+		}
+
+		// The rotor's invisible companion cells also need a free destination.
+		for (BlockPos cell : TurretRingSpec.footprint(ring.above(), size, ringFacing)) {
+			if (!level.isLoaded(cell) || !level.getBlockState(cell).isAir()) return null;
+		}
+		Set<BlockPos> allSrc = new HashSet<>(srcCells);
+		allSrc.addAll(rotorFp);
+		Set<SuperGlueEntity> srcGlue = new HashSet<>();
+		for (BlockPos p : allSrc) {
+			for (Direction d : Direction.values()) {
+				if (allSrc.contains(p.relative(d))) {
+					SuperGlueEntity.isGlued(level, p, d, srcGlue);
+				}
+			}
+		}
+
+		List<TurretMoveCell> snaps = new ArrayList<>(mapping.size());
+		for (var en : mapping.entrySet()) {
+			BlockPos src = en.getKey(), dst = en.getValue();
+			BlockState st = level.getBlockState(src).rotate(rot);
+			net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(src);
+			net.minecraft.nbt.CompoundTag tag = be == null ? null : be.saveWithFullMetadata();
+			if (tag != null) {
+				tag.putInt("x", dst.getX());
+				tag.putInt("y", dst.getY());
+				tag.putInt("z", dst.getZ());
+			}
+			snaps.add(new TurretMoveCell(src, dst, st, tag));
+		}
+
+		for (SuperGlueEntity g : srcGlue) {
+			g.discard();
+		}
+		TurretRotorBlock.clearCompanions(level, rotorPos, size, rotorFacing);
+		for (TurretMoveCell sn : snaps) {
+			level.removeBlockEntity(sn.src());
+			level.setBlock(sn.src(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16 | 32);
+		}
+
+		for (TurretMoveCell sn : snaps) {
+			level.setBlock(sn.dst(), sn.state(), 2 | 16);
+			if (sn.nbt() != null) {
+				net.minecraft.world.level.block.entity.BlockEntity newBe = level.getBlockEntity(sn.dst());
+				if (newBe != null) {
+					newBe.load(sn.nbt());
+					newBe.setChanged();
+				}
+			}
+		}
+		int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+		int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+		for (TurretMoveCell sn : snaps) {
+			BlockPos d = sn.dst();
+			minX = Math.min(minX, d.getX()); minY = Math.min(minY, d.getY()); minZ = Math.min(minZ, d.getZ());
+			maxX = Math.max(maxX, d.getX()); maxY = Math.max(maxY, d.getY()); maxZ = Math.max(maxZ, d.getZ());
+		}
+		level.addFreshEntity(new SuperGlueEntity(level, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1)));
+
+		BlockPos newRotor = mapping.getOrDefault(rotorPos, ring.above());
+		BlockState newRotorState = level.getBlockState(newRotor);
+		if (newRotorState.getBlock() instanceof TurretRotorBlock rb) {
+			rb.spawnCompanions(level, newRotor, newRotorState);
+		}
+		return newRotor;
+	}
+
+	public static TurretAssembly assembleFromRotor(ServerLevel level, BlockPos ring, BlockPos rotorPos,
+			List<BlockPos> rotorFp, Direction rotorFacing, boolean remoteSnap, Vec3 initialAnchor, double[] initialRot) {
+		TurretSearchContraption search = new TurretSearchContraption(rotorPos, rotorFp, true);
+		try {
+			if (!search.search(level)) {
+				return TurretAssembly.failed(msg("no_structure"));
+			}
+		} catch (AssemblyException e) {
+			return TurretAssembly.failed(e.component);
+		}
+		List<BlockPos> world = search.worldPositions();
+		if (world.size() <= 1) {
+			return TurretAssembly.failed(msg("no_structure"));
+		}
+		Set<BlockPos> rotorSet = new HashSet<>(rotorFp);
+		for (BlockPos p : world) {
+			if (rotorSet.contains(p)) {
+				continue;
+			}
+			BlockState st = level.getBlockState(p);
+			if (st.getBlock() instanceof TurretRingBlock || st.getBlock() instanceof TurretRotorBlock
+					|| st.getBlock() instanceof TurretRingPartBlock) {
+				return TurretAssembly.failed(msg("nested", p.toShortString()));
+			}
+		}
+		List<BlockPos> taken = new ArrayList<>(), live = new ArrayList<>();
+		for (BlockPos p : world) {
+			if (!remoteSnap && level.getBlockState(p).is(TurretRegistry.LIVE)) {
+				live.add(p.immutable());
+			} else {
+				taken.add(p.immutable());
+			}
+		}
+		TurretContraption part = new TurretContraption();
+		if (!part.fillFromWorld(level, rotorPos, taken) && live.isEmpty()) {
+			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
+		}
+		Set<BlockPos> all = new HashSet<>(world);
+		all.addAll(rotorSet);
+		Set<SuperGlueEntity> glue = new HashSet<>();
+		for (BlockPos p : all) {
+			for (Direction d : Direction.values()) {
+				if (all.contains(p.relative(d))) {
+					SuperGlueEntity.isGlued(level, p, d, glue);
+				}
+			}
+		}
+		// Store glue boxes relative to ring so stowing places them cleanly above the outer ring
+		List<AABB> glueBoxes = new ArrayList<>();
+		for (SuperGlueEntity g : glue) {
+			glueBoxes.add(g.getBoundingBox().move(-rotorPos.getX(), -rotorPos.getY() + 1, -rotorPos.getZ()));
+		}
+		int count = part.getBlocks().size();
+		int rotorSize = level.getBlockState(rotorPos).getBlock() instanceof TurretRotorBlock rb ? rb.ringSize() : 2;
+		part.removeBlocksFromWorld(level, BlockPos.ZERO);
+		TurretRotorBlock.clearCompanions(level, rotorPos, rotorSize, rotorFacing);
+		for (SuperGlueEntity g : glue) {
+			g.discard();
+		}
+		for (BlockPos p : live) {
+			BlockState st = level.getBlockState(p);
+			part.addStandIn(p, st);
+			if (st.hasProperty(TurretRegistry.CARRIED)) {
+				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
+			}
+		}
+		if (!live.isEmpty()) {
+			part.fitBounds();
+		}
+		CranePartEntity e = CranePartEntity.create(level, part, initialAnchor);
+		e.setOwner(ring);
+		e.setPose(initialAnchor, initialRot);
+		level.addFreshEntity(e);
+		LOG.info("[turret] docked {}x{} prefab rotor from {} onto {}: {} blocks, part {}", rotorSize, rotorSize,
+				rotorPos.toShortString(), ring.toShortString(), count, e.getUUID());
+		Component message = remoteSnap
+				? msg("docked", rotorSize, rotorSize, count + live.size())
+				: msg("activated", count + live.size());
+		return new TurretAssembly(true, e.getUUID(), List.copyOf(glueBoxes), List.copyOf(live), count, message, search.cannonCells());
+	}
+
 	public static TurretAssembly disassemble(ServerLevel level, BlockPos ring, @Nullable CranePartEntity part, List<AABB> glue, List<BlockPos> live,
 			boolean force) {
 		BlockPos pivot = pivot(ring);
@@ -177,7 +387,6 @@ public final class TurretAssembler {
 			}
 			LOG.warn("[turret] the part of ring {} is gone (pivot loaded): nothing to put back", ring.toShortString());
 		} else {
-			// the stand-ins of live blocks go too: the real blocks never left their cells
 			Set<BlockPos> standIns = new HashSet<>();
 			for (BlockPos p : live) {
 				standIns.add(p.subtract(pivot));
@@ -198,6 +407,10 @@ public final class TurretAssembler {
 			level.addFreshEntity(new SuperGlueEntity(level, g.move(ring.getX(), ring.getY(), ring.getZ())));
 		}
 		LOG.info("[turret] stowed at {}: {} blocks put back, {} glue boxes{}", ring.toShortString(), count, glue.size(), force ? " (ring broken)" : "");
+		BlockState placedAtPivot = level.getBlockState(pivot);
+		if (placedAtPivot.getBlock() instanceof TurretRotorBlock rb) {
+			rb.spawnCompanions(level, pivot, placedAtPivot);
+		}
 		return new TurretAssembly(true, null, List.of(), List.of(), count, msg("stowed", count), List.of());
 	}
 }

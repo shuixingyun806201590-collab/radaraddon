@@ -42,7 +42,8 @@ public class ModernCannonScopeItem extends BlockItem {
         BlockPos pos = ctx.getClickedPos();
         Player player = ctx.getPlayer();
         if (player == null) return InteractionResult.PASS;
-        BlockPos station = com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos);
+        var ring = com.yourname.radaraddon.turret.TurretRingBlock.resolveMaster(level, pos);
+        BlockPos station = ring == null ? com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos) : null;
         if (station != null) {
             if (level.isClientSide) return InteractionResult.SUCCESS;
             if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer sp)) return InteractionResult.FAIL;
@@ -51,13 +52,13 @@ public class ModernCannonScopeItem extends BlockItem {
             sp.displayClientMessage(Component.literal("已绑定遥控武器站"), true);
             return InteractionResult.CONSUME;
         }
-        // user 11-18: a turret trunnion binds too (crew sight on the turret; the lone path refuses it, ModernCannonScopeOps.enterAt)
-        if (!CannonScopeAim.isScopeMount(com.yourname.radaraddon.world.ExistingBlockEntities.get(level, pos))) {
+        BlockPos targetPos = ring != null ? ring.getBlockPos() : pos;
+        if (ring == null && !CannonScopeAim.isScopeMount(com.yourname.radaraddon.world.ExistingBlockEntities.get(level, targetPos))) {
             return super.useOn(ctx);
         }
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer sp)) return InteractionResult.FAIL;
-        ModernCannonScopeOps.bind(sp, sl, pos, ctx.getItemInHand());
+        ModernCannonScopeOps.bind(sp, sl, targetPos, ctx.getItemInHand());
         return InteractionResult.CONSUME;
     }
 

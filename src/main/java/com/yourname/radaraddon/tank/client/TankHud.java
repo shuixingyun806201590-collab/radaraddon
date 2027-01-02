@@ -81,28 +81,29 @@ public final class TankHud {
     }
 
     private void draw() {
-        if (AIM.scoped()) scope();
-        else {
+        double blend = TankSeatClient.scopeBlend();
+        if (blend < 0.85) {
             drive();
             weapons();
-            if (h > 260) center(TankKeys.OPTIC.label() + " 炮镜   " + TankKeys.LASE.label() + " 测距   "
-                    + (p.hasPanorama() ? TankKeys.PANORAMA.label() + " 周视   " : "") + "长按 " + TankKeys.SIGHT.label() + " 离座",
+            if (h > 260 && blend < 0.15) center("按住/短按 " + TankKeys.SIGHT.label() + " 瞄准   " + TankKeys.LASE.label() + " 测距   "
+                    + (p.hasPanorama() ? TankKeys.PANORAMA.label() + " 周视   " : "") + "长按 " + TankKeys.EXIT.label() + " 离座",
                     x, h - 11, MUTED);
         }
+        if (blend > 0.04) scope((float) blend);
         compass();
         reticles();
         if (TankSeatClient.messageTime > 0) badge(TankSeatClient.message, x, 35, GOLD);
         else if (!AIM.scoped() && TankSeatClient.inspectionTime > 0) {
-            String systems = "行走部件 " + p.wheels() + "   主炮 " + (p.caliber() > 0 ? p.caliber() + " mm" : "搜索中")
+            String systems = "行走部件 " + p.wheels() + "   主炮 " + (p.caliber() > 0 ? p.caliber() + " mm" : p.horizontalCannon() ? "水平联动" : "搜索中")
                     + (p.hasPanorama() ? "   周视已连接" : "");
-            badge(systems, x, 35, p.caliber() > 0 ? GREEN : AMBER);
+            badge(systems, x, 35, p.caliber() > 0 || p.horizontalCannon() ? GREEN : AMBER);
         }
         float exit = TankKeys.exitProgress();
         if (exit > .28f) {
             badge("正在离座", x, y - 37, AMBER);
             bar(x - 28, y - 26, 56, 2, exit, AMBER);
         }
-        if (p.damaged() || p.limited() || p.caliber() == 0) {
+        if (p.damaged() || p.limited() || (p.caliber() == 0 && !p.horizontalCannon())) {
             String warning = p.damaged() ? "火控受损" : p.caliber() == 0 ? "主炮离线" : "LIMIT";
             badge(warning, x, y - 22, p.limited() && !p.damaged() ? AMBER : RED);
         }
@@ -119,7 +120,7 @@ public final class TankHud {
                 circle(rx, ry, 11, WHITE);
             }
         }
-        if (p.caliber() != 0 && p.bore().lengthSqr() > .9) {
+        if ((p.caliber() != 0 || p.horizontalCannon()) && p.bore().lengthSqr() > .9) {
             Vec3 muzzle = p.muzzle().add(TankSeatClient.renderOffset(mc.getFrameTime()));
             int[] point = project(muzzle.add(p.bore().scale(p.range() > 0 ? p.range() : 1200)));
             int bx = point[0], by = point[1], ink = p.damaged() ? RED : GREEN;
@@ -173,7 +174,7 @@ public final class TankHud {
     private void weapons() {
         int a = w - 182, b = h - 71;
         frame(a, b, 176, 55, GREEN);
-        text(p.caliber() == 0 ? "OFF" : p.caliber() + " mm", a + 6, b + 5, WHITE);
+        text(p.horizontalCannon() ? "水平联动" : p.caliber() == 0 ? "OFF" : p.caliber() + " mm", a + 6, b + 5, WHITE);
         center(loadState(), a + 87, b + 5, loaded() ? GREEN : AMBER);
         bar(a + 6, b + 16, 164, 2, p.progress(), GREEN);
         for (int i = 1; i <= 4; i++) {
@@ -219,17 +220,24 @@ public final class TankHud {
         }
     }
 
-    private void scope() {
+    private static int fade(int argb, float alpha) {
+        int a = Math.max(0, Math.min(255, Math.round(((argb >>> 24) & 0xff) * alpha)));
+        return (a << 24) | (argb & 0x00ffffff);
+    }
+
+    private void scope(float alpha) {
         boolean commander = AIM.panoramic();
-        int ink = commander ? GOLD : GREEN;
+        int ink = fade(commander ? GOLD : GREEN, alpha);
+        int vig = fade(0x18040c10, alpha);
         int edge = Math.min(w, h) / 8;
         for (int i = 0; i < 5; i++) {
             int n = edge / (i + 1);
-            box(0, 0, w, n, 0x18040c10);
-            box(0, h - n, w, n, 0x18040c10);
-            box(0, n, n, h - 2 * n, 0x18040c10);
-            box(w - n, n, n, h - 2 * n, 0x18040c10);
+            box(0, 0, w, n, vig);
+            box(0, h - n, w, n, vig);
+            box(0, n, n, h - 2 * n, vig);
+            box(w - n, n, n, h - 2 * n, vig);
         }
+        if (alpha < 0.25f) return;
         if (commander) g.renderOutline(3, 3, w - 6, h - 6, 0xb6ffcf6a);
         frame(9, 36, 55, 29, ink);
         text(commander ? "CITV" : "GUN", 15, 42, ink);
@@ -278,6 +286,7 @@ public final class TankHud {
     private boolean loaded() { return p.chamber() != 0 && p.progress() >= .999f; }
     private String loadState() {
         if (p.damaged()) return "OFF";
+        if (p.horizontalCannon()) return "LINK";
         if (loaded()) return "RDY";
         return p.reloadSeconds() > 0 ? String.format(Locale.ROOT, "%.1f s", p.reloadSeconds()) : "RDY";
     }

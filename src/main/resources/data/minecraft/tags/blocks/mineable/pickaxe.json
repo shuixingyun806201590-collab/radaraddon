@@ -205,6 +205,27 @@
     "radaraddon:logistics_dispatch_terminal",
     "radaraddon:industrial_materials",
     "radaraddon:fuel_supply",
-    "radaraddon:supply_module_part"
+    "radaraddon:supply_module_part",
+    "radaraddon:turret_ring_2x2_half_green",
+    "radaraddon:turret_ring_2x2_half_tan",
+    "radaraddon:turret_ring_2x2_full_green",
+    "radaraddon:turret_ring_2x2_full_tan",
+    "radaraddon:turret_ring_3x3_half_green",
+    "radaraddon:turret_ring_3x3_half_tan",
+    "radaraddon:turret_ring_3x3_full_green",
+    "radaraddon:turret_ring_3x3_full_tan",
+    "radaraddon:turret_ring_4x4_half_green",
+    "radaraddon:turret_ring_4x4_half_tan",
+    "radaraddon:turret_ring_4x4_full_green",
+    "radaraddon:turret_ring_4x4_full_tan",
+    "radaraddon:turret_ring_5x5_half_green",
+    "radaraddon:turret_ring_5x5_half_tan",
+    "radaraddon:turret_ring_5x5_full_green",
+    "radaraddon:turret_ring_5x5_full_tan",
+    "radaraddon:turret_ring_part",
+    "radaraddon:turret_rotor_2x2",
+    "radaraddon:turret_rotor_3x3",
+    "radaraddon:turret_rotor_4x4",
+    "radaraddon:turret_rotor_5x5"
   ]
 }

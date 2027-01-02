@@ -69,7 +69,7 @@ public class BreadHmgRenderer implements BlockEntityRenderer<HeavymachinegunBloc
 		pose.pushPose();
 		double[] turn = mounted != null ? null : TurretFrames.renderTurn(be.getLevel(), pos, partial);
 		if (turn != null) {
-			pose.translate(turn[0], turn[1], turn[2]);
+			pose.translate(turn[0], turn[1] + turn[4], turn[2]);
 			pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
 			pose.translate(-turn[0], -turn[1], -turn[2]);
 		}

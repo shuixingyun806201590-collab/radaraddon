@@ -27,6 +27,15 @@ public final class TankAim {
         recenter();
     }
 
+    public void setScoped(boolean on) {
+        int want = on ? GUN : CHASE;
+        if (mode == CITV || mode == want) return;
+        mode = want;
+        recenter();
+    }
+
+    public double rawMagnification() { return magnification; }
+
     public void togglePanorama() {
         if (mode == CITV) {
             mode = previous;

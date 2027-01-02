@@ -1,5 +1,4 @@
 # 修复经验索引
-
 [经验模板](../docs/ai/templates/lesson.md) · [技术卡](tech/INDEX.md) · [历史笔记](legacy-index.md)
 
 按症状选一页，搜索关键词后只读命中的经验。新增记录放到对应主题，保留验证状态和证据路径。
@@ -8,7 +7,7 @@
 |---|---|
 | 飞行等块、FarMesh / DH、云雨、光照、VS、城市施工、存档、网络及构建 | [世界生成、渲染与运行](world-runtime-index.md) |
 | 雷达、HUD、红外、光电、弹药、火控、步兵、电台、战役、载具及机械肢 | [飞行、武器与作战](combat-index.md) |
-| 车轮、履带、起落架、AI 坦克、路网、城市街区与建筑 | [地面载具与城市](ground-vehicle-index.md) |
+| 车轮、履带、起落架、AI 坦克、路网、城市街区与建筑 | [地面载具与城市](ground-vehicle-index.md) · [座圈吸附、留位与炮镜](lessons/2027-01-02-split-ring.md) |
 | 物理、渲染、步行机及运行维护 | [维护记录](maintenance-index.md) |
 
 ## 飞行与交战性能

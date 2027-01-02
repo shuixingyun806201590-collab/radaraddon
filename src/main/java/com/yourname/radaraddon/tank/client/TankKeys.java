@@ -13,18 +13,18 @@ import static com.yourname.radaraddon.tank.client.TankKeyContext.TANK_SEAT;
 import static org.lwjgl.glfw.GLFW.*;
 
 /** The keyboard hook and the mouse pre-event both arrive before vanilla dispatch.
- * Keep short press/release pairs between ticks and ignore key repeat, including double-tap reload. */
+ * Shift is dedicated to smooth hold/tap gunner sight; X dismounts cleanly without conflicting with Shift hold. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public enum TankKeys {
     FORWARD(GLFW_KEY_W), BACK(GLFW_KEY_S), LEFT(GLFW_KEY_A), RIGHT(GLFW_KEY_D),
     UP(GLFW_KEY_E), DOWN(GLFW_KEY_Q), BRAKE(GLFW_KEY_SPACE), FREE(GLFW_KEY_C),
-    SIGHT(GLFW_KEY_LEFT_SHIFT), OPTIC(GLFW_KEY_T), ZOOM(GLFW_KEY_Z), CHANNEL(GLFW_KEY_N),
+    SIGHT(GLFW_KEY_LEFT_SHIFT), OPTIC(GLFW_KEY_T), EXIT(GLFW_KEY_X), ZOOM(GLFW_KEY_Z), CHANNEL(GLFW_KEY_N),
     PANORAMA(GLFW_KEY_V), DESIGNATE(GLFW_KEY_B), LASE(GLFW_KEY_F),
     FIRE(GLFW_MOUSE_BUTTON_LEFT, true), SECONDARY(GLFW_MOUSE_BUTTON_RIGHT, true),
     AMMO_1(GLFW_KEY_1), AMMO_2(GLFW_KEY_2), AMMO_3(GLFW_KEY_3), AMMO_4(GLFW_KEY_4), SMOKE(GLFW_KEY_G);
 
     private static final TankKeys[] ALL = values();
-    private static final long EXIT_NS = 750_000_000L;
+    private static final long EXIT_NS = 350_000_000L;
     private final KeyMapping binding;
     private long since;
     private boolean held, exitSent;
@@ -54,21 +54,20 @@ public enum TankKeys {
         for (TankKeys key : ALL) {
             if (key.binding.isUnbound() || !key.binding.getKey().equals(input)) continue;
             if (action == GLFW_RELEASE) {
-                if (!key.held) continue; // release a pre-boarding vanilla press normally
+                if (!key.held) continue;
                 key.held = false;
-                if (key == SIGHT && !key.exitSent) {
-                    key.pulses = System.nanoTime() - key.since < EXIT_NS ? 1 : -1;
-                } else if (key == OPTIC && System.nanoTime() - key.since < EXIT_NS) key.pulses = 1;
+                if (key == SIGHT) TankSeatClient.sightEdge(false, System.nanoTime());
+                if (key == OPTIC || (key == EXIT && !key.exitSent && System.nanoTime() - key.since >= EXIT_NS))
+                    key.pulses = 1;
                 return true;
             }
-            // In a custom context Forge's NONE rejects all physical modifiers, including
-            // the Shift key itself. Only ask Forge to resolve explicit modifier chords.
             if (key.binding.getKeyModifier() != KeyModifier.NONE && !key.binding.isConflictContextAndModifierActive()) continue;
             if (action == GLFW_PRESS && !key.held) {
                 key.held = true;
                 key.exitSent = false;
                 key.since = System.nanoTime();
-                if (key != SIGHT && key != OPTIC) key.pulses = Math.min(2, key.pulses + 1);
+                if (key == SIGHT) TankSeatClient.sightEdge(true, key.since);
+                if (key != SIGHT && key != OPTIC && key != EXIT) key.pulses = Math.min(2, key.pulses + 1);
             }
             return true;
         }
@@ -76,16 +75,16 @@ public enum TankKeys {
     }
 
     static boolean exit() {
-        if (SIGHT.pulses < 0 || SIGHT.held && !SIGHT.exitSent && System.nanoTime() - SIGHT.since >= EXIT_NS) {
-            SIGHT.pulses = 0;
-            SIGHT.exitSent = true;
+        if (EXIT.pressed()) return true;
+        if (EXIT.held && !EXIT.exitSent && System.nanoTime() - EXIT.since >= EXIT_NS) {
+            EXIT.exitSent = true;
             return true;
         }
         return false;
     }
 
     static float exitProgress() {
-        return SIGHT.held ? Math.min(1, (float)(System.nanoTime() - SIGHT.since) / EXIT_NS) : 0;
+        return EXIT.held ? Math.min(1, (float)(System.nanoTime() - EXIT.since) / EXIT_NS) : 0;
     }
 
     boolean pressed() {
