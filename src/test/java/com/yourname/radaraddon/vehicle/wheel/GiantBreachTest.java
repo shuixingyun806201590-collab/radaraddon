@@ -59,14 +59,23 @@ public class GiantBreachTest implements TrackCrushWorld {
         assertEquals(1,TrackCrushPlan.plan(this,queue,101,queue.drain(),101,1,null,side).breaks.size());
     }
 
-    @Test public void throttleOnlyReducesThresholdForFragileCells() {
+    @Test public void throttleAllowsLowSpeedBreachOnFragileAndMasonry() {
         assertTrue(hit(.1,false,true,"sa").breaks.isEmpty());
         assertTrue(hit(.05,true,false,"sa").breaks.isEmpty());
-        assertTrue(hit(.049,true,true,"sa").breaks.isEmpty());
+        assertTrue(hit(.019,true,true,"sa").breaks.isEmpty());
         var plan = hit(.05,true,true,"sa#");
-        assertEquals(2,plan.breaks.size());
-        assertTrue(plan.held);
-        assertNull(plan.impulse);
+        assertEquals(3,plan.breaks.size());
+    }
+
+    @Test public void giantTankBitesThroughThickWellAndTerrainBackedFoundation() {
+        // 4-block-deep stone brick well at low speed (0.1 m/s) bites layers instead of stalling.
+        var well = hit(.1,true,true,"###","###","###","###");
+        assertTrue(well.breaks.size() >= 3);
+        queue.prune(200);
+        // Stone brick wall backed directly by a 2-layer dirt/grass hill still breaks the front stone brick without touching terrain.
+        var backed = hit(.1,true,true,"###","ttt","ttt");
+        assertEquals(3,backed.breaks.size());
+        for (int[] p : backed.breaks) assertEquals(0, p[2]);
     }
 
     @Test public void blockedColumnDoesNotVetoNeighboursOrAllowBoost() {

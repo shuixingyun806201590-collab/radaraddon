@@ -22,7 +22,7 @@ package com.yourname.radaraddon.vehicle.wheel;
 public final class TrackCrush {
 	/** 朝墙速度门槛 m/s：慢慢顶着墙不算撞。 */
 	public static final double SPEED_MIN = 0.5;
-	public static final double GIANT_SPEED_MIN = .08, GIANT_PUSH_MIN = .05;
+	public static final double GIANT_SPEED_MIN = .08, GIANT_PUSH_MIN = .02;
 
 	static boolean moving(double speed, boolean giant, boolean pushing) {
 		return Double.isFinite(speed) && (giant ? speed >= (pushing ? GIANT_PUSH_MIN : GIANT_SPEED_MIN) : speed > SPEED_MIN);
@@ -216,12 +216,12 @@ public final class TrackCrush {
 		int count = column(up, tier);
 		boolean giant = tier == TrackCrushTier.GIANT;
 		// Creeping under power may clear loose fittings, never the masonry above them.
-		if (giant && u < GIANT_SPEED_MIN && count > 0 && up[0].fragile()) {
+		if (giant && u < GIANT_SPEED_MIN && !pushing && count > 0 && up[0].fragile()) {
 			int n = 1;
 			while (n < count && up[n].fragile()) n++;
 			count = n;
 		}
-		boolean moving = mass > 0 && Double.isFinite(mass) && moving(u, giant, pushing && count > 0 && up[0].fragile());
+		boolean moving = mass > 0 && Double.isFinite(mass) && moving(u, giant, pushing && count > 0);
 		double cost = count > 0 && mass > 0 && Double.isFinite(mass) ? specific(up, count, mass, tier) * mass : 0.0;
 		double energy = moving ? 0.5 * mass * u * u : 0.0;
 		boolean crush = moving && count > 0 && (thin(up, count) || energy >= cost);

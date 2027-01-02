@@ -188,12 +188,27 @@ public final class TrackCrushPlan {
 				if (rejected) continue;
 				TrackCrushBlock[] up = column(w, gone, b, d, shipTop, tier);
 				TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, up, tier, c.pushing());
+				if (c.giant() && !v.crush()) {
+					// A 2..6-block masonry foundation or well must never stall a giant tank at low speed: bite the front layer.
+					TrackCrushBlock[] front = frontLayer(w, b, up);
+					if (front != null) {
+						TrackCrushVerdict bite = TrackCrush.decide(c.mass(), u, front, tier, c.pushing());
+						if (bite.crush()) { up = front; v = bite; }
+					}
+				}
 				boolean ok = v.crush();
                 // Thickness alone says nothing about the material or protection of the rear layers.
                 for (int k=0; ok && k<v.count(); k++) {
                     for (int j=1; j<up[k].thick(); j++) {
                         TrackCrushBlock back = w.block(b[0]+j*d[0],b[1]+k,b[2]+j*d[1],1);
-                        if (!TrackCrush.eligible(back,tier) || c.giant() && back.terrain()) { ok=false; break; }
+                        if (!TrackCrush.eligible(back,tier) || c.giant() && back.terrain()) {
+                            if (c.giant() && !up[k].terrain()) {
+                                // Only bite the exposed front layer instead of letting backing dirt/water veto the whole column.
+                                up[k] = w.block(b[0], b[1] + k, b[2], 1);
+                                break;
+                            }
+                            ok=false; break;
+                        }
                     }
                 }
 				if (!ok) {
@@ -405,6 +420,24 @@ public final class TrackCrushPlan {
 			n++;
 		}
 		return n;
+	}
+
+	/** Re-wrap eligible non-terrain multi-layer masonry cells as single-layer bites for low-speed giant pushing. */
+	private static TrackCrushBlock[] frontLayer(TrackCrushWorld w, int[] b, TrackCrushBlock[] up) {
+		if (up == null || up.length == 0 || up[0] == null) return null;
+		boolean changed = false;
+		TrackCrushBlock[] out = new TrackCrushBlock[up.length];
+		for (int k = 0; k < up.length; k++) {
+			TrackCrushBlock cell = up[k];
+			if (cell == null) break;
+			if (cell.thick() > 1 && !cell.terrain() && !cell.tree() && TrackCrush.eligible(cell, TrackCrushTier.GIANT)) {
+				out[k] = w.block(b[0], b[1] + k, b[2], 1);
+				changed = true;
+			} else {
+				out[k] = cell;
+			}
+		}
+		return changed ? out : null;
 	}
 
 	/** 从墙脚 b 往上的一列方块事实：至多 {@link TrackCrush#COLUMN_MAX} 格，船世界外框顶 shipTop 以上的不算（NaN = 只看墙脚）。 */
