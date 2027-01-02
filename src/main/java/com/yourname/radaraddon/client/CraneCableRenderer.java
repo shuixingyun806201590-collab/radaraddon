@@ -268,7 +268,10 @@ public final class CraneCableRenderer {
 			var link = slings.getCompound(i);
 			var part = level.getEntity(link.getInt("Id"));
 			if (part == null || !part.isAlive() || !part.getUUID().equals(link.getUUID("Part"))) continue;
-			Vec3 end = toFrame(crane, part.getPosition(pt).add(com.yourname.radaraddon.turret.TurretSoftLift.slingOffset(link)));
+			Vec3 attach = part instanceof com.yourname.radaraddon.crane.rig.CranePartEntity cp
+					? com.yourname.radaraddon.turret.TurretSoftLift.slingWorld(cp, link, pt)
+					: part.getPosition(pt).add(com.yourname.radaraddon.turret.TurretSoftLift.slingOffset(link));
+			Vec3 end = toFrame(crane, attach);
 			if (end != null) drawSling(key + "#t" + part.getUUID(), eye, end, g, link.getDouble("Length"), true,
 					level, vc, m, origin, collide ? crane : null, null, nm);
 		}

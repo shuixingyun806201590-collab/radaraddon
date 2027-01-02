@@ -4,6 +4,7 @@ import com.simibubi.create.content.contraptions.AssemblyException;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.yourname.radaraddon.crane.CraneRopeOps;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CraneRigMath;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -56,13 +58,19 @@ public final class TurretSoftLift {
 	private static final Logger LOG = com.mojang.logging.LogUtils.getLogger();
 	public static final String NBT = "TurretSoftLift";
 	public static final double AUTO_DOCK_DIST = 2.15;
-	private static final double GRAVITY = 0.042;
-	private static final double AIR_DRAG = 0.88;
-	private static final double ROPE_STIFFNESS = 0.32;
-	private static final double ROPE_DAMPING = 0.68;
+	static final double GRAVITY = 0.042;
+	private static final double AIR_DRAG = 0.90;
+	private static final double ROPE_STIFFNESS = 0.34;
+	private static final double ROPE_RADIAL_DAMP = 0.85;
+	private static final double ROPE_TANGENT_DAMP = 0.92;
+	static final double MAX_TILT_DEG = 14.0;
+	private static final double TILT_STIFFNESS = 0.18;
+	private static final double TILT_DAMPING = 0.72;
 	private static final int DETACH_COOLDOWN_TICKS = 45;
 
 	private static final List<WeakReference<CranePartEntity>> ACTIVE = new ArrayList<>();
+
+	record RopeStep(Vec3 velocity, boolean taut, boolean lifting, double targetTiltX, double targetTiltZ) {}
 
 	private TurretSoftLift() {}
 
@@ -88,6 +96,35 @@ public final class TurretSoftLift {
 			}
 			ACTIVE.add(new WeakReference<>(part));
 		}
+	}
+
+	static double[] poseQuat(double yawDeg, double tiltXDeg, double tiltZDeg) {
+		double[] yawQ = TurretRingBlockEntity.rotation(yawDeg);
+		if (Math.abs(tiltXDeg) < 1.0e-4 && Math.abs(tiltZDeg) < 1.0e-4) {
+			return yawQ;
+		}
+		double[] tx = CraneRigMath.axisAngle(1.0, 0.0, 0.0, tiltXDeg);
+		double[] tz = CraneRigMath.axisAngle(0.0, 0.0, 1.0, tiltZDeg);
+		return CraneRigMath.normalize(CraneRigMath.mul(CraneRigMath.mul(tx, tz), yawQ));
+	}
+
+	static double[] poseQuat(@Nullable CompoundTag t) {
+		if (t == null) {
+			return CraneRigMath.IDENTITY;
+		}
+		return poseQuat(t.getDouble("Yaw"), t.getDouble("TiltX"), t.getDouble("TiltZ"));
+	}
+
+	/** Transform a ring-center-aligned local point into entity-anchor-relative world offset using {@code rot}. */
+	static Vec3 rotatedOffset(int size, Direction facing, double[] rot, double localY) {
+		double[] off = TurretRingSpec.centerOffset(size, facing);
+		double[] r = CraneRigMath.rotate(rot, off[0] - 0.5, localY - 0.5, off[1] - 0.5);
+		return new Vec3(0.5 + r[0], 0.5 + r[1], 0.5 + r[2]);
+	}
+
+	static Vec3 anchorForCenter(Vec3 worldCenter, int size, Direction facing, double[] rot) {
+		Vec3 centerOff = rotatedOffset(size, facing, rot, 0.0);
+		return new Vec3(worldCenter.x - centerOff.x, worldCenter.y, worldCenter.z - centerOff.z);
 	}
 
 	/** Convert a glued prefabricated turret sitting on a {@link TurretRotorBlock} into a soft-physics {@link CranePartEntity}. */
@@ -157,11 +194,11 @@ public final class TurretSoftLift {
 			g.discard();
 		}
 
+		double[] rot = poseQuat(initialYaw, 0.0, 0.0);
 		Object ship = VsPhysics.shipAt(sl, rotorPos);
 		Vec3 anchorWorld;
 		if (spawnCenter != null) {
-			double[] off = TurretRingSpec.centerOffset(size, facing);
-			anchorWorld = new Vec3(spawnCenter.x - off[0], spawnCenter.y, spawnCenter.z - off[1]);
+			anchorWorld = anchorForCenter(spawnCenter, size, facing, rot);
 		} else if (ship != null) {
 			Vec3 w = VsPhysics.pointToWorld(ship, Vec3.atLowerCornerOf(rotorPos), false);
 			anchorWorld = w != null ? w.add(0, 0.2, 0) : Vec3.atLowerCornerOf(rotorPos).add(0, 0.2, 0);
@@ -169,7 +206,6 @@ public final class TurretSoftLift {
 			anchorWorld = Vec3.atLowerCornerOf(rotorPos).add(0, 0.15, 0);
 		}
 
-		double[] rot = TurretRingBlockEntity.rotation(initialYaw);
 		CranePartEntity part = CranePartEntity.create(sl, contraption, anchorWorld);
 		part.setOwner(null);
 		part.setSoftLift(true);
@@ -179,6 +215,10 @@ public final class TurretSoftLift {
 		tag.putInt("Size", size);
 		tag.putInt("Facing", facing.get2DDataValue());
 		tag.putDouble("Yaw", initialYaw);
+		tag.putDouble("TiltX", 0.0);
+		tag.putDouble("TiltZ", 0.0);
+		tag.putDouble("TiltVx", 0.0);
+		tag.putDouble("TiltVz", 0.0);
 		tag.putDouble("Vx", 0.0);
 		tag.putDouble("Vy", 0.0);
 		tag.putDouble("Vz", 0.0);
@@ -205,10 +245,17 @@ public final class TurretSoftLift {
 		return part;
 	}
 
-	/** Same local suspension point for the rope solver and the client cable. */
+	/** Same local suspension point for the rope solver and the client cable (rotated with current yaw/tilt). */
 	public static Vec3 slingOffset(CompoundTag t) {
-		double[] off = TurretRingSpec.centerOffset(t.getInt("Size"), Direction.from2DDataValue(t.getInt("Facing")));
-		return new Vec3(off[0], 1.4, off[1]);
+		int size = Math.max(2, t.getInt("Size"));
+		Direction fac = Direction.from2DDataValue(t.getInt("Facing"));
+		return rotatedOffset(size, fac, poseQuat(t), 1.4);
+	}
+
+	/** Interpolated world suspension point on the client matching the rendered turret pose. */
+	public static Vec3 slingWorld(CranePartEntity part, CompoundTag link, float partialTicks) {
+		double[] off = TurretRingSpec.centerOffset(Math.max(2, link.getInt("Size")), Direction.from2DDataValue(link.getInt("Facing")));
+		return part.renderPoint(new Vec3(off[0], 1.4, off[1]), partialTicks);
 	}
 
 	public static ListTag slings(UUID hook) {
@@ -224,6 +271,9 @@ public final class TurretSoftLift {
 				s.putUUID("Part", part.getUUID());
 				s.putInt("Size", t.getInt("Size"));
 				s.putInt("Facing", t.getInt("Facing"));
+				s.putDouble("Yaw", t.getDouble("Yaw"));
+				s.putDouble("TiltX", t.getDouble("TiltX"));
+				s.putDouble("TiltZ", t.getDouble("TiltZ"));
 				s.putDouble("Length", t.getDouble("RopeLen"));
 				out.add(s);
 			}
@@ -319,10 +369,19 @@ public final class TurretSoftLift {
 		if (atBase.getBlock() instanceof TurretRotorBlock rb) {
 			rb.spawnCompanions(sl, base, atBase);
 		}
+		boolean droppedPitchGroups = false;
 		if (placed > 0) {
-			if (sl.getBlockEntity(base) instanceof TurretRotorBlockEntity rotor && t.contains("PitchGroups", Tag.TAG_LIST)) {
-				rotor.groups = PitchGroup.read(t, Rotation.NONE);
-				rotor.setChanged();
+			if (t.contains("PitchGroups", Tag.TAG_LIST)) {
+				List<PitchGroup> restored = PitchGroup.read(t, Rotation.NONE);
+				if (sl.getBlockEntity(base) instanceof TurretRotorBlockEntity rotor) {
+					rotor.groups = restored;
+					rotor.setChanged();
+				} else if (sl.getBlockEntity(base.below()) instanceof TurretRingBlockEntity ring && !ring.active()) {
+					ring.groups = restored;
+					ring.setChanged();
+				} else if (!restored.isEmpty()) {
+					droppedPitchGroups = true;
+				}
 			}
 			restoreGlue(sl, base, readGlue(t), new TurretTransfer(size, origFacing, origFacing),
 					new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1));
@@ -335,7 +394,8 @@ public final class TurretSoftLift {
 		part.discard();
 		sl.playSound(null, base, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.75F, 1.0F);
 		if (player != null) {
-			player.displayClientMessage(Component.literal("已将炮塔方块化（保持原朝向 " + origFacing.getName().toUpperCase() + "，共 " + placed + " 格）"), true);
+			String suffix = droppedPitchGroups ? "；无内环，高低机编组未保留" : "";
+			player.displayClientMessage(Component.literal("已将炮塔方块化（保持原朝向 " + origFacing.getName().toUpperCase() + "，共 " + placed + " 格" + suffix + "）"), true);
 		}
 		return true;
 	}
@@ -457,7 +517,7 @@ public final class TurretSoftLift {
 				}
 			}
 		}
-		Map<UUID, Vec3> targets = TurretLiftGrip.targets(e.getServer(), batch);
+		Map<UUID, TurretLiftGrip.GripTarget> targets = TurretLiftGrip.targets(e.getServer(), batch);
 		for (CranePartEntity part : batch) {
 			if (part.level() instanceof ServerLevel sl) {
 				step(sl, part, targets.get(part.getUUID()));
@@ -473,32 +533,137 @@ public final class TurretSoftLift {
 		return true;
 	}
 
-	private static void step(ServerLevel sl, CranePartEntity part, @Nullable Vec3 grip) {
+	static RopeStep solveRope(Vec3 hookW, Vec3 turretTop, Vec3 vel, double ropeLen) {
+		double vx = vel.x * ROPE_TANGENT_DAMP;
+		double vy = (vel.y - GRAVITY) * ROPE_TANGENT_DAMP;
+		double vz = vel.z * ROPE_TANGENT_DAMP;
+		Vec3 predicted = turretTop.add(vx, vy, vz);
+		Vec3 fromHook = predicted.subtract(hookW);
+		double dist = fromHook.length();
+		if (dist <= ropeLen || dist <= 1.0e-5) {
+			// Cable is slack: let gravity and surface support act naturally without pushing down.
+			return new RopeStep(new Vec3(vx, vy, vz), false, false, 0.0, 0.0);
+		}
+		Vec3 n = fromHook.scale(1.0 / dist);
+		double stretch = dist - ropeLen;
+		double pull = Math.min(stretch, 1.5) * ROPE_STIFFNESS;
+		double vRad = vx * n.x + vy * n.y + vz * n.z;
+		if (vRad > 0.0) {
+			double damp = vRad * ROPE_RADIAL_DAMP;
+			vx -= n.x * damp;
+			vy -= n.y * damp;
+			vz -= n.z * damp;
+		}
+		vx -= n.x * pull;
+		vy -= n.y * pull;
+		vz -= n.z * pull;
+
+		double drop = Math.max(0.5, -fromHook.y);
+		double targetTiltX = clampTilt(Math.toDegrees(Math.atan2(fromHook.z, drop)) * 0.55);
+		double targetTiltZ = clampTilt(Math.toDegrees(Math.atan2(-fromHook.x, drop)) * 0.55);
+		boolean lifting = (-n.y > 0.25) && (stretch > 0.04 || vy > 0.02);
+		return new RopeStep(new Vec3(vx, vy, vz), true, lifting, targetTiltX, targetTiltZ);
+	}
+
+	static double clampTilt(double deg) {
+		return Math.max(-MAX_TILT_DEG, Math.min(MAX_TILT_DEG, deg));
+	}
+
+	static double[] stepTilt(double cur, double vel, double target) {
+		double nextVel = (vel + (target - cur) * TILT_STIFFNESS) * TILT_DAMPING;
+		double nextVal = clampTilt(cur + nextVel);
+		if (Math.abs(nextVal) < 0.02 && Math.abs(nextVel) < 0.02 && Math.abs(target) < 0.02) {
+			return new double[] {0.0, 0.0};
+		}
+		return new double[] {nextVal, nextVel};
+	}
+
+	private static double supportTopY(ServerLevel sl, double anchorX, double anchorY, double anchorZ,
+			int size, Direction fac, double[] rot) {
+		double[] off = TurretRingSpec.centerOffset(size, fac);
+		double r = Math.max(0.45, size * 0.38);
+		double[][] samples = {
+			{off[0], off[1]},
+			{off[0] - r, off[1] - r},
+			{off[0] + r, off[1] - r},
+			{off[0] - r, off[1] + r},
+			{off[0] + r, off[1] + r}
+		};
+		Vec3 centerW = new Vec3(anchorX, anchorY, anchorZ).add(rotatedOffset(size, fac, rot, 0.0));
+		List<Object> ships = VsPhysics.rayShips(sl, centerW, centerW, size + 2.0);
+		double maxTop = Double.NEGATIVE_INFINITY;
+		for (double[] s : samples) {
+			double[] rv = CraneRigMath.rotate(rot, s[0] - 0.5, -0.5, s[1] - 0.5);
+			double wx = anchorX + 0.5 + rv[0];
+			double wy = anchorY + 0.5 + rv[1];
+			double wz = anchorZ + 0.5 + rv[2];
+			BlockPos under = BlockPos.containing(wx, Math.floor(wy - 0.05), wz);
+			if (sl.isLoaded(under)) {
+				VoxelShape shape = sl.getBlockState(under).getCollisionShape(sl, under);
+				if (!shape.isEmpty()) {
+					double topY = under.getY() + shape.max(Direction.Axis.Y);
+					if (topY <= anchorY + 0.55) {
+						maxTop = Math.max(maxTop, topY);
+					}
+				}
+			}
+			Vec3 wp = new Vec3(wx, wy, wz);
+			for (Object ship : ships) {
+				Vec3 lp = VsPhysics.pointToLocal(ship, wp, false);
+				if (lp == null) continue;
+				BlockPos sUnder = BlockPos.containing(lp.x, Math.floor(lp.y - 0.05), lp.z);
+				if (!sl.isLoaded(sUnder)) continue;
+				VoxelShape shape = sl.getBlockState(sUnder).getCollisionShape(sl, sUnder);
+				if (shape.isEmpty()) continue;
+				double localTop = sUnder.getY() + shape.max(Direction.Axis.Y);
+				Vec3 wTop = VsPhysics.pointToWorld(ship, new Vec3(lp.x, localTop, lp.z), false);
+				if (wTop != null && wTop.y <= anchorY + 0.55) {
+					maxTop = Math.max(maxTop, wTop.y);
+				}
+			}
+		}
+		return maxTop;
+	}
+
+	private static void step(ServerLevel sl, CranePartEntity part, @Nullable TurretLiftGrip.GripTarget grip) {
 		CompoundTag t = marker(part);
 		if (t == null) return;
 		int size = Math.max(2, t.getInt("Size"));
 		Direction fac = Direction.from2DDataValue(t.getInt("Facing"));
 		double yaw = t.getDouble("Yaw");
+		double tiltX = t.getDouble("TiltX"), tiltZ = t.getDouble("TiltZ");
+		double tiltVx = t.getDouble("TiltVx"), tiltVz = t.getDouble("TiltVz");
 		double vx = t.getDouble("Vx"), vy = t.getDouble("Vy"), vz = t.getDouble("Vz");
 		double lastX = t.getDouble("LastX"), lastY = t.getDouble("LastY"), lastZ = t.getDouble("LastZ");
 
-		// Detect external movement (e.g. the_vmod:physgun moving the entity directly)
+		// Detect external movement (e.g. direct teleport/motion by external tools)
 		double curX = part.getX(), curY = part.getY(), curZ = part.getZ();
 		boolean externallyMoved = (curX - lastX) * (curX - lastX) + (curY - lastY) * (curY - lastY) + (curZ - lastZ) * (curZ - lastZ) > 0.0025;
 		boolean lifting = false;
+		double targetTiltX = 0.0, targetTiltZ = 0.0;
+		double[] prevPose = poseQuat(yaw, tiltX, tiltZ);
+
 		if (grip != null) {
-			Vec3 delta = grip.subtract(part.position());
+			Vec3 delta = grip.position().subtract(part.position());
 			Vec3 motion = delta.scale(Math.min(0.45, 0.65 / Math.max(0.01, delta.length())));
 			curX += motion.x;
 			curY += motion.y;
 			curZ += motion.z;
-			vx = vy = vz = 0;
+			double yawDiff = CraneRigMath.wrap(grip.targetYaw() - yaw);
+			yaw = CraneRigMath.wrap(yaw + yawDiff * 0.35);
+			targetTiltX = clampTilt(motion.z * 14.0);
+			targetTiltZ = clampTilt(-motion.x * 14.0);
+			vx = motion.x * 0.4;
+			vy = motion.y * 0.4;
+			vz = motion.z * 0.4;
 		} else if (externallyMoved) {
 			vx = (curX - lastX) * 0.5;
 			vy = (curY - lastY) * 0.5;
 			vz = (curZ - lastZ) * 0.5;
+			targetTiltX = clampTilt(vz * 12.0);
+			targetTiltZ = clampTilt(-vx * 12.0);
 		} else if (t.hasUUID("HookId")) {
-			// Crane hook steel cable soft-physics pendulum pull
+			// Crane hook steel cable soft-physics pendulum (taut pulls, slack falls naturally)
 			Entity hook = sl.getEntity(t.getUUID("HookId"));
 			BlockPos telPos = BlockPos.of(t.getLong("HookTel"));
 			Vec3 hookW = hook == null ? null : CraneRopeOps.hookWorld(sl, telPos, hook);
@@ -509,19 +674,34 @@ public final class TurretSoftLift {
 				CraneRopeOps.syncHook(sl, telPos);
 			} else {
 				double ropeLen = Math.max(0.8, t.getDouble("RopeLen"));
-				Vec3 turretTop = part.position().add(slingOffset(t));
-				Vec3 target = new Vec3(hookW.x, hookW.y - ropeLen, hookW.z);
-				Vec3 err = target.subtract(turretTop);
-				lifting = err.y > .02;
-				vx = (vx + err.x * ROPE_STIFFNESS) * ROPE_DAMPING;
-				vy = (vy + err.y * ROPE_STIFFNESS) * ROPE_DAMPING;
-				vz = (vz + err.z * ROPE_STIFFNESS) * ROPE_DAMPING;
-				curX += vx;
-				curY += vy;
-				curZ += vz;
+				Vec3 turretTop = part.position().add(rotatedOffset(size, fac, prevPose, 1.4));
+				RopeStep rs = solveRope(hookW, turretTop, new Vec3(vx, vy, vz), ropeLen);
+				vx = rs.velocity().x;
+				vy = rs.velocity().y;
+				vz = rs.velocity().z;
+				lifting = rs.lifting();
+				targetTiltX = rs.targetTiltX();
+				targetTiltZ = rs.targetTiltZ();
+				double nextX = curX + vx;
+				double nextY = curY + vy;
+				double nextZ = curZ + vz;
+				double topY = supportTopY(sl, nextX, nextY, nextZ, size, fac, prevPose);
+				if (topY > Double.NEGATIVE_INFINITY && nextY < topY) {
+					nextY = topY;
+					if (vy < 0.0) vy = 0.0;
+					vx *= 0.65;
+					vz *= 0.65;
+					if (!rs.taut()) {
+						targetTiltX = 0.0;
+						targetTiltZ = 0.0;
+					}
+				}
+				curX = nextX;
+				curY = nextY;
+				curZ = nextZ;
 			}
 		} else {
-			// Gentle gravity & surface rest (non-VS soft physics)
+			// Gentle gravity & multi-point world/VS-deck surface rest
 			vy -= GRAVITY;
 			vx *= AIR_DRAG;
 			vy *= AIR_DRAG;
@@ -529,27 +709,33 @@ public final class TurretSoftLift {
 			double nextX = curX + vx;
 			double nextY = curY + vy;
 			double nextZ = curZ + vz;
-			double[] off = TurretRingSpec.centerOffset(size, fac);
-			BlockPos under = BlockPos.containing(nextX + off[0], Math.floor(nextY - 0.05), nextZ + off[1]);
-			if (sl.isLoaded(under) && !sl.getBlockState(under).getCollisionShape(sl, under).isEmpty()) {
-				double topY = under.getY() + sl.getBlockState(under).getCollisionShape(sl, under).max(Direction.Axis.Y);
-				if (nextY < topY) {
-					nextY = topY;
-					vy = 0.0;
-					vx *= 0.65;
-					vz *= 0.65;
-				}
+			double topY = supportTopY(sl, nextX, nextY, nextZ, size, fac, prevPose);
+			if (topY > Double.NEGATIVE_INFINITY && nextY < topY) {
+				nextY = topY;
+				vy = 0.0;
+				vx *= 0.65;
+				vz *= 0.65;
 			}
 			curX = nextX;
 			curY = nextY;
 			curZ = nextZ;
 		}
 
-		double[] q = TurretRingBlockEntity.rotation(yaw);
+		double[] txStep = stepTilt(tiltX, tiltVx, targetTiltX);
+		double[] tzStep = stepTilt(tiltZ, tiltVz, targetTiltZ);
+		tiltX = txStep[0]; tiltVx = txStep[1];
+		tiltZ = tzStep[0]; tiltVz = tzStep[1];
+
+		double[] q = poseQuat(yaw, tiltX, tiltZ);
 		part.setPose(new Vec3(curX, curY, curZ), q);
 		if (Math.abs(curX - lastX) + Math.abs(curY - lastY) + Math.abs(curZ - lastZ) > 1.0e-4) {
 			sl.getChunkSource().broadcast(part, new ClientboundTeleportEntityPacket(part));
 		}
+		t.putDouble("Yaw", yaw);
+		t.putDouble("TiltX", tiltX);
+		t.putDouble("TiltZ", tiltZ);
+		t.putDouble("TiltVx", tiltVx);
+		t.putDouble("TiltVz", tiltVz);
 		t.putDouble("Vx", vx);
 		t.putDouble("Vy", vy);
 		t.putDouble("Vz", vz);
@@ -560,12 +746,11 @@ public final class TurretSoftLift {
 		// Auto-dock when within ~2.0m of a matching unoccupied outer ring (after detach cooldown)
 		boolean blocked = false;
 		if (t.hasUUID("HookId")) {
-			double[] off = TurretRingSpec.centerOffset(size, fac);
-			blocked = blockedOrigin(sl, t, part.position().add(off[0], .5, off[1]));
+			blocked = blockedOrigin(sl, t, part.position().add(rotatedOffset(size, fac, q, 0.5)));
 			if (ascending(lifting, vy, curY - lastY)) return;
 		}
 		if (sl.getGameTime() >= t.getLong("NoDockUntil") && (sl.getGameTime() & 3L) == 0L) {
-			tryAutoDock(sl, part, t, size, fac, blocked);
+			tryAutoDock(sl, part, t, size, fac, q, blocked);
 		}
 	}
 
@@ -608,9 +793,8 @@ public final class TurretSoftLift {
 		}
 	}
 
-	private static void tryAutoDock(ServerLevel sl, CranePartEntity part, CompoundTag t, int size, Direction fac, boolean blocked) {
-		double[] off = TurretRingSpec.centerOffset(size, fac);
-		Vec3 turretCenter = new Vec3(part.getX() + off[0], part.getY() + 0.5, part.getZ() + off[1]);
+	private static void tryAutoDock(ServerLevel sl, CranePartEntity part, CompoundTag t, int size, Direction fac, double[] pose, boolean blocked) {
+		Vec3 turretCenter = part.position().add(rotatedOffset(size, fac, pose, 0.5));
 		double bestDistSq = AUTO_DOCK_DIST * AUTO_DOCK_DIST;
 		TurretRingBlockEntity bestRing = null;
 

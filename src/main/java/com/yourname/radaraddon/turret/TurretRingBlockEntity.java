@@ -1877,6 +1877,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		int size = ringSize();
 		net.minecraft.core.Direction fac = dockedRotor ? dockRotorFacing : ringFacing();
 		Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(sl, worldPosition);
+		double[] localFwd = CraneRigMath.rotate(partRotation(currentYaw), 0.0, 0.0, 1.0);
+		Vec3 worldFwd = ship != null
+				? com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship, new Vec3(localFwd[0], localFwd[1], localFwd[2]), false)
+				: new Vec3(localFwd[0], localFwd[1], localFwd[2]);
+		double liftYaw = worldFwd != null && worldFwd.horizontalDistanceSqr() > 1.0e-6
+				? CraneRigMath.wrap(Math.toDegrees(Math.atan2(-worldFwd.x, worldFwd.z)))
+				: CraneRigMath.wrap(currentYaw + dockYawOffset());
 		Vec3 worldCenter = ship != null
 				? com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, pivotCentre(), false)
 				: pivotCentre();
@@ -1894,7 +1901,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			rotorMaster = pivot;
 		}
 		var lifted = TurretSoftLift.liftFromWorld(sl, rotorMaster, size, fac,
-				worldCenter.add(0, .35, 0), currentYaw, savedGlue, savedGroups);
+				worldCenter.add(0, .35, 0), liftYaw, savedGlue, savedGroups);
 		if (lifted != null) {
 			groups = List.of();
 			setChanged();

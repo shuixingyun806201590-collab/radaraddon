@@ -1,11 +1,13 @@
 package com.yourname.radaraddon.turret;
 
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.crane.rig.CraneRigMath;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,6 +18,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 /** Only intercept a free grab while the tool is seeking, never a ship already held. */
 final class TurretLiftGrip {
+    record GripTarget(Vec3 position, double targetYaw) {}
+
     private static final ResourceLocation TOOL = new ResourceLocation("the_vmod", "physgun");
     private static final Map<UUID, TurretLiftGrip> GRIPS = new HashMap<>();
     private static final Set<?> SEEKING;
@@ -38,23 +42,27 @@ final class TurretLiftGrip {
     private final UUID target;
     private final double distance;
     private final Vec3 offset;
+    private final double grabPlayerYaw;
+    private final double grabPartYaw;
 
-    private TurretLiftGrip(CranePartEntity part, Vec3 eye, Vec3 hit) {
+    private TurretLiftGrip(CranePartEntity part, ServerPlayer player, Vec3 eye, Vec3 hit, double partYaw) {
         target = part.getUUID();
         distance = hit.distanceTo(eye);
         offset = hit.subtract(part.position());
+        grabPlayerYaw = player.getYRot();
+        grabPartYaw = partYaw;
     }
 
     static void clear() {
         GRIPS.clear();
     }
 
-    static Map<UUID, Vec3> targets(MinecraftServer server, List<CranePartEntity> parts) {
+    static Map<UUID, GripTarget> targets(MinecraftServer server, List<CranePartEntity> parts) {
         if (SEEKING.isEmpty()) {
             clear();
             return Map.of();
         }
-        Map<UUID, Vec3> result = new HashMap<>();
+        Map<UUID, GripTarget> result = new HashMap<>();
         GRIPS.keySet().retainAll(SEEKING);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             UUID id = player.getUUID();
@@ -67,8 +75,10 @@ final class TurretLiftGrip {
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
             TurretLiftGrip best = null;
             for (CranePartEntity part : parts) {
-                if (part.level() != player.level() || result.containsKey(part.getUUID())
-                        || part.distanceToSqr(player) > 32*32 || TurretSoftLift.marker(part).hasUUID("HookId")) continue;
+                CompoundTag tag = TurretSoftLift.marker(part);
+                if (tag == null || part.getContraption() == null || part.level() != player.level()
+                        || result.containsKey(part.getUUID()) || part.distanceToSqr(player) > 32 * 32
+                        || tag.hasUUID("HookId")) continue;
                 if (grip != null) {
                     if (part.getUUID().equals(grip.target)) best = grip;
                     continue;
@@ -79,13 +89,19 @@ final class TurretLiftGrip {
                     Vec3 hit = AABB.ofSize(center, 1, 1, 1).clip(eye, end).orElse(null);
                     if (hit != null) {
                         end = hit;
-                        best = new TurretLiftGrip(part, eye, hit);
+                        best = new TurretLiftGrip(part, player, eye, hit, tag.getDouble("Yaw"));
                     }
                 }
             }
             if (best != null) {
                 GRIPS.put(id, best);
-                result.put(best.target, eye.add(ray.scale(Math.min(best.distance, end.distanceTo(eye)))).subtract(best.offset));
+                double deltaYaw = CraneRigMath.wrap(player.getYRot() - best.grabPlayerYaw);
+                double desiredYaw = CraneRigMath.wrap(best.grabPartYaw + deltaYaw);
+                double[] rotDelta = CraneRigMath.axisAngle(0.0, 1.0, 0.0, -deltaYaw);
+                double[] rotOff = CraneRigMath.rotate(rotDelta, best.offset.x - 0.5, best.offset.y - 0.5, best.offset.z - 0.5);
+                Vec3 rotatedOffset = new Vec3(0.5 + rotOff[0], 0.5 + rotOff[1], 0.5 + rotOff[2]);
+                Vec3 targetPos = eye.add(ray.scale(Math.min(best.distance, end.distanceTo(eye)))).subtract(rotatedOffset);
+                result.put(best.target, new GripTarget(targetPos, desiredYaw));
             }
         }
         return result;
