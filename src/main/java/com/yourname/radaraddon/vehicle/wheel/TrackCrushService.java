@@ -235,7 +235,7 @@ public final class TrackCrushService {
 		for (int[] c : plan.breaks) {
 			BlockPos p = new BlockPos(c[0], c[1], c[2]);
 			var state = level.getBlockState(p);
-			boolean breach = plan.giantBreak(c) && (view.structure(p, state) || view.looseAttachment(p, state));
+			boolean breach = view.structure(p, state) || view.looseAttachment(p, state);
 			CampaignScars.noteBreak(level, p, state);
 			if (level.destroyBlock(p, false) && breach) StructureCollapseService.breach(level, p, tick);
 		}

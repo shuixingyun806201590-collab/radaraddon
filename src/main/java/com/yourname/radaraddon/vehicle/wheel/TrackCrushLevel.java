@@ -130,6 +130,7 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
                 || state.is(Blocks.BLAST_FURNACE))) return true;
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return state.is(Blocks.IRON_BARS) || state.is(Blocks.GLASS_PANE) || state.getBlock() instanceof IronBarsBlock
+                || state.is(Blocks.IRON_DOOR) || state.is(Blocks.IRON_TRAPDOOR)
                 || state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS)
                 || state.is(Blocks.CHAIN) || state.is(Blocks.END_ROD) || state.is(Blocks.LIGHTNING_ROD)
                 || id.equals("iron_fence") || id.equals("thin_post") || id.equals("metal_post") || softContact(state);
@@ -198,7 +199,7 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		if (!loaded(pos.getX(), pos.getY(), pos.getZ()) || state.isAir() || state.hasBlockEntity()
 				|| !state.getFluidState().isEmpty() || state.isSignalSource() || armored(state)
 				|| state.is(Blocks.PISTON) || state.is(Blocks.STICKY_PISTON) || state.is(Blocks.PISTON_HEAD)
-				|| state.is(Blocks.REDSTONE_LAMP) || state.is(Blocks.TNT) || state.is(BlockTags.RAILS)
+				|| state.is(Blocks.TNT) || state.is(BlockTags.RAILS)
 				|| terrain(state) || natural(state) || state.is(BlockTags.LEAVES)
 				|| (state.is(BlockTags.LOGS) && nearNaturalLeaves(pos))
 				|| CampaignNatural.plant(state)) return false;

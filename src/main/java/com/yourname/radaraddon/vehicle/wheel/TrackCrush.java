@@ -141,7 +141,7 @@ public final class TrackCrush {
 	/** 同上，GT-1 R2 按档次（巨型履带墙可以更厚）。 */
 	public static boolean eligible(TrackCrushBlock b, TrackCrushTier tier) {
 		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.guarded()
-				&& b.hardness() >= 0.0 && b.hardness() <= (tier == TrackCrushTier.NORMAL && b.fragile() ? 5.0 : HARDNESS_MAX)
+				&& b.hardness() >= 0.0 && b.hardness() <= (b.fragile() ? 5.0 : HARDNESS_MAX)
                 && b.thick() >= 1 && b.thick() <= (b.terrain() || b.fragile() ? 1 : tier.thickMax());
 	}
 
@@ -216,7 +216,7 @@ public final class TrackCrush {
 		int count = column(up, tier);
 		boolean giant = tier == TrackCrushTier.GIANT;
 		// Creeping under power may clear loose fittings, never the masonry above them.
-		if (giant && count > 0 && up[0].fragile()) {
+		if (giant && u < GIANT_SPEED_MIN && count > 0 && up[0].fragile()) {
 			int n = 1;
 			while (n < count && up[n].fragile()) n++;
 			count = n;
