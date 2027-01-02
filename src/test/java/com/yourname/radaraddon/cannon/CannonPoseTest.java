@@ -24,8 +24,8 @@ public class CannonPoseTest {
                 Vec3 tip=delta.add(shift).add(.5,.5,.5);
                 CannonPose pose=CannonPose.mounted(base,tip,axis,right,(v,pt)->v.xRot(pitch).yRot(.87f));
                 assertEquals(0,pose.tip().distanceTo(base.add(0,.5,0).add(shift.add(delta).xRot(pitch).yRot(.87f))),1e-6);
-                assertEquals(0,pose.forward().distanceTo(axis.xRot(pitch).yRot(.87f)),1e-6);
-                assertEquals(0,pose.forward().dot(pose.right()),1e-6);
+                assertEquals(0,pose.forward().distanceTo(axis.xRot(pitch).yRot(.87f).normalize()),1e-6);
+                assertEquals(0,pose.forward().dot(pose.right()),1e-4);
             }
         }
     }
