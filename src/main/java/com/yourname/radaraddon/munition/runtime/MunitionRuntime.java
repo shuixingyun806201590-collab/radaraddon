@@ -534,6 +534,7 @@ public final class MunitionRuntime {
     }
     private void cleanup(MunitionRecord r) {
         frozenImpacts.remove(r);
+        if(r.kind==CloseMissileCommand.KIND)com.yourname.radaraddon.heliircm.HeliIrcmAutoDispense.release(level,r.id);
         CloseMissileCommand.forget(r.id);
         ActiveMissileIndex.remove(level,r.id); AmmoChunkLeases.release(level,r.id);
         // A virtual representation never leaves the world, so tell the in-flight lists here.

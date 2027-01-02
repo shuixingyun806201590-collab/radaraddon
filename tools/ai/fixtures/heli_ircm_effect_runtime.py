@@ -87,6 +87,8 @@ public class IrcmRuntimeHarness {
   direction(r,false,"current representation no longer has a ship track");
   check(HeliIrcmService.calls==calls&&MissileGuidanceSystem.observes==2,"lost identity does not query device or resample");
   near(r.command.guidance.expiresAtSeconds,1.45,"identity loss retains raw expiry");
+  runtime.campaignIntercept(r.id);
+  check(r.id.equals(com.yourname.radaraddon.heliircm.HeliIrcmAutoDispense.released),"virtual termination releases logical missile");
   MunitionRuntime.clearAll();AmmoChunkLeases.clearAll();AmmoBaseHeightService.setEnabled(false);
   System.out.println("PASS runtime checks="+checks);
  }
@@ -116,7 +118,7 @@ public static long ircmTargetShip(IrSeekerState s){return s.ship;}
 public static net.minecraft.world.phys.Vec3 ircmDirection(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 av){return new net.minecraft.world.phys.Vec3(1,0,0);}}'''
     stubs[P + 'heliircm/HeliIrcmService.java'] = '''package com.yourname.radaraddon.heliircm;
 public class HeliIrcmService {public static boolean enabled=true;public static int calls;
-public static net.minecraft.world.phys.Vec3 offsetAim(net.minecraft.server.level.ServerLevel l,long ship,java.util.UUID id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a){calls++;return enabled&&ship==7?a.add(48,0,0):a;}}'''
+public static net.minecraft.world.phys.Vec3 offsetAim(net.minecraft.server.level.ServerLevel l,long ship,java.util.UUID id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 v){calls++;return enabled&&ship==7?a.add(48,0,0):a;}}'''
     return stubs
 
 

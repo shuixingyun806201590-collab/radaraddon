@@ -28,9 +28,13 @@ STUBS = {
   public static boolean tick(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e){throw new AssertionError("fixture models legacy seeker fallback");}
   public static long ircmTargetShip(IrSeekerState s){return 0;}
   public static net.minecraft.world.phys.Vec3 ircmDirection(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 av){throw new AssertionError("no IRCM in runtime fixture");}}''',
+ 'com/yourname/radaraddon/heliircm/HeliIrcmAutoDispense.java':
+  '''package com.yourname.radaraddon.heliircm; public class HeliIrcmAutoDispense {
+  public static java.util.UUID released;
+  public static void release(net.minecraft.server.level.ServerLevel level,java.util.UUID id){released=id;}}''',
  'com/yourname/radaraddon/heliircm/HeliIrcmService.java':
   '''package com.yourname.radaraddon.heliircm; public class HeliIrcmService {
-  public static net.minecraft.world.phys.Vec3 offsetAim(net.minecraft.server.level.ServerLevel l,long ship,java.util.UUID id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a){return a;}}''',
+  public static net.minecraft.world.phys.Vec3 offsetAim(net.minecraft.server.level.ServerLevel l,long ship,java.util.UUID id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 v){return a;}}''',
     # Diagnostics are an I/O boundary: probes must not append to the live game log.
     'com/yourname/radaraddon/deadlystrike/DsNdjson.java': '''package com.yourname.radaraddon.deadlystrike;
 public final class DsNdjson {public static void log(String id,String where,String message,String json){}}''',

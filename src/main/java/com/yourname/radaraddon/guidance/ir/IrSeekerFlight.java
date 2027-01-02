@@ -147,7 +147,7 @@ public final class IrSeekerFlight {
             // Logical rounds keep their observation unbiased; their consumer checks coverage every physics tick.
             long target=ircmTargetShip(s);
             if(target!=0&&!com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(m))
-                aim=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(l,target,m.getUUID(),pos,aim);
+                aim=com.yourname.radaraddon.heliircm.HeliIrcmService.offsetAim(l,target,m.getUUID(),pos,aim,vel);
             steer(l,m,pos,vel,aim,s.aimVel);
         }
         else if(memory!=null)steer(l,m,pos,vel,memory,s.aimVel);   // IR-1: MEMORY keeps guiding on the extrapolated track (was: fly straight)
