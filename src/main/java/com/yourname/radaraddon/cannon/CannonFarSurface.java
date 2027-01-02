@@ -93,13 +93,23 @@ final class CannonFarSurface {
     }
 
     CannonFarSurface(ServerLevel level, Budget budget) {
-        this(budget,level.getSeaLevel(),level.getMaxBuildHeight(),
+        this(budget,seaLevel(level),level.getMaxBuildHeight(),
                 (x,z)->{
                     var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
                     if (chunk != null && chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE))
                         return chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
                     return DhGroundServer.cachedSurface(level,x,z);
                 }, CannonHeightSource.capture(level));
+    }
+
+    private static int seaLevel(ServerLevel level) {
+        var generator = level.getChunkSource().getGenerator();
+        // Level.getSeaLevel() is hardcoded to 63 even on FlatLevelSource (y=-60 superflat),
+        // which otherwise places an invisible water/impact ceiling 123 blocks up in the sky.
+        if (!(generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator)) {
+            return level.getMinBuildHeight();
+        }
+        return generator.getSeaLevel();
     }
 
     CannonFarSurface(Budget budget,int sea,int ceiling,Heights cached,Heights generate) {
