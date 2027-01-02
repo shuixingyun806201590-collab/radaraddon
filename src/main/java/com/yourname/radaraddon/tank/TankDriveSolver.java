@@ -15,7 +15,7 @@ public final class TankDriveSolver {
         int tier=kg>65000?2:kg>=30000?1:0;
         forward=setting(tuning,"Forward",tier==0?22:tier==1?19.5:16.5,60);
         reverse=setting(tuning,"Reverse",tier==0?10:tier==1?8:6,30);
-        pivot=setting(tuning,"Pivot",tier==0?65:tier==1?54:44,90);
+        pivot=setting(tuning,"Pivot",tier==0?64:tier==1?52:40,120);
         slew=setting(tuning,"Slew",tier==0?45:tier==1?36:28,90);
         // Fewer working drive stations limit acceleration. Top speed remains the calibrated governor.
         ramp=(tier==0?.076:tier==1?.060:.046)*Math.min(1,Math.max(.35,usableWheels/6.0));
@@ -47,26 +47,34 @@ public final class TankDriveSolver {
         boolean brake=(keys&BRAKE)!=0 || (keys&(FORWARD|BACK))==(FORWARD|BACK);
         if(brake || manual!=0) gear=0;
         double demanded=manual!=0?manual:gear>0?gear/3d:gear/2d;
-        boolean pivoting=tracks && !brake && demanded==0 && turn!=0 && Math.abs(speed)<2;
+        boolean pivoting=tracks && !brake && demanded==0 && turn!=0 && Math.abs(speed)<1.8;
         boolean reversing=demanded*speed<0 && Math.abs(speed)>1;
         if(brake || pivoting || reversing) throttle=0;
         else throttle+=Math.copySign(Math.min(Math.abs(demanded-throttle),ramp*(demanded==0?2:1)),demanded-throttle);
         double velocity=throttle*(throttle<0?reverse:forward);
         double rate=Math.toRadians(pivot)*turn;
         if(!pivoting) {
-            double scale=tracks?Math.max(.70,1-Math.abs(speed)*.012):Math.min(1,Math.abs(velocity)*.25);
+            double scale=tracks?Math.max(.65,1-Math.abs(speed)*.015):Math.min(1,Math.abs(velocity)*.25);
             rate*=scale;
             if(!tracks && velocity<0) rate=-rate;
         }
         double delta=brake || reversing?0:rate*Math.max(1,width)*.5;
+        if(tracks && !brake && !reversing && turn!=0) {
+            // Skid-steer tracks scrub laterally against long contact patches; keep differential above DRIVE_BAND.
+            double slip=pivoting?1.75:1.65;
+            double floor=pivoting?2.2:1.8;
+            delta=Math.copySign(Math.max(floor,Math.abs(delta)*slip),rate);
+        }
         double stop=brake || reversing?1:!pivoting && demanded==0 && turn==0 && Math.abs(speed)<.35?.8:0;
         double left=velocity+delta,right=velocity-delta;
-        if(tracks && !brake && !reversing && !pivoting && turn!=0 && velocity*speed>0) {
+        if(tracks && !brake && !reversing && !pivoting && turn!=0) {
             double d=Math.abs(delta);
-            double outer=Math.copySign(Math.max(Math.abs(velocity),Math.abs(speed)+d),velocity);
-            double inner=Math.signum(velocity)*Math.max(-d*.45,Math.abs(speed)-d);
-            left=delta*velocity>0?outer:inner;
-            right=delta*velocity>0?inner:outer;
+            double dir=Math.abs(velocity)>.05?Math.signum(velocity):Math.abs(speed)>.05?Math.signum(speed):1;
+            double base=demanded==0?Math.abs(speed):Math.min(Math.abs(velocity),Math.abs(speed)+.6);
+            double outer=dir*Math.max(Math.abs(velocity),base+d);
+            double inner=dir*Math.max(-d*.45,base-d*1.15);
+            left=delta*dir>0?outer:inner;
+            right=delta*dir>0?inner:outer;
         }
         if(tires) return GroundDriveOverride.driveCar(left,right,brake || pivoting?0:turn,stop,heading,center,tick).manual();
         return GroundDriveOverride.drive(left,right,stop,heading,center,tick).manual();

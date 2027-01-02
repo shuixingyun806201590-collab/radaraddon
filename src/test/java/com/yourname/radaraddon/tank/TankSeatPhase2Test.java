@@ -56,7 +56,8 @@ public class TankSeatPhase2Test {
             for (double speed : new double[]{.1,2,4}) {
                 var drive=step(solver,pedal|key,dir*speed,81);
                 double inside=dir*((key==RIGHT)==(dir>0)?drive.right():drive.left());
-                assertTrue(inside>=-.7 && inside<speed);
+                double d=Math.max(1.8,Math.toRadians(40)*2*(1-speed*.015)*1.65);
+                assertEquals(Math.max(-d*.45,speed+.6-d*1.15),inside,1e-6);
                 if(speed==.1)assertTrue(inside<0);
                 assertTrue(Math.max(dir*drive.left(),dir*drive.right())>speed);
                 assertEquals(key==RIGHT,drive.left()>drive.right());
@@ -65,17 +66,19 @@ public class TankSeatPhase2Test {
     }
 
     @Test public void massGearsDamageAndPivot() {
-        for(double[] row:new double[][]{{29999,22,10,65,45},{30000,19.5,8,54,36},
-                {65000,19.5,8,54,36},{65001,16.5,6,44,28}}) {
+        for(double[] row:new double[][]{{29999,22,10,64,45},{30000,19.5,8,52,36},
+                {65000,19.5,8,52,36},{65001,16.5,6,40,28}}) {
             TankDriveSolver solver=new TankDriveSolver(row[0],6,null);
             assertEquals(row[1],solver.forward(),0);
             assertEquals(row[2],solver.reverse(),0);
             assertEquals(row[3],solver.pivot(),0);
             assertEquals(row[4],solver.slew(),0);
-            GroundDriveOverride pivot=step(solver,RIGHT,1.95,1);
+            GroundDriveOverride pivot=step(solver,RIGHT,1.79,1);
             assertFalse(pivot.ai());
             assertEquals(-pivot.right(),pivot.left(),1e-6);
-            assertEquals(row[3],Math.toDegrees((pivot.left()-pivot.right())/4),1e-6);
+            assertEquals(Math.max(2.2,Math.toRadians(row[3])*2*1.75),pivot.left(),1e-6);
+            var coast=step(solver,RIGHT,1.8,2);
+            assertTrue(coast.left()+coast.right()>0);
             for(int i=1;i<=5;i++) {
                 step(solver,UP,0,i);
                 assertEquals(Math.min(3,i),solver.gear());

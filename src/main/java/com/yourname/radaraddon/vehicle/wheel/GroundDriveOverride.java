@@ -157,6 +157,7 @@ public record GroundDriveOverride(double left, double right, double brake, Wheel
 		if (kind.isTrack() && Double.isFinite(o.left) && Double.isFinite(o.right)) {
 			// Reserve the differential before limiting translation, including manual pivot turns.
 			double top = 256 * kind.speedPerRpm;
+			if (kind == WheelKind.TRACK_GIANT && o.ai && o.left * o.right < 0) top = TrackGearbox.gearTop(1, top);
 			double delta = WheelTuning.clamp((o.right - o.left) * 0.5, -top, top);
 			double room = top - Math.abs(delta);
 			v = WheelTuning.clamp((o.right + o.left) * 0.5, -room, room) + side * delta;
