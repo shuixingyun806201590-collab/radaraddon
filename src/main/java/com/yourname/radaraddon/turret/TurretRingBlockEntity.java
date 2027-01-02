@@ -633,7 +633,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	}
 
 	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
-		if(!PitchParts.canRestore(sl,worldPosition,part(),groups)){
+		if(!PitchParts.canRestore(sl,worldPosition,groupOrigin(),part(),groups)){
 			stowing=false;
 			if(player!=null)player.displayClientMessage(TurretAssembler.msg("part_missing"),true);
 			return;
@@ -644,7 +644,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			for (TurretTrunnionBlockEntity t : trunnions()) {
 				t.disassembleGun();   // P2: the guns first, as built
 			}
-			if(!PitchParts.restore(sl,worldPosition,part(),groups)){stowing=false;return;}
+			if(!PitchParts.restore(sl,worldPosition,groupOrigin(),part(),groups)){stowing=false;return;}
             disassembleMountedCannons(sl);
 			o = TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, force);
 		} catch (RuntimeException e) {
@@ -782,7 +782,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				for (TurretTrunnionBlockEntity t : trunnions()) {
 					t.disassembleGun();
 				}
-				PitchParts.recover(sl,worldPosition,part(),groups);
+				PitchParts.recover(sl,worldPosition,groupOrigin(),part(),groups);
                 disassembleMountedCannons(sl);
 				TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, true);
 			} catch (RuntimeException e) {
@@ -942,7 +942,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (power <= 0.0) {
 			// P5: the wreck goes on carrying the turret's weight - handed over without a gap: the ring lets go of its
 			// figures first (so clearTable takes nothing back), jam() says the load in this very call
-			PitchParts.recover(sl,worldPosition,p,groups);
+			PitchParts.recover(sl,worldPosition,groupOrigin(),p,groups);
 			double mass = ballastMass;
 			double[] rel = ballastRel;
 			int blocks = ballastBlocks > 0 ? ballastBlocks : TurretBallastLoad.blocks(p, pivot, List.of());
@@ -958,7 +958,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		for (net.minecraftforge.items.IItemHandler h : racks) {
 			TurretAmmo.consume(h);
 		}
-		PitchParts.recover(sl,worldPosition,p,groups);
+		PitchParts.recover(sl,worldPosition,groupOrigin(),p,groups);
 		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
 		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);
 		TurretBlast.at(sl, centre, power);

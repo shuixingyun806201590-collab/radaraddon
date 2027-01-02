@@ -68,24 +68,24 @@ final class PitchParts {
         }
     }
 
-    static boolean canRestore(ServerLevel level,BlockPos ring,CranePartEntity parent,List<PitchGroup> groups){
+    static boolean canRestore(ServerLevel level,BlockPos ring,BlockPos origin,CranePartEntity parent,List<PitchGroup> groups){
         for(var g:groups)if(g.partId!=null){
             if(parent==null || !parent.isAlive() || parent.getContraption()==null ||
                     !(level.getEntity(g.partId) instanceof CranePartEntity p) || p==parent || !p.isAlive()
                     || !ring.equals(p.owner()) || p.getContraption()==null)return false;
             for(var cell:p.getContraption().getBlocks().keySet())
-                if(!level.hasChunkAt(ring.above().offset(cell)))return false;
+                if(!level.hasChunkAt(origin.offset(cell)))return false;
         }
         return true;
     }
 
-    static boolean restore(ServerLevel level,BlockPos ring,CranePartEntity parent,List<PitchGroup> groups){
-        if(!canRestore(level,ring,parent,groups))return false;
-        recover(level,ring,parent,groups);
+    static boolean restore(ServerLevel level,BlockPos ring,BlockPos origin,CranePartEntity parent,List<PitchGroup> groups){
+        if(!canRestore(level,ring,origin,parent,groups))return false;
+        recover(level,ring,origin,parent,groups);
         return true;
     }
 
-    static void recover(ServerLevel level,BlockPos ring,CranePartEntity parent,List<PitchGroup> groups){
+    static void recover(ServerLevel level,BlockPos ring,BlockPos origin,CranePartEntity parent,List<PitchGroup> groups){
         for(var g:groups){
             if(g.partId!=null){
                 if(!(level.getEntity(g.partId) instanceof CranePartEntity child) || !child.isAlive()
@@ -99,7 +99,7 @@ final class PitchParts {
                     child.setOwner(null);
                     child.discard();
                 }else{
-                    child.snapPose(Vec3.atLowerCornerOf(ring.above()),CraneRigMath.IDENTITY);
+                    child.snapPose(Vec3.atLowerCornerOf(origin),CraneRigMath.IDENTITY);
                     child.setOwner(null);
                     child.disassemble();
                 }

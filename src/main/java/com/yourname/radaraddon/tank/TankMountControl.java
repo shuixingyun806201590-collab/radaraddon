@@ -29,20 +29,28 @@ final class TankMountControl {
     }
     void drive(net.minecraft.server.level.ServerPlayer player,double yaw,double elevation,boolean fire){
         var level=player.serverLevel();
-        if(!command(level,yaw,elevation)){idle();return;}
-        for(var f:followers)if(!f.command(level,yaw,elevation)){idle();return;}
-        trigger(player,fire);
-        for(var f:followers)f.trigger(player,fire);
+        if(command(level,yaw,elevation)) trigger(player,fire);
+        else idleSelf();
+        for(var f:followers){
+            if(f.command(level,yaw,elevation)) f.trigger(player,fire);
+            else f.idleSelf();
+        }
     }
     private void trigger(net.minecraft.server.level.ServerPlayer player,boolean fire){
         var gun=CannonScopeAim.contraptionOf(block);
         if(gun!=null && gun.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption ac){
             if(!fire || player==null){
-                if(pressed)ac.releaseTrigger((ServerLevel)block.getLevel(),gun,gun.getController());
+                if(pressed){
+                    var level=block.getLevel() instanceof ServerLevel sl?sl:gun.level() instanceof ServerLevel sl?sl:null;
+                    if(level!=null)ac.releaseTrigger(level,gun,gun.getController());
+                }
                 pressed=false;
             }else if(!pressed || !ac.triggerPowered())
                 pressed=ScopeTaovBridge.tryFire(player,player.serverLevel(),block.getBlockPos());
-        }else if(fire) ScopeTaovBridge.tryFire(player,player.serverLevel(),block.getBlockPos());
+        }else{
+            pressed=false;
+            if(fire && player!=null) ScopeTaovBridge.tryFire(player,player.serverLevel(),block.getBlockPos());
+        }
     }
     int cooling(){
         var gun=CannonScopeAim.contraptionOf(block);
@@ -55,6 +63,10 @@ final class TankMountControl {
 
     void idle(){
         for(var f:followers)f.idle();
+        idleSelf();
+    }
+
+    private void idleSelf(){
         if(pressed)trigger(null,false);
         if(block.isRemoved())return;
         if(block instanceof OrdinanceTelBlockEntity tel){

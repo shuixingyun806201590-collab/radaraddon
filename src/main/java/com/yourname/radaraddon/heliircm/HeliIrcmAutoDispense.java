@@ -15,7 +15,7 @@ public final class HeliIrcmAutoDispense {
     static final int DISPENSE_INTERVAL_TICKS = 6;
     static final int SHIP_MIN_INTERVAL_TICKS = 4;
     static final int STALE_TICKS = 10;
-    private static final double RECEDE_MARGIN_SQR = 8.0 * 8.0;
+    private static final double RECEDE_MARGIN = 8.0;
     private static final Map<ServerLevel, HeliIrcmAutoDispense> LEVELS = new IdentityHashMap<>();
 
     private final Map<UUID, Map<Long, HeliIrcmTrack>> missiles = new HashMap<>();
@@ -42,10 +42,9 @@ public final class HeliIrcmAutoDispense {
             track.lastSeenTick = tick;
             track.samples++;
             Vec3 r = missilePos.subtract(center);
-            double distSqr = r.lengthSqr();
-            track.minDistSqr = Math.min(track.minDistSqr, distSqr);
-            if (track.samples >= 2 && distSqr > track.minDistSqr + RECEDE_MARGIN_SQR
-                    && r.dot(missileVel.subtract(shipVel)) > 0) track.passed = true;
+            double dist = Math.sqrt(r.lengthSqr());
+            track.minDist = Math.min(track.minDist, dist);
+            if (track.samples >= 2 && hasReceded(track.minDist, dist, r, missileVel.subtract(shipVel))) track.passed = true;
         }
         if (track.passed || ejectOrigin == null) return;
         if (track.lastDispenseTick != Long.MIN_VALUE && tick - track.lastDispenseTick < DISPENSE_INTERVAL_TICKS) return;
@@ -98,13 +97,17 @@ public final class HeliIrcmAutoDispense {
         if (state.missiles.isEmpty() && state.lastShipDispense.isEmpty()) LEVELS.remove(level);
     }
 
+    static boolean hasReceded(double minDist, double dist, Vec3 r, Vec3 relVel) {
+        return dist > minDist + RECEDE_MARGIN && r.dot(relVel) > 0;
+    }
+
     static synchronized void clear(ServerLevel level) { LEVELS.remove(level); }
     public static synchronized void clearAll() { LEVELS.clear(); }
 }
 
 final class HeliIrcmTrack {
     int samples;
-    double minDistSqr = Double.POSITIVE_INFINITY;
+    double minDist = Double.POSITIVE_INFINITY;
     long lastSeenTick = Long.MIN_VALUE;
     long lastDispenseTick = Long.MIN_VALUE;
     boolean passed;

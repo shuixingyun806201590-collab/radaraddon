@@ -43,7 +43,7 @@ final class TankOptics {
             boolean found=false;
             for(var rc:ring.mountedCannonsView()){
                 var gun=rc.entity();
-                if(gun==null || !gun.isAlive())continue;
+                if(gun==null || !gun.isAlive() || gun.getContraption()==null)continue;
                 include(gun);
                 if(gun.getContraption() instanceof MountedAircraftCannonContraption ac)
                     cooling=Math.max(cooling,ac.coolingPercent());
@@ -60,7 +60,7 @@ final class TankOptics {
             }
             var gun=CannonScopeAim.contraptionOf(mount);
             include(gun);
-            if(gun!=null && gun.isAlive())aim(gun);
+            if(gun!=null && gun.isAlive() && gun.getContraption()!=null)aim(gun);
         }
         parts.values().removeIf(p->!p.active);
         if(bounds==null)bounds=new AABB(centre,centre).inflate(.75);
@@ -90,7 +90,8 @@ final class TankOptics {
 
     private Vec3 world(AbstractContraptionEntity e,Vec3 local){
         Vec3 p=e.toGlobalVector(local,1);
-        return parts.get(e).yard ? VsPhysics.pointToWorld(ship,p,false):p;
+        var part=parts.get(e);
+        return part!=null && part.yard ? VsPhysics.pointToWorld(ship,p,false):p;
     }
 
     private void include(AbstractContraptionEntity e){
