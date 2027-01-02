@@ -162,10 +162,15 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         }
         if (tag.contains("convergenceMeters")) convergence = CannonConvergence.meters(tag.getInt("convergenceMeters"));
         cycle.restore(tag.getInt("cannonHeat"), tag.getInt("cannonCooling"));
-        if (tag.contains("beltVersion") && !(level instanceof ServerLevel)) {
-            if (barrel != null || cycle.heat() > 0 || tag.contains("barrelGlow"))
-                barrel().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(), tag.getLong("beltVersion"),
-                        profile.thermal() ? cycle.heat() : tag.getFloat("barrelGlow"), cycle.cooling(), tag.getByte("barrelHold"));
+        if (!(level instanceof ServerLevel)) {
+            long now = level == null ? Long.MIN_VALUE : level.getGameTime();
+            if (tag.contains("beltVersion")) {
+                if (barrel != null || cycle.heat() > 0 || tag.contains("barrelGlow"))
+                    barrel().snapshot(now, tag.getLong("beltVersion"),
+                            profile.thermal() ? cycle.heat() : tag.getFloat("barrelGlow"), cycle.cooling(), tag.getByte("barrelHold"));
+            } else if (barrel != null || cycle.heat() > 0 || cycle.cooling() > 0) {
+                barrel().syncUnversioned(now, profile.thermal() ? cycle.heat() : 0, cycle.cooling());
+            }
         } else barrel = null;
     }
 

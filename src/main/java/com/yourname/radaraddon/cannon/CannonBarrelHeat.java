@@ -73,4 +73,14 @@ final class CannonBarrelHeat {
         ramp = Math.abs(next-previous) > .05f*limit ? 4 : 1;
         tick = now;
     }
+
+    void syncUnversioned(long now, float amount, int cooling) {
+        float next = Float.isFinite(amount) ? Math.min(limit, Math.max(0, amount)) : 0;
+        previous = tick == Long.MIN_VALUE ? next : normalized(now, 0) * limit;
+        value = next;
+        lock = Math.min(gun.cooldown, Math.max(0, cooling));
+        hold = 0;
+        ramp = Math.abs(next - previous) > .05f * limit ? 4 : 1;
+        tick = now;
+    }
 }
