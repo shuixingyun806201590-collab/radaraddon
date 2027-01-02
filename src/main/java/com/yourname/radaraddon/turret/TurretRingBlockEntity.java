@@ -1883,7 +1883,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (worldCenter == null) {
 			worldCenter = pivotCentre();
 		}
-		List<AABB> savedGlue = List.copyOf(glue);
+		// Stowed glue is relative to the outer ring. Lift snapshots use its pivot one cell above.
+		List<AABB> savedGlue = glue.stream().map(box -> box.move(0, -1, 0)).toList();
+		ListTag savedGroups = PitchGroup.save(groups, false);
 		putBack(sl, true, null);
 		BlockPos pivot = TurretAssembler.pivot(worldPosition);
 		if(active)return null;
@@ -1892,8 +1894,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			rotorMaster = pivot;
 		}
 		var lifted = TurretSoftLift.liftFromWorld(sl, rotorMaster, size, fac,
-				worldCenter.add(0, .35, 0), currentYaw, savedGlue);
+				worldCenter.add(0, .35, 0), currentYaw, savedGlue, savedGroups);
 		if (lifted != null) {
+			groups = List.of();
+			setChanged();
+			sendData();
 			var tag = TurretSoftLift.marker(lifted);
 			tag.putLong("DetachedRingPos", worldPosition.asLong());
 			tag.putLong("DetachedRingShipId", com.yourname.radaraddon.vs2.VsPhysics.shipId(ship));
@@ -1908,7 +1913,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (active || stowing || softSize != ringSize() || softPart == null || !softPart.isAlive()) {
 			return false;
 		}
-		BlockPos placedRotor = TurretSoftLift.placeOntoRing(sl, softPart, worldPosition, ringSize(), ringFacing(), softFacing);
+		BlockPos placedRotor = TurretSoftLift.placeOntoRing(sl, softPart, worldPosition, ringSize(), ringFacing(), softFacing, savedGlue);
 		if (placedRotor == null) {
 			return false;
 		}

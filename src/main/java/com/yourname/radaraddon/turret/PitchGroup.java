@@ -106,6 +106,14 @@ public final class PitchGroup {
     }
 
     public static List<PitchGroup> read(CompoundTag tag,Rotation rotation){
+        return read(tag, rotation, null);
+    }
+
+    static List<PitchGroup> read(CompoundTag tag, TurretTransfer frame) {
+        return read(tag, frame.rotation, frame);
+    }
+
+    private static List<PitchGroup> read(CompoundTag tag, Rotation rotation, TurretTransfer frame) {
         ListTag list=tag.getList("PitchGroups",10);
         List<PitchGroup> result=new ArrayList<>();
         Set<BlockPos> used=new HashSet<>();
@@ -114,10 +122,11 @@ public final class PitchGroup {
             long[] raw=n.getLongArray("Cells");
             if(raw.length>CELLS || raw.length==0)continue;
             Set<BlockPos> cells=new HashSet<>();
-            for(long p:raw)cells.add(BlockPos.of(p).rotate(rotation));
+            for(long p:raw)cells.add(frame == null ? BlockPos.of(p).rotate(rotation) : frame.cell(BlockPos.of(p)));
             if(!Collections.disjoint(used,cells))continue;
+            BlockPos axis=BlockPos.of(n.getLong("Axis"));
             PitchGroup g=new PitchGroup(n.getString("Name"),n.getBoolean("Lower"),cells,
-                Vec3.atLowerCornerOf(BlockPos.of(n.getLong("Axis")).rotate(rotation)).scale(.5),
+                frame == null ? Vec3.atLowerCornerOf(axis.rotate(rotation)).scale(.5) : frame.pivot(Vec3.atLowerCornerOf(axis).scale(.5)),
                 n.getFloat("Min"),n.getFloat("Max"),rotation.rotate(Direction.from2DDataValue(n.getInt("Face"))));
             if(n.hasUUID("Child"))g.partId=n.getUUID("Child");
             g.angle=g.prevAngle=n.getFloat("Angle");

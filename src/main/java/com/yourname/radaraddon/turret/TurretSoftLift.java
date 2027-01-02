@@ -94,8 +94,18 @@ public final class TurretSoftLift {
 	@Nullable
 	public static CranePartEntity liftFromWorld(ServerLevel sl, BlockPos rotorPos, int size, Direction facing,
 			@Nullable Vec3 spawnCenter, double initialYaw, List<AABB> extraGlue) {
+		var groups = sl.getBlockEntity(rotorPos) instanceof TurretRotorBlockEntity rotor
+				? PitchGroup.save(rotor.groups, false) : new ListTag();
+		return liftFromWorld(sl, rotorPos, size, facing, spawnCenter, initialYaw, extraGlue, groups);
+	}
+
+	@Nullable
+	static CranePartEntity liftFromWorld(ServerLevel sl, BlockPos rotorPos, int size, Direction facing,
+			@Nullable Vec3 spawnCenter, double initialYaw, List<AABB> extraGlue, ListTag groups) {
 		List<BlockPos> rotorFp = TurretRingSpec.footprint(rotorPos, size, facing);
-		TurretSearchContraption search = new TurretSearchContraption(rotorPos, rotorFp, true);
+		boolean hasRotor = sl.getBlockState(rotorPos).getBlock() instanceof TurretRotorBlock;
+		TurretSearchContraption search = hasRotor ? new TurretSearchContraption(rotorPos, rotorFp, true)
+				: new TurretSearchContraption(rotorPos.below(), TurretRingSpec.footprint(rotorPos.below(), size, facing));
 		try {
 			if (!search.search(sl)) {
 				return null;
@@ -105,8 +115,8 @@ public final class TurretSoftLift {
 		}
 		Set<BlockPos> all = new HashSet<>(search.worldPositions());
 		all.addAll(search.cannonCells());
-		all.addAll(rotorFp);
-		if (all.size() <= 1) {
+		if (hasRotor) all.addAll(rotorFp);
+		if (all.isEmpty() || hasRotor && all.size() <= 1) {
 			return null;
 		}
 
@@ -123,7 +133,8 @@ public final class TurretSoftLift {
 		for (SuperGlueEntity g : srcGlue) {
 			glueBoxes.add(g.getBoundingBox().move(-rotorPos.getX(), -rotorPos.getY(), -rotorPos.getZ()));
 		}
-		if (glueBoxes.isEmpty() && extraGlue != null) {
+		if (extraGlue != null && !extraGlue.isEmpty()) {
+			glueBoxes.clear();
 			glueBoxes.addAll(extraGlue);
 		}
 
@@ -141,7 +152,7 @@ public final class TurretSoftLift {
 			return null;
 		}
 		contraption.removeBlocksFromWorld(sl, BlockPos.ZERO);
-		TurretRotorBlock.clearCompanions(sl, rotorPos, size, facing);
+		if (hasRotor) TurretRotorBlock.clearCompanions(sl, rotorPos, size, facing);
 		for (SuperGlueEntity g : srcGlue) {
 			g.discard();
 		}
@@ -183,6 +194,7 @@ public final class TurretSoftLift {
 			gList.add(c);
 		}
 		tag.put("Glue", gList);
+		tag.put("PitchGroups", groups);
 		part.getPersistentData().put(NBT, tag);
 
 		sl.addFreshEntity(part);
@@ -308,7 +320,12 @@ public final class TurretSoftLift {
 			rb.spawnCompanions(sl, base, atBase);
 		}
 		if (placed > 0) {
-			sl.addFreshEntity(new SuperGlueEntity(sl, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1)));
+			if (sl.getBlockEntity(base) instanceof TurretRotorBlockEntity rotor && t.contains("PitchGroups", Tag.TAG_LIST)) {
+				rotor.groups = PitchGroup.read(t, Rotation.NONE);
+				rotor.setChanged();
+			}
+			restoreGlue(sl, base, readGlue(t), new TurretTransfer(size, origFacing, origFacing),
+					new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1));
 		}
 		part.setSoftLift(false);
 		var lift = marker(part);
@@ -326,46 +343,21 @@ public final class TurretSoftLift {
 	/** Place a soft-physics turret's blocks cleanly onto {@code ring.above()} rotated to match {@code ringFacing}. */
 	@Nullable
 	public static BlockPos placeOntoRing(ServerLevel sl, CranePartEntity part, BlockPos ring, int size,
-			Direction ringFacing, Direction rotorFacing) {
+			Direction ringFacing, Direction rotorFacing, List<AABB> savedGlue) {
 		if (part.getContraption() == null) {
 			return null;
 		}
 		if (!clearFootprint(sl, ring.above(), size, ringFacing)) return null;
-		int steps = (ringFacing.get2DDataValue() - rotorFacing.get2DDataValue()) & 3;
-		Rotation rot = switch (steps) {
-			case 1 -> Rotation.CLOCKWISE_90;
-			case 2 -> Rotation.CLOCKWISE_180;
-			case 3 -> Rotation.COUNTERCLOCKWISE_90;
-			default -> Rotation.NONE;
-		};
-		double[] gc = TurretRingSpec.centerOffset(size, rotorFacing);
-		double[] tc = TurretRingSpec.centerOffset(size, ringFacing);
-		double tcx = ring.getX() + tc[0], tcz = ring.getZ() + tc[1];
-
+		var frame = new TurretTransfer(size, rotorFacing, ringFacing);
+		BlockPos base = ring.above();
+		CompoundTag snapshot = marker(part);
+		var groups = snapshot != null && snapshot.contains("PitchGroups", Tag.TAG_LIST) ? PitchGroup.read(snapshot, frame) : null;
 		Map<BlockPos, StructureBlockInfo> blocks = part.getContraption().getBlocks();
 		List<Map.Entry<BlockPos, StructureBlockInfo>> entries = new ArrayList<>();
 		List<BlockPos> targets = new ArrayList<>();
 		for (Map.Entry<BlockPos, StructureBlockInfo> en : blocks.entrySet()) {
 			if (en.getValue().state().isAir()) continue;
-			BlockPos local = en.getKey();
-			double rx = local.getX() + 0.5 - gc[0];
-			double rz = local.getZ() + 0.5 - gc[1];
-			double nx = switch (steps) {
-				case 1 -> -rz;
-				case 2 -> -rx;
-				case 3 -> rz;
-				default -> rx;
-			};
-			double nz = switch (steps) {
-				case 1 -> rx;
-				case 2 -> -rz;
-				case 3 -> -rx;
-				default -> rz;
-			};
-			int dx = (int) Math.round(tcx + nx - 0.5);
-			int dy = ring.getY() + 1 + local.getY();
-			int dz = (int) Math.round(tcz + nz - 0.5);
-			BlockPos dst = new BlockPos(dx, dy, dz);
+			BlockPos dst = base.offset(frame.cell(en.getKey()));
 			if (sl.isOutsideBuildHeight(dst) || !sl.isLoaded(dst)) {
 				return null;
 			}
@@ -385,7 +377,7 @@ public final class TurretSoftLift {
 		for (int i = 0; i < entries.size(); i++) {
 			StructureBlockInfo info = entries.get(i).getValue();
 			BlockPos dst = targets.get(i);
-			BlockState placedState = info.state().rotate(rot);
+			BlockState placedState = info.state().rotate(frame.rotation);
 			sl.setBlock(dst, placedState, 2 | 16);
 			if (info.nbt() != null) {
 				CompoundTag nbt = info.nbt().copy();
@@ -394,8 +386,9 @@ public final class TurretSoftLift {
 				nbt.putInt("z", dst.getZ());
 				BlockEntity be = sl.getBlockEntity(dst);
 				if (be != null) {
+					frame.rotateNbt(nbt);
 					be.load(nbt);
-                    if(be instanceof TurretRotorBlockEntity rotor) rotor.groups=PitchGroup.read(nbt,rot);
+					if (groups == null && be instanceof TurretRotorBlockEntity) groups = PitchGroup.read(nbt, frame);
 					be.setChanged();
 				}
 			}
@@ -409,7 +402,17 @@ public final class TurretSoftLift {
 		if (rs.getBlock() instanceof TurretRotorBlock rb) {
 			rb.spawnCompanions(sl, newRotor, rs);
 		}
-		sl.addFreshEntity(new SuperGlueEntity(sl, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1)));
+		if (groups != null) {
+			if (sl.getBlockEntity(newRotor) instanceof TurretRotorBlockEntity rotor) {
+				rotor.groups = groups;
+				rotor.setChanged();
+			}
+			if (sl.getBlockEntity(ring) instanceof TurretRingBlockEntity host) {
+				host.groups = groups;
+				host.setChanged();
+			}
+		}
+		restoreGlue(sl, base, savedGlue, frame, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1));
 		part.setSoftLift(false);
 		var lift = marker(part);
 		part.getPersistentData().remove(NBT);
@@ -584,6 +587,27 @@ public final class TurretSoftLift {
 		return false;
 	}
 
+	static List<AABB> readGlue(CompoundTag snapshot) {
+		ListTag tags = snapshot.getList("Glue", Tag.TAG_COMPOUND);
+		List<AABB> boxes = new ArrayList<>(tags.size());
+		for (int i = 0; i < tags.size(); i++) {
+			var b = tags.getCompound(i);
+			boxes.add(new AABB(b.getDouble("x0"), b.getDouble("y0"), b.getDouble("z0"),
+					b.getDouble("x1"), b.getDouble("y1"), b.getDouble("z1")));
+		}
+		return boxes;
+	}
+
+	static void restoreGlue(ServerLevel level, BlockPos base, List<AABB> boxes, TurretTransfer frame, AABB fallback) {
+		if (boxes.isEmpty()) {
+			level.addFreshEntity(new SuperGlueEntity(level, fallback));
+			return;
+		}
+		for (AABB box : boxes) {
+			level.addFreshEntity(new SuperGlueEntity(level, frame.box(box).move(base)));
+		}
+	}
+
 	private static void tryAutoDock(ServerLevel sl, CranePartEntity part, CompoundTag t, int size, Direction fac, boolean blocked) {
 		double[] off = TurretRingSpec.centerOffset(size, fac);
 		Vec3 turretCenter = new Vec3(part.getX() + off[0], part.getY() + 0.5, part.getZ() + off[1]);
@@ -610,7 +634,7 @@ public final class TurretSoftLift {
 			}
 		}
 		if (bestRing != null) {
-			if (bestRing.dockFromSoftLift(sl, part, size, fac, List.of())) {
+			if (bestRing.dockFromSoftLift(sl, part, size, fac, readGlue(t))) {
 				for (ServerPlayer sp : sl.getPlayers(pl -> pl.position().distanceToSqr(turretCenter) < 256.0)) {
 					sp.displayClientMessage(Component.literal("炮塔已自动吸附安装至 " + size + "×" + size + " 座圈"), true);
 				}

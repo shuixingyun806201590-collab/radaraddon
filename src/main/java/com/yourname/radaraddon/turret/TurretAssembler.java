@@ -193,38 +193,10 @@ public final class TurretAssembler {
 		if (srcCells.size() <= 1) {
 			return null;
 		}
-		int steps = (ringFacing.get2DDataValue() - rotorFacing.get2DDataValue()) & 3;
-		net.minecraft.world.level.block.Rotation rot = switch (steps) {
-			case 1 -> net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
-			case 2 -> net.minecraft.world.level.block.Rotation.CLOCKWISE_180;
-			case 3 -> net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90;
-			default -> net.minecraft.world.level.block.Rotation.NONE;
-		};
-		double[] gc = TurretRingSpec.centerOffset(size, rotorFacing);
-		double[] tc = TurretRingSpec.centerOffset(size, ringFacing);
-		double gcx = rotorPos.getX() + gc[0], gcz = rotorPos.getZ() + gc[1];
-		double tcx = ring.getX() + tc[0], tcz = ring.getZ() + tc[1];
-
+		var frame = new TurretTransfer(size, rotorFacing, ringFacing);
 		java.util.Map<BlockPos, BlockPos> mapping = new java.util.LinkedHashMap<>();
 		for (BlockPos src : srcCells) {
-			double rx = src.getX() + 0.5 - gcx;
-			double rz = src.getZ() + 0.5 - gcz;
-			double nx = switch (steps) {
-				case 1 -> -rz;
-				case 2 -> -rx;
-				case 3 -> rz;
-				default -> rx;
-			};
-			double nz = switch (steps) {
-				case 1 -> rx;
-				case 2 -> -rz;
-				case 3 -> -rx;
-				default -> rz;
-			};
-			int dx = (int) Math.round(tcx + nx - 0.5);
-			int dy = ring.getY() + 1 + (src.getY() - rotorPos.getY());
-			int dz = (int) Math.round(tcz + nz - 0.5);
-			BlockPos dst = new BlockPos(dx, dy, dz);
+			BlockPos dst = ring.above().offset(frame.cell(src.subtract(rotorPos)));
 			if (level.isOutsideBuildHeight(dst) || !level.isLoaded(dst)) {
 				return null;
 			}
@@ -253,7 +225,7 @@ public final class TurretAssembler {
 		List<TurretMoveCell> snaps = new ArrayList<>(mapping.size());
 		for (var en : mapping.entrySet()) {
 			BlockPos src = en.getKey(), dst = en.getValue();
-			BlockState st = level.getBlockState(src).rotate(rot);
+			BlockState st = level.getBlockState(src).rotate(frame.rotation);
 			net.minecraft.world.level.block.entity.BlockEntity be = level.getBlockEntity(src);
 			net.minecraft.nbt.CompoundTag tag = be == null ? null : be.saveWithFullMetadata();
 			if (tag != null) {
@@ -264,6 +236,8 @@ public final class TurretAssembler {
 			snaps.add(new TurretMoveCell(src, dst, st, tag));
 		}
 
+		var prefabGlue = srcGlue.stream().map(g -> g.getBoundingBox().move(
+				-rotorPos.getX(), -rotorPos.getY(), -rotorPos.getZ())).toList();
 		for (SuperGlueEntity g : srcGlue) {
 			g.discard();
 		}
@@ -278,8 +252,9 @@ public final class TurretAssembler {
 			if (sn.nbt() != null) {
 				net.minecraft.world.level.block.entity.BlockEntity newBe = level.getBlockEntity(sn.dst());
 				if (newBe != null) {
+					frame.rotateNbt(sn.nbt());
 					newBe.load(sn.nbt());
-                    if(newBe instanceof TurretRotorBlockEntity rotor) rotor.groups=PitchGroup.read(sn.nbt(),rot);
+                    if(newBe instanceof TurretRotorBlockEntity rotor) rotor.groups=PitchGroup.read(sn.nbt(),frame);
 					newBe.setChanged();
 				}
 			}
@@ -291,7 +266,8 @@ public final class TurretAssembler {
 			minX = Math.min(minX, d.getX()); minY = Math.min(minY, d.getY()); minZ = Math.min(minZ, d.getZ());
 			maxX = Math.max(maxX, d.getX()); maxY = Math.max(maxY, d.getY()); maxZ = Math.max(maxZ, d.getZ());
 		}
-		level.addFreshEntity(new SuperGlueEntity(level, new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1)));
+		TurretSoftLift.restoreGlue(level, ring.above(), prefabGlue, frame,
+				new AABB(minX, minY, minZ, maxX + 1, maxY + 1, maxZ + 1));
 
 		BlockPos newRotor = mapping.getOrDefault(rotorPos, ring.above());
 		BlockState newRotorState = level.getBlockState(newRotor);
