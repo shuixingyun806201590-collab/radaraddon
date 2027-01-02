@@ -5,7 +5,10 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.ContraptionType;
 import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import rbasamoyai.createbigcannons.cannons.ICannonBlockEntity;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Queue;
@@ -29,7 +32,7 @@ public class TurretSearchContraption extends Contraption {
 	private final BlockPos base;
 	private final Set<BlockPos> anchors;
 	private final boolean includeAnchor;
-	private final List<BlockPos> weaponCells = new ArrayList<>();
+	private final Set<BlockPos> weaponCells = new LinkedHashSet<>();
 
 	public TurretSearchContraption(BlockPos base) {
 		this(base, List.of(base), false);
@@ -61,12 +64,34 @@ public class TurretSearchContraption extends Contraption {
 		if (!searchMovedStructure(level, anchor, null) || blocks.isEmpty() && weaponCells.isEmpty()) {
 			return false;
 		}
+		// The general movement search may skip glued cannon blocks before moveBlock sees them.
+		// Start only at captured supports and follow explicit glue or reciprocal bore connections.
+		Queue<BlockPos> pending = new ArrayDeque<>(worldPositions());
+		pending.addAll(weaponCells);
+		int limit = com.simibubi.create.infrastructure.config.AllConfigs.server().kinetics.maxBlocksMoved.get();
+		while (!pending.isEmpty()) {
+			BlockPos p = pending.remove();
+			for (Direction d : Direction.values()) {
+				BlockPos next = p.relative(d);
+				if (anchors.contains(next) || weaponCells.contains(next) || !level.isLoaded(next)) continue;
+				if (!TurretRingWeaponCheck.isCbcOrModWeaponBlock(level.getBlockState(next))) continue;
+				if (!connected(level, p, d, next) && !SuperGlueEntity.isGlued(level, p, d, null)) continue;
+				if (blocks.size() + weaponCells.size() >= limit) throw AssemblyException.structureTooLarge();
+				weaponCells.add(next);
+				pending.add(next);
+			}
+		}
 		if (includeAnchor) {
 			BlockState state = level.getBlockState(base);
 			BlockEntity be = level.getBlockEntity(base);
 			blocks.put(BlockPos.ZERO, new StructureBlockInfo(BlockPos.ZERO, state, be == null ? null : be.saveWithFullMetadata()));
 		}
 		return true;
+	}
+
+	private static boolean connected(Level level, BlockPos pos, Direction d, BlockPos next) {
+		return level.getBlockEntity(pos) instanceof ICannonBlockEntity<?> a && a.cannonBehavior().isConnectedTo(d)
+				&& level.getBlockEntity(next) instanceof ICannonBlockEntity<?> b && b.cannonBehavior().isConnectedTo(d.getOpposite());
 	}
 
 	@Override
@@ -115,7 +140,7 @@ public class TurretSearchContraption extends Contraption {
 						continue;
 					}
 					if (SuperGlueEntity.isGlued(world, pos, d, null)
-							|| TurretRingWeaponCheck.isCbcCannonBlock(state) && TurretRingWeaponCheck.isCbcCannonBlock(world.getBlockState(next))) {
+							|| connected(world, pos, d, next)) {
 						frontier.add(next);
 					}
 				}
