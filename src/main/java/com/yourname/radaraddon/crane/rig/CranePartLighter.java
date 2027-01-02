@@ -20,22 +20,43 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 	/** What Create's growBoundsForEdgeData grows the box by before the volume reads light (Create 0.5.1: grow(2)). */
 	static final int EDGE = 2;
 
-	/**
-	 * SH-1 (user 11-18: the walker's legs dark in patches while it turned): the part is on a VS ship, whose shader lookup
-	 * of the volume is right only while the ship is not turned - its volume is kept one light all through
-	 * (FlwLightVolumeFlat) after every fill: here, each move, each light update.
-	 */
-	private final boolean flat;
+    private final boolean shipSpace;
+    private long sampledAt = Long.MIN_VALUE;
+    private int lastLight = -1;
+    private BlockPos lastSample;
 
-	public CranePartLighter(CranePartContraption contraption) {
-		super(contraption);
-		flat = onShip(contraption);
-		if (flat) {
-			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
-		}
-	}
+    public CranePartLighter(CranePartContraption contraption) {
+        super(contraption);
+        shipSpace = onShip(contraption);
+        if (shipSpace) sampleWorld(true);
+    }
 
-	/** The part's pivot cell in a VS shipyard chunk (false without VS). */
+    private void sampleWorld(boolean overwritten) {
+        var entity = contraption.entity;
+        if (entity == null || entity.isRemoved()) return;
+        var level = entity.level();
+        Vec3 center = entity.getAnchorVec().add(.5, .5, .5);
+        var ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, BlockPos.containing(center));
+        Vec3 point = ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, center, true);
+        long now = level.getGameTime();
+        if (point != null) {
+            BlockPos at = BlockPos.containing(point).above();
+            if (!overwritten && at.equals(lastSample) && now - sampledAt < 5) return;
+            if (level.hasChunkAt(at)) {
+                lastSample = at;
+                sampledAt = now;
+                int block = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at);
+                int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at);
+                int light = block | (sky << 4);
+                if (!overwritten && light == lastLight) return;
+                lastLight = light;
+            }
+        }
+        // Raw sky light is shaded once by the world's light map, including night and rain.
+        if (lastLight < 0) lastLight = level.dimensionType().hasSkyLight() ? 0xf0 : 0;
+        com.yourname.radaraddon.client.FlwLightVolumeFlat.fill(lightVolume, lastLight & 15, lastLight >>> 4);
+    }
+
 	private static boolean onShip(CranePartContraption contraption) {
 		AbstractContraptionEntity e = contraption.entity;
 		net.minecraft.world.level.Level lv = e == null ? null : e.level();
@@ -50,17 +71,13 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 	@Override
 	public void onLightUpdate(net.minecraft.world.level.LightLayer type, com.jozufozu.flywheel.util.box.ImmutableBox changed) {
 		super.onLightUpdate(type, changed);
-		if (flat) {
-			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
-		}
+		if (shipSpace) sampleWorld(true);
 	}
 
 	@Override
 	public void onLightPacket(int chunkX, int chunkZ) {
 		super.onLightPacket(chunkX, chunkZ);
-		if (flat) {
-			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
-		}
+		if (shipSpace) sampleWorld(true);
 	}
 
 	/** Called from ContraptionLighter's constructor too: uses only the contraption and its entity. */
@@ -104,6 +121,7 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 	public boolean tickLightListener() {
 		GridAlignedBB next = getContraptionBounds();
 		if (next == null || bounds.sameAs(next, 2)) {
+            if (shipSpace) sampleWorld(false);
 			return false;
 		}
 		bounds.assign(next);
@@ -115,9 +133,7 @@ public final class CranePartLighter extends NonStationaryLighter<CranePartContra
 		} finally {
 			com.yourname.radaraddon.client.FlwLightVolumeMove.unbind(lightVolume, was);
 		}
-		if (flat) {
-			com.yourname.radaraddon.client.FlwLightVolumeFlat.flatten(lightVolume);
-		}
+		if (shipSpace) sampleWorld(true);
 		return true;
 	}
 }

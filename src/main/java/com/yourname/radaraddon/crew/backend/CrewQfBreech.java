@@ -105,12 +105,19 @@ public final class CrewQfBreech {
 
     /** The spent cartridge out of the chamber (as CBC's opening hands it out); empty if the chamber holds none. */
     public static ItemStack ejectSpent(Breech b) {
+        return ejectSpent(b,false);
+    }
+
+    public static ItemStack ejectSpent(Breech b,boolean simulate) {
+        if (b==null) return ItemStack.EMPTY;
         BigCannonBehavior cb = behavior(b, b.chamber());
         StructureBlockInfo info = cb == null ? null : cb.block();
         if (info == null || !(info.state().getBlock() instanceof BigCartridgeBlock cart) || BigCartridgeBlock.getPowerFromData(info) > 0.0F) {
             return ItemStack.EMPTY;
         }
         ItemStack out = cart.getExtractedItem(info);
+        if (out==null || out.isEmpty())return ItemStack.EMPTY;
+        if (simulate)return out.copy();
         cb.removeBlock();
         sync(b, b.chamber());
         return out == null ? ItemStack.EMPTY : out;

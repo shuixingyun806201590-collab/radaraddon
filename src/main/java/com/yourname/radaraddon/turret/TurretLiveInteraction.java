@@ -42,7 +42,7 @@ public final class TurretLiveInteraction extends MovingInteractionBehaviour {
 			return true;
 		}
 		BlockState state = level.getBlockState(real);
-		if (!state.is(TurretRegistry.LIVE)) {
+		if (!TurretRegistry.isLiveBlock(state)) {
 			return false;
 		}
 		BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(real), Direction.UP, real, false);

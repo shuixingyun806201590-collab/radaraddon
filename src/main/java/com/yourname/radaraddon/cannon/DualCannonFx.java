@@ -46,7 +46,7 @@ public final class DualCannonFx {
         }
         if (face == null) face = dir.scale(-1);
         var gun = gl ? AircraftCannonProfile.SINGLE_30 : AircraftCannonProfile.HMG_127;
-        var ammo = gl ? CannonAmmo.HEI : CannonAmmo.API;
+        var ammo = gl ? CannonAmmo.HEI : CannonAmmo.APDS;
         var kind = material == HitSfxMaterial.STEEL ? HitSfxKind.NONPEN : HitSfxKind.SURFACE;
         new CannonHitPacket(level.dimension().location(), id | Integer.MIN_VALUE, gun, ammo, ship, point, kind,
                 material == null ? HitSfxMaterial.EARTH : material, dir, face, CannonImpact.burst(ammo, false, false),

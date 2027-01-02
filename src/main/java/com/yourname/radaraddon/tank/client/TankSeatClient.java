@@ -50,7 +50,7 @@ public final class TankSeatClient {
     private static int roofOffset; // 0 = center, -1 = left, 1 = right
     private static int primaryIdx, secondaryIdx,primaryMask=1,secondaryMask=1;
     private static long station,switched;
-    private static Vec3 oldOptic;
+    private static Vec3 oldOptic,oldPivot;
     private static com.yourname.radaraddon.client.eo.FlightPhotoPick lock;
     private static int lost;
     static Vec3 impact;
@@ -61,6 +61,7 @@ public final class TankSeatClient {
     public static void layout(com.yourname.radaraddon.tank.TankBlueprintPacket p){
         if(state!=null && state.token()==p.token() && station!=p.station()){
             oldOptic=optic();
+            oldPivot=chasePivot();
             switched=System.nanoTime();
         }
         station=p.station();
@@ -69,6 +70,12 @@ public final class TankSeatClient {
         primaryMask=secondaryMask=1;
         primaryIdx=secondaryIdx=0;
         com.yourname.radaraddon.client.screen.TankWeaponBlueprintCache.layout(p.groups());
+    }
+    public static Vec3 chasePivot(){
+        Vec3 at=state.chasePivot();
+        double t=(System.nanoTime()-switched)/300000000.0;
+        if(oldPivot==null || t>=1){oldPivot=null;return at;}
+        return oldPivot.lerp(at,t*t*(3-2*t));
     }
     public static Vec3 optic(){
         Vec3 at=state.optic();
@@ -195,7 +202,7 @@ public final class TankSeatClient {
         setCursorUnlocked(mc, false);
         if (before != null) mc.options.setCameraType(before);
         state = pending = null;
-        oldOptic=impact=null;
+        oldPivot=oldOptic=impact=null;
         station=0;lock=null;
         com.yourname.radaraddon.client.eo.FlightPhotoRecognition.clear();
         com.yourname.radaraddon.client.screen.TankWeaponBlueprintCache.clear();

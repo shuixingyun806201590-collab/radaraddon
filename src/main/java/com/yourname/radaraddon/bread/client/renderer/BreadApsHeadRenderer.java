@@ -45,9 +45,7 @@ public class BreadApsHeadRenderer implements BlockEntityRenderer<BreadApsBlockEn
 		int lit = turn == null ? light : LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(TurretFrames.point(be.getLevel(), pos, Vec3.atCenterOf(pos), partialTick)));
 		pose.pushPose();
 		if (turn != null) {
-			pose.translate(turn[0], turn[1], turn[2]);
-			pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
-			pose.translate(-turn[0], -turn[1], -turn[2]);
+			com.yourname.radaraddon.tank.client.GroupPose.apply(pose, turn);
 		}
 		if (launcher) {
 			pose.translate(0.5, 0.0, 0.5);

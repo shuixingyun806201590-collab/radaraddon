@@ -144,27 +144,27 @@ public final class TankHud {
 
     /** Sleek 1px thin circle crosshairs for 3rd-person & Commander Roof View (replaces thick circle & chunky '+'). */
     private void reticles() {
-        int[] ring = AIM.independent() ? project(mc.gameRenderer.getMainCamera().getPosition().add(desired.scale(1200)))
-                : new int[]{x, y, 1};
+        int[] ring = project(mc.gameRenderer.getMainCamera().getPosition().add(desired.scale(1200)));
         int rx = ring[0], ry = ring[1];
         if (!AIM.scoped() || AIM.independent()) {
             if (ring[2] == 0) {
                 center("○", rx, ry - 4, 0xccffffff);
             } else {
-                circle(rx, ry, 9, 0xd8f4fbf9);
+                circle(rx, ry, 12, 0xedffffff);
                 box(rx, ry, 1, 1, 0xe0ffffff);
             }
         }
         if (hasAnyMainWeapon() && p.bore().lengthSqr() > .9) {
             Vec3 muzzle = p.muzzle().add(TankSeatClient.renderOffset(mc.getFrameTime()));
             int[] point = project(muzzle.add(p.bore().scale(p.range() > 0 ? p.range() : 1200)));
-            int bx = point[0], by = point[1], ink = p.damaged() ? RED : GREEN;
+            int bx = Math.max(7,Math.min(w-7,point[0])), by=Math.max(7,Math.min(h-7,point[1]));
+            int ink = p.damaged() ? RED : point[2]!=0 && Math.hypot(rx-bx,ry-by)<=6 ? GREEN : AMBER;
             if (point[2] != 0) {
                 circle(bx, by, 5, 0x88040c0a);
                 circle(bx, by, 4, ink);
                 box(bx, by, 1, 1, ink);
             } else if (!AIM.panoramic()) {
-                center("◦", bx, by - 4, ink);
+                circle(bx,by,4,ink);
             }
         }
         if (!AIM.scoped()) {
@@ -401,6 +401,7 @@ public final class TankHud {
     }
 
     private String loadState() {
+        if (p.coolingPercent()>0) return "过热冷却 "+(100-p.coolingPercent())+"%";
         if (p.damaged()) return "OFF";
         if ("EMPTY".equals(p.loadedShell())) return "EMPTY";
         if (p.horizontalCannon()) return "LINK";

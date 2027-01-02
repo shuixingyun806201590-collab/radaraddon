@@ -13,10 +13,49 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 final class TankMountControl {
     private final GroundMountServo servo=new GroundMountServo();
     private final BlockEntity block;
+    private final java.util.List<TankMountControl> followers;
+    private boolean pressed;
+    TankMountControl(BlockEntity block,TankMountBank bank){
+        this.block=block;
+        followers=bank==null?java.util.List.of():bank.mounts().stream().filter(b->b!=block).map(TankMountControl::new).toList();
+    }
+    boolean matches(BlockEntity be,TankMountBank bank){
+        return be==block && (bank==null?followers.isEmpty():bank.mounts().size()==followers.size()+1
+            && followers.stream().allMatch(f->bank.mounts().contains(f.block)));
+    }
+    void release(ServerLevel level,java.util.UUID owner){
+        idle();
+        for(var f:followers)com.yourname.radaraddon.cannon.CannonScopeOccupancy.release(level,f.block.getBlockPos(),owner);
+    }
+    void drive(net.minecraft.server.level.ServerPlayer player,double yaw,double elevation,boolean fire){
+        var level=player.serverLevel();
+        if(!command(level,yaw,elevation)){idle();return;}
+        for(var f:followers)if(!f.command(level,yaw,elevation)){idle();return;}
+        trigger(player,fire);
+        for(var f:followers)f.trigger(player,fire);
+    }
+    private void trigger(net.minecraft.server.level.ServerPlayer player,boolean fire){
+        var gun=CannonScopeAim.contraptionOf(block);
+        if(gun!=null && gun.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption ac){
+            if(!fire || player==null){
+                if(pressed)ac.releaseTrigger((ServerLevel)block.getLevel(),gun,gun.getController());
+                pressed=false;
+            }else if(!pressed || !ac.triggerPowered())
+                pressed=ScopeTaovBridge.tryFire(player,player.serverLevel(),block.getBlockPos());
+        }else if(fire) ScopeTaovBridge.tryFire(player,player.serverLevel(),block.getBlockPos());
+    }
+    int cooling(){
+        var gun=CannonScopeAim.contraptionOf(block);
+        int value=gun!=null && gun.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption ac?ac.coolingPercent():0;
+        for(var f:followers)value=Math.max(value,f.cooling());
+        return value;
+    }
 
-    TankMountControl(BlockEntity block){this.block=block;}
+    TankMountControl(BlockEntity block){this(block,null);}
 
     void idle(){
+        for(var f:followers)f.idle();
+        if(pressed)trigger(null,false);
         if(block.isRemoved())return;
         if(block instanceof OrdinanceTelBlockEntity tel){
             tel.taov$setYaw(tel.taov$getYaw());

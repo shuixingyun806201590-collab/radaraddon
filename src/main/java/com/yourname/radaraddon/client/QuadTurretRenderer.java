@@ -70,6 +70,8 @@ public final class QuadTurretRenderer implements BlockEntityRenderer<DualTurretE
             catch (RuntimeException ex) { RadarAddonMod.LOGGER.warn("Unable to bake {}", ID, ex); }
         }
         pose.pushPose();
+        var turn=com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(),be.getBlockPos(),partial);
+        if(turn!=null)com.yourname.radaraddon.tank.client.GroupPose.apply(pose,turn);
         try {
             pose.translate(.5, 0, .5);
             pose.mulPose(Axis.YP.rotationDegrees(-be.heading()));

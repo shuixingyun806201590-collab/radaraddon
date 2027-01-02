@@ -100,7 +100,7 @@ public final class TurretFrames {
         PitchGroup group = ring.groupAt(pos);
         if (group != null) {
             Vec3 origin = Vec3.atCenterOf(ring.getBlockPos().above());
-            built = origin.add(group.turn(built.subtract(origin)));
+            built = origin.add(group.turn(built.subtract(origin),partialTicks));
         }
 		double dy = ring.dockVerticalOffset();
 		double[] v = CraneRigMath.rotate(TurretRingBlockEntity.rotation(ring.yaw(partialTicks)), built.x - c.x, built.y - c.y, built.z - c.z);
@@ -110,7 +110,7 @@ public final class TurretFrames {
     private static double[] orientation(TurretRingBlockEntity ring, BlockPos pos, float partial) {
         var group = ring.groupAt(pos);
         double[] parent = TurretRingBlockEntity.rotation(ring.yaw(partial));
-        return group == null ? parent : CraneRigMath.mul(parent, group.rotation());
+        return group == null ? parent : CraneRigMath.mul(parent, group.rotation(partial));
     }
 
 	/** A direction as built → as the turret carries it now (same coordinates). Unchanged when not live. */
@@ -145,6 +145,17 @@ public final class TurretFrames {
 			return null;
 		}
 		Vec3 c = ring.pivotCentre();
-		return new double[] {c.x - pos.getX(), c.y - pos.getY(), c.z - pos.getZ(), ring.yaw(partialTicks), ring.dockVerticalOffset()};
+		PitchGroup group = ring.groupAt(pos);
+		double[] turn = {c.x - pos.getX(), c.y - pos.getY(), c.z - pos.getZ(), ring.yaw(partialTicks), ring.dockVerticalOffset(), 0, 0, 0, 0, 0, 0};
+		if (group != null) {
+			Vec3 pivot = Vec3.atCenterOf(ring.getBlockPos().above().subtract(pos)).add(group.pivot);
+			turn[5] = pivot.x;
+			turn[6] = pivot.y;
+			turn[7] = pivot.z;
+			turn[8] = group.angle(partialTicks);
+			turn[9] = -group.facing.getStepZ();
+			turn[10] = group.facing.getStepX();
+		}
+		return turn;
 	}
 }

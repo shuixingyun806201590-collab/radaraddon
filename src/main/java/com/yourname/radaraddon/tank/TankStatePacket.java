@@ -14,7 +14,7 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         float progress, float reloadSeconds, float heat, float range, float lead, int laseSeq,
         boolean damaged, boolean limited, boolean hasPanorama, boolean hasSecondary, boolean horizontalCannon, int racks, int wheels,
         List<TankWeaponEntry> primaryWeapons, List<TankWeaponEntry> secondaryWeapons,
-        int primaryIdx, int secondaryIdx, String loadedShell) {
+        int primaryIdx, int secondaryIdx, String loadedShell,Vec3 chasePivot,float chaseRadius,int coolingPercent) {
     public TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec3 optic, Vec3 panorama,
             Vec3 muzzle, Vec3 bore, float hullYaw, float turretYaw, float turretDps, float speed, float throttle,
             int gear, int leftTracks, int rightTracks, int caliber, int chamber, int selected, int remaining,
@@ -23,12 +23,12 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         this(token, entityId, ship, seat, optic, panorama, muzzle, bore, hullYaw, turretYaw, turretDps, speed, throttle,
                 gear, leftTracks, rightTracks, caliber, chamber, selected, remaining, progress, reloadSeconds, heat,
                 range, lead, laseSeq, damaged, limited, hasPanorama, hasSecondary, horizontalCannon, racks, wheels,
-                List.of(), List.of(), 0, 0, "");
+                List.of(), List.of(), 0, 0, "",seat,0,0);
     }
     static TankStatePacket closed(int id) {
         return new TankStatePacket(0,id,0,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,Vec3.ZERO,
                 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,false,false,false,false,false,0,0,
-                List.of(),List.of(),0,0,"");
+                List.of(),List.of(),0,0,"",Vec3.ZERO,0,0);
     }
     private static void vector(FriendlyByteBuf b,Vec3 v) {
         b.writeFloat((float)v.x).writeFloat((float)v.y).writeFloat((float)v.z);
@@ -73,6 +73,7 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         b.writeByte(p.primaryIdx & 0xFF);
         b.writeByte(p.secondaryIdx & 0xFF);
         b.writeUtf(p.loadedShell == null ? "" : p.loadedShell, 32);
+        vector(b,p.chasePivot.subtract(p.seat));b.writeFloat(p.chaseRadius).writeByte(p.coolingPercent);
     }
     public static TankStatePacket decode(FriendlyByteBuf b) {
         int token=b.readInt(), id=b.readVarInt();
@@ -93,7 +94,7 @@ public record TankStatePacket(int token, int entityId, long ship, Vec3 seat, Vec
         String shell=b.readUtf(32);
         return new TankStatePacket(token,id,ship,seat,optic,panorama,muzzle,bore,hull,turret,rate,speed,throttle,
                 gear,left,right,caliber,ammo>>4,ammo&15,rem,prog,relSec,heat,range,lead,lase,(flags&1)!=0,(flags&2)!=0,
-                (flags&4)!=0,(flags&8)!=0,(flags&16)!=0,racks,wheels,prim,sec,pIdx,sIdx,shell);
+                (flags&4)!=0,(flags&8)!=0,(flags&16)!=0,racks,wheels,prim,sec,pIdx,sIdx,shell,seat.add(vector(b)),b.readFloat(),b.readUnsignedByte());
     }
     public static void handle(TankStatePacket p,Supplier<NetworkEvent.Context> context) {
         var ctx=context.get();

@@ -311,7 +311,7 @@ public class CranePartEntity extends AbstractContraptionEntity {
             return level().isClientSide ? limb.posedPart(this) : limb.listsPart(getUUID());
         if (host instanceof CraneBaseBlockEntity crane) return crane.assembled() && crane.rowOf(getUUID())>=0;
         return host instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring
-                && ring.active() && ring.part()==this;
+                && ring.active() && (ring.part()==this || ring.groups().stream().anyMatch(g->g.child()==this));
     }
 
     void checkOwner(net.minecraft.server.level.ServerLevel level) {
@@ -352,6 +352,21 @@ public class CranePartEntity extends AbstractContraptionEntity {
 
     private void discardOrphan() {
         if (owner!=null && CraneRigProbeLog.on()) CraneRigProbeLog.orphan(owner,getId());
+        // A detached shield returns to its original socket, never to its current tilted pose.
+        if(owner!=null && getPersistentData().getBoolean("RingPitchChild") && getContraption()!=null
+                && level() instanceof net.minecraft.server.level.ServerLevel sl){
+            BlockPos base=owner.above();
+            if(sl.getBlockEntity(owner) instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring && ring.active())return;
+            for(var pos:getContraption().getBlocks().keySet())if(!sl.hasChunkAt(base.offset(pos)))return;
+            getContraption().getBlocks().entrySet().removeIf(entry->entry.getValue().state().isAir()
+                    || !sl.getBlockState(base.offset(entry.getKey())).isAir());
+            if(!getContraption().getBlocks().isEmpty()){
+                snapPose(Vec3.atLowerCornerOf(base),CraneRigMath.IDENTITY);
+                setOwner(null);
+                disassemble();
+                return;
+            }
+        }
         // Never materialize a missing owner's blocks at an airborne or stale pose.
         discard();
     }
@@ -448,6 +463,10 @@ public class CranePartEntity extends AbstractContraptionEntity {
 		if (wreck() && com.yourname.radaraddon.turret.TurretWrecks.wrenchOnWreck(this, player, hand)) {
 			return true;
 		}
+		if (level().isClientSide() && !wreck() && com.yourname.radaraddon.crane.CraneRopeHolding.holds(player.getUUID())
+                && (softLift() || owner != null && level().hasChunkAt(owner)
+                && level().getBlockEntity(owner) instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring
+                && ring.active())) return true;
 		if (player instanceof net.minecraft.server.level.ServerPlayer sp
 				&& com.yourname.radaraddon.crane.CraneRopeOps.tryAttachTurret(sp, this, localPos)) {
 			return true;

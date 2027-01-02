@@ -38,10 +38,7 @@ public class RcwsStationRenderer implements BlockEntityRenderer<RcwsStationBlock
         double[] turn = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(be) == null
                 ? com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(), be.getBlockPos(), partial) : null;
         if (turn != null) {
-            pose.translate(turn[0], turn[1]+turn[4], turn[2]);
-            pose.mulPose(Axis.YP.rotationDegrees((float) -turn[3]));
-            pose.translate(-turn[0], -turn[1], -turn[2]);
-            com.yourname.radaraddon.tank.client.GroupPose.apply(pose, be);
+            com.yourname.radaraddon.tank.client.GroupPose.apply(pose, turn);
         }
         if (model == null) {
             var blocks = Minecraft.getInstance().getBlockRenderer();

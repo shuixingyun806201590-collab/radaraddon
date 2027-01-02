@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- cannon1230 · Codex · [坦克一期与座圈](docs/ai/tasks/2027-01-02-dual.md) 海猴 integrate-cannon-1230@fbc80281303b 编组与双入口炮镜已推登记并通知 optics，flow 已归档。658 项通过，实测后已备份覆盖客户端 CFFCCF02，363/363，tank 5 专服由用户同步。
+- cannon1230 · Codex · [坦克一期与座圈](docs/ai/tasks/2027-01-02-dual.md) 海猴 integrate-cannon-1230@fbc80281303b 已装 CFFCCF02。联修并联炮座、座圈机械臂、光照与俯仰子体，tank 6。轮组只动授权的三档履带顶速与差速保底。
 - 海猴 · Codex / integrate-cannon-1230 · [双联与四联塔](docs/ai/tasks/2027-01-02-dual.md) a896b3d49824，rcws 6，包 32B02BCC 仅交付待双端实测。
 - [渲染、节点与供弹](docs/ai/tasks/2027-01-01-render-perf.md) ab5e718154a6 包70206146、[履带垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 待实测。
 - [战损、手动伞、创造页、电台与路桥合入记录](docs/ai/tasks/2027-01-02-dual.md) 专服由用户同步，复连实测待验。

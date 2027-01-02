@@ -134,7 +134,8 @@ public final class ModernCannonScopeOps {
             return;
         }
         BlockEntity be = ExistingBlockEntities.sensorAt(level, mount);
-        if (checkMountDist && stack!=null && (be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity
+        if (checkMountDist && stack!=null && (com.yourname.radaraddon.tank.TankTopology.groupedOptic(level,be)
+                || be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity
                 || be instanceof com.yourname.radaraddon.rcws.DualTurretEntity
                 || be instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity
                 || be instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity r && !r.groups().isEmpty())) {

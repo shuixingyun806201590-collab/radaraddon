@@ -23,6 +23,9 @@ import net.minecraftforge.registries.RegistryObject;
  * while keeping legacy ids registered for old-world safety (hidden from creative tabs).
  */
 public final class TurretRegistry {
+    public static boolean isLiveBlock(net.minecraft.world.level.block.state.BlockState state){
+        return state.is(LIVE) || state.getBlock() instanceof com.yourname.radaraddon.bread.block.BreadHmgBlock;
+    }
 	public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, "radaraddon");
 	public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, "radaraddon");
 	public static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "radaraddon");
@@ -129,6 +132,6 @@ public final class TurretRegistry {
 		ITEMS.register(bus);
 		BES.register(bus);
 		bus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> AllInteractionBehaviours
-				.registerBehaviourProvider(state -> state.is(LIVE) ? TurretLiveInteraction.INSTANCE : null)));
+				.registerBehaviourProvider(state -> isLiveBlock(state) ? TurretLiveInteraction.INSTANCE : null)));
 	}
 }

@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.turret.TurretFrames;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
@@ -137,9 +138,10 @@ public final class DualTurretEntity extends BlockEntity {
         boolean gl = slot == 1;
         float h = heading();
         Vec3 tip = quad != null ? quadMuzzle(worldPosition, h, slot,pitch) : muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
+        tip=TurretFrames.point(server,worldPosition,tip,1);
         Vec3 localTip = tip;
-        Vec3 right = axis(h + 90, 0);
-        Vec3 dir = axis(h,pitch);
+        Vec3 right = TurretFrames.direction(server,worldPosition,axis(h + 90,0),1);
+        Vec3 dir = TurretFrames.direction(server,worldPosition,axis(h,pitch),1);
         Object ship = VsPhysics.shipAt(server, worldPosition);
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return false;
         if (ship != null) {
@@ -155,7 +157,7 @@ public final class DualTurretEntity extends BlockEntity {
                 VsPhysics.pointVelocity(ship, tip), ship == null ? 0 : VsPhysics.shipId(ship), gl);
     }
 
-    ItemStack insert(ItemStack stack, boolean simulate) {
+    public ItemStack insert(ItemStack stack, boolean simulate) {
         int slot = feed.slot(stack);
         return slot < 0 ? stack : feed.insertItem(slot, stack, simulate);
     }

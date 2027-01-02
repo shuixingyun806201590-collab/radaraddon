@@ -45,6 +45,7 @@ final class PitchParts {
             body.removeBlocksFromWorld(level,BlockPos.ZERO);
             body.getBlocks().putAll(keep);
             var part=CranePartEntity.create(level,body,anchor);
+            part.getPersistentData().putBoolean("RingPitchChild",true);
             group.partId=part.getUUID();
             group.part=part;
             part.setOwner(ring);
@@ -67,21 +68,45 @@ final class PitchParts {
         }
     }
 
+    static boolean canRestore(ServerLevel level,BlockPos ring,CranePartEntity parent,List<PitchGroup> groups){
+        for(var g:groups)if(g.partId!=null){
+            if(parent==null || !parent.isAlive() || parent.getContraption()==null ||
+                    !(level.getEntity(g.partId) instanceof CranePartEntity p) || p==parent || !p.isAlive()
+                    || !ring.equals(p.owner()) || p.getContraption()==null)return false;
+            for(var cell:p.getContraption().getBlocks().keySet())
+                if(!level.hasChunkAt(ring.above().offset(cell)))return false;
+        }
+        return true;
+    }
+
     static boolean restore(ServerLevel level,BlockPos ring,CranePartEntity parent,List<PitchGroup> groups){
-        if(parent==null)return groups.stream().noneMatch(g->g.partId!=null);
-        for(var g:groups)if(g.partId!=null && (!(level.getEntity(g.partId) instanceof CranePartEntity p)
-             || !ring.equals(p.owner()) || p.getContraption()==null))return false;
+        if(!canRestore(level,ring,parent,groups))return false;
+        recover(level,ring,parent,groups);
+        return true;
+    }
+
+    static void recover(ServerLevel level,BlockPos ring,CranePartEntity parent,List<PitchGroup> groups){
         for(var g:groups){
             if(g.partId!=null){
-                var child=(CranePartEntity)level.getEntity(g.partId);
-                parent.getContraption().getBlocks().putAll(child.getContraption().getBlocks());
-                child.setOwner(null);
-                child.discard();
+                if(!(level.getEntity(g.partId) instanceof CranePartEntity child) || !child.isAlive()
+                        || !ring.equals(child.owner()) || child==parent || child.getContraption()==null)continue;
+                if(parent!=null && parent.isAlive() && parent.getContraption()!=null){
+                    var c=parent.getContraption();
+                    TurretStorageDrops.transfer(child.getContraption(),c);
+                    c.getBlocks().putAll(child.getContraption().getBlocks());
+                    c.invalidateColliders();
+                    if(c instanceof TurretContraption tower)tower.fitBounds();
+                    child.setOwner(null);
+                    child.discard();
+                }else{
+                    child.snapPose(Vec3.atLowerCornerOf(ring.above()),CraneRigMath.IDENTITY);
+                    child.setOwner(null);
+                    child.disassemble();
+                }
             }
             g.partId=null;
             g.part=null;
-            g.angle=0;
+            g.angle=g.prevAngle=0;
         }
-        return true;
     }
 }

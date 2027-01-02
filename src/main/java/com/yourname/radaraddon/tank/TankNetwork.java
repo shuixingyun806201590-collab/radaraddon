@@ -11,7 +11,7 @@ import com.yourname.radaraddon.turret.GroupSetupPacket;
 import com.yourname.radaraddon.turret.GroupSavePacket;
 
 public final class TankNetwork {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon","tank"), () -> VERSION, VERSION::equals, VERSION::equals);
     static void register() {

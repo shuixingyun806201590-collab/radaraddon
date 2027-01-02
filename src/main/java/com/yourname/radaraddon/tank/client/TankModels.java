@@ -47,9 +47,7 @@ public final class TankModels {
         pose.pushPose();
         double[] turn = TurretFrames.renderTurn(be.getLevel(),be.getBlockPos(),pt);
         if (turn!=null) {
-            pose.translate(turn[0],turn[1],turn[2]);
-            pose.mulPose(Axis.YP.rotationDegrees((float)-turn[3]));
-            pose.translate(-turn[0],-turn[1],-turn[2]);
+            com.yourname.radaraddon.tank.client.GroupPose.apply(pose, turn);
         }
         pose.translate(.5,.5,.5);
         pose.mulPose(Axis.YP.rotationDegrees(180-facing.toYRot()));

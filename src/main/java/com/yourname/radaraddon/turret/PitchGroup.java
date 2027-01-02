@@ -19,7 +19,34 @@ public final class PitchGroup {
     public final Vec3 pivot;
     public final float min,max;
     public final Direction facing;
-    public float angle;
+    public float angle, prevAngle;
+    private float destination;
+    private int frames;
+
+    void receive(PitchGroup prior) {
+        destination=angle;
+        angle=prior.angle;
+        prevAngle=prior.prevAngle;
+        frames=3;
+    }
+
+    void advance() {
+        prevAngle=angle;
+        if(frames>0) angle+=(destination-angle)/frames--;
+    }
+
+    public float angle(float partial) {
+        return prevAngle+(angle-prevAngle)*partial;
+    }
+    public float slewDps=40;
+
+    public static float yawSpeed(float value){
+        return Float.isFinite(value) && value>0 ? Math.min(120,Math.max(5,value)) : 0;
+    }
+
+    public static float pitchSpeed(float value){
+        return Float.isFinite(value) && value>0 ? Math.min(90,Math.max(5,value)) : 40;
+    }
     UUID partId;
     CranePartEntity part;
     public CranePartEntity child(){return part;}
@@ -37,20 +64,23 @@ public final class PitchGroup {
         this.facing=facing;
     }
 
-    public double[] rotation(){
-        return CraneRigMath.axisAngle(-facing.getStepZ(),0,facing.getStepX(),angle);
+    public double[] rotation(){return rotation(1);}
+    public double[] rotation(float partial){
+        return CraneRigMath.axisAngle(-facing.getStepZ(),0,facing.getStepX(),angle(partial));
     }
 
-    public Vec3 turn(Vec3 relative){
+    public Vec3 turn(Vec3 relative){return turn(relative,1);}
+    public Vec3 turn(Vec3 relative,float partial){
         Vec3 d=relative.subtract(pivot);
-        double[] r=CraneRigMath.rotate(rotation(),d.x,d.y,d.z);
+        double[] r=CraneRigMath.rotate(rotation(partial),d.x,d.y,d.z);
         return pivot.add(r[0],r[1],r[2]);
     }
 
     public boolean slew(float target){
         float step=Math.min(max,Math.max(min,target))-angle;
         if(!Float.isFinite(step)||Math.abs(step)<.001f)return false;
-        angle+=Math.max(-2,Math.min(2,step));
+        float limit=slewDps/20f;
+        angle+=Math.max(-limit,Math.min(limit,step));
         return true;
     }
 
@@ -62,6 +92,7 @@ public final class PitchGroup {
             n.putBoolean("Lower",g.lower);
             n.putFloat("Min",g.min);
             n.putFloat("Max",g.max);
+            n.putFloat("SlewDps",g.slewDps);
             n.putInt("Face",g.facing.get2DDataValue());
             n.putLongArray("Cells",g.cells.stream().sorted().mapToLong(BlockPos::asLong).toArray());
             n.putLong("Axis",BlockPos.containing(g.pivot.scale(2)).asLong());
@@ -89,7 +120,8 @@ public final class PitchGroup {
                 Vec3.atLowerCornerOf(BlockPos.of(n.getLong("Axis")).rotate(rotation)).scale(.5),
                 n.getFloat("Min"),n.getFloat("Max"),rotation.rotate(Direction.from2DDataValue(n.getInt("Face"))));
             if(n.hasUUID("Child"))g.partId=n.getUUID("Child");
-            g.angle=n.getFloat("Angle");
+            g.angle=g.prevAngle=n.getFloat("Angle");
+            g.slewDps=pitchSpeed(n.getFloat("SlewDps"));
             used.addAll(cells);
             result.add(g);
         }

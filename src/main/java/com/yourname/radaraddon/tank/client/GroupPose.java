@@ -8,16 +8,13 @@ import org.joml.Quaternionf;
 
 public final class GroupPose {
     private GroupPose() {}
-    public static void apply(PoseStack pose, BlockEntity block) {
-        var pos = block.getBlockPos();
-        var ring = TurretFrames.ringAt(block.getLevel(),pos);
-        if (ring == null) return;
-        var group = ring.groupAt(pos);
-        if (group == null) return;
-        Vec3 pivot = Vec3.atCenterOf(ring.getBlockPos().above().subtract(pos)).add(group.pivot);
-        pose.translate(pivot.x,pivot.y,pivot.z);
-        pose.mulPose(new Quaternionf().rotationAxis((float)Math.toRadians(group.angle),
-                -group.facing.getStepZ(),0,group.facing.getStepX()));
-        pose.translate(-pivot.x,-pivot.y,-pivot.z);
+    public static void apply(PoseStack pose, double[] turn) {
+        pose.translate(turn[0],turn[1]+turn[4],turn[2]);
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float)-turn[3]));
+        pose.translate(-turn[0],-turn[1],-turn[2]);
+        if(turn[8]==0) return;
+        pose.translate(turn[5],turn[6],turn[7]);
+        pose.mulPose(new Quaternionf().rotationAxis((float)Math.toRadians(turn[8]),(float)turn[9],0,(float)turn[10]));
+        pose.translate(-turn[5],-turn[6],-turn[7]);
     }
 }

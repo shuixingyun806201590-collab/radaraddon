@@ -108,7 +108,7 @@ public final class TurretAssembler {
 			return TurretAssembly.failed(e.component);
 		}
 		List<BlockPos> world = search.worldPositions();
-		if (world.isEmpty()) {
+		if (world.isEmpty() && search.cannonCells().isEmpty()) {
 			return TurretAssembly.failed(msg("no_structure"));
 		}
 		for (BlockPos p : world) {
@@ -120,15 +120,16 @@ public final class TurretAssembler {
 		BlockPos pivot = pivot(ring);
 		List<BlockPos> taken = new ArrayList<>(), live = new ArrayList<>();
 		for (BlockPos p : world) {
-			(level.getBlockState(p).is(TurretRegistry.LIVE) ? live : taken).add(p.immutable());
+			(TurretRegistry.isLiveBlock(level.getBlockState(p)) ? live : taken).add(p.immutable());
 		}
 		var host=(TurretRingBlockEntity)level.getBlockEntity(ring);
         var children=new PitchParts(level,pivot,host.groups(),taken,live);
         TurretContraption part = new TurretContraption();
-        if (!part.fillFromWorld(level, pivot, taken) && live.isEmpty() && children.empty()) {
+        if (!part.fillFromWorld(level, pivot, taken) && live.isEmpty() && children.empty() && search.cannonCells().isEmpty()) {
 			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
 		}
 		Set<BlockPos> all = new HashSet<>(world);
+        all.addAll(search.cannonCells());
 		Set<SuperGlueEntity> glue = new HashSet<>();
 		for (BlockPos p : all) {
 			for (Direction d : Direction.values()) {
@@ -153,7 +154,7 @@ public final class TurretAssembler {
 				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
 			}
 		}
-		if (!live.isEmpty() || !children.empty()) {
+		if (!live.isEmpty() || !children.empty() || !search.cannonCells().isEmpty()) {
 			part.fitBounds();
 		}
 		Vec3 anchor = Vec3.atLowerCornerOf(pivot);
@@ -311,7 +312,7 @@ public final class TurretAssembler {
 			return TurretAssembly.failed(e.component);
 		}
 		List<BlockPos> world = search.worldPositions();
-		if (world.size() <= 1) {
+		if (world.size() <= 1 && search.cannonCells().isEmpty()) {
 			return TurretAssembly.failed(msg("no_structure"));
 		}
 		Set<BlockPos> rotorSet = new HashSet<>(rotorFp);
@@ -327,7 +328,7 @@ public final class TurretAssembler {
 		}
 		List<BlockPos> taken = new ArrayList<>(), live = new ArrayList<>();
 		for (BlockPos p : world) {
-			if (!remoteSnap && level.getBlockState(p).is(TurretRegistry.LIVE)) {
+			if (!remoteSnap && TurretRegistry.isLiveBlock(level.getBlockState(p))) {
 				live.add(p.immutable());
 			} else {
 				taken.add(p.immutable());
@@ -335,15 +336,18 @@ public final class TurretAssembler {
 		}
 		var host=(TurretRingBlockEntity)level.getBlockEntity(ring);
         if(level.getBlockEntity(rotorPos) instanceof TurretRotorBlockEntity rotor){
+            if(rotor.turretSlewDps>0)host.turretSlewDps=rotor.turretSlewDps;
+            else rotor.turretSlewDps=host.turretSlewDps;
             if(!rotor.groups.isEmpty())host.groups=rotor.groups;
             else rotor.groups=host.groups;
         }
         var children=new PitchParts(level,rotorPos,host.groups(),taken,live);
         TurretContraption part = new TurretContraption();
-        if (!part.fillFromWorld(level, rotorPos, taken) && live.isEmpty() && children.empty()) {
+        if (!part.fillFromWorld(level, rotorPos, taken) && live.isEmpty() && children.empty() && search.cannonCells().isEmpty()) {
 			return TurretAssembly.failed(msg(live.isEmpty() ? "no_structure" : "live_only"));
 		}
 		Set<BlockPos> all = new HashSet<>(world);
+        all.addAll(search.cannonCells());
 		all.addAll(rotorSet);
 		Set<SuperGlueEntity> glue = new HashSet<>();
 		for (BlockPos p : all) {
@@ -372,7 +376,7 @@ public final class TurretAssembler {
 				level.setBlock(p, st.setValue(TurretRegistry.CARRIED, true), 2 | 16);
 			}
 		}
-		if (!live.isEmpty() || !children.empty()) {
+		if (!live.isEmpty() || !children.empty() || !search.cannonCells().isEmpty()) {
 			part.fitBounds();
 		}
 		children.spawn(level,ring,initialAnchor,initialRot,live);

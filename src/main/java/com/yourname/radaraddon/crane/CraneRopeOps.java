@@ -161,7 +161,7 @@ public final class CraneRopeOps {
 			BlockPos own = part.owner();
 			if (own != null && sl.isLoaded(own)
 					&& sl.getBlockEntity(own) instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring
-					&& ring.active() && ring.part() == part) {
+					&& ring.active() && (ring.part() == part || ring.groups().stream().anyMatch(g -> g.child() == part))) {
 				targetPart = ring.detachToSoftLift(sl);
 				if (targetPart == null) {
 					return true;

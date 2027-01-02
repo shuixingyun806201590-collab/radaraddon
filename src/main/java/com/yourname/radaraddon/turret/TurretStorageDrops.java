@@ -32,6 +32,24 @@ public final class TurretStorageDrops {
 
 	private TurretStorageDrops() {}
 
+	@SuppressWarnings("unchecked")
+	static void transfer(Contraption from, Contraption to) {
+		resolve();
+		if (storageManager == null || storageMap == null) return;
+		try {
+			var source = (com.simibubi.create.content.contraptions.MountedStorageManager)storageManager.get(from);
+			var target = (com.simibubi.create.content.contraptions.MountedStorageManager)storageManager.get(to);
+			if(source == null || target == null) return;
+			var src = (Map<BlockPos, ?>)storageMap.get(source);
+			if(src.isEmpty()) return;
+			((Map<BlockPos,Object>)storageMap.get(target)).putAll(src);
+			src.clear();
+			target.createHandlers();
+		} catch (IllegalAccessException ex) {
+			throw new IllegalStateException("Cannot restore pitch storage",ex);
+		}
+	}
+
 	/** Empties and removes what is attached to {@code local} of {@code part}; items drop at {@code at} (world). */
 	public static int spill(ServerLevel level, CranePartEntity part, BlockPos local, Vec3 at) {
 		Contraption c = part.getContraption();

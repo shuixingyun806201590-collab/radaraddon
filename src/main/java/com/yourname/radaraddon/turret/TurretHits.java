@@ -206,11 +206,6 @@ public final class TurretHits {
 
 	/** Every solid block of {@code ring}'s turret the segment meets, with where and on which face. */
 	private static void collect(ServerLevel level, TurretRingBlockEntity ring, Vec3 start, Vec3 end, List<TurretHit> out) {
-		CranePartEntity part = ring.part();
-		Contraption c = part == null ? null : part.getContraption();
-		if (c == null) {
-			return;
-		}
 		// the part lives where its ring is: in the world, or in a ship's shipyard (then the segment goes there first)
 		Object ship = VsPhysics.shipAt(level, ring.getBlockPos());
 		Vec3 a = start, b = end;
@@ -221,6 +216,13 @@ public final class TurretHits {
 				return;
 			}
 		}
+		collectPart(ring, ring.part(), ship, a, b, out);
+		for (PitchGroup group : ring.groups()) collectPart(ring, group.child(), ship, a, b, out);
+	}
+
+	private static void collectPart(TurretRingBlockEntity ring, CranePartEntity part, Object ship, Vec3 a, Vec3 b, List<TurretHit> out) {
+		if (part == null || !part.isAlive() || part.getContraption() == null) return;
+		Contraption c = part.getContraption();
 		if (!part.getBoundingBox().inflate(1.0).contains(a) && part.getBoundingBox().inflate(1.0).clip(a, b).isEmpty()) {
 			return;
 		}
@@ -322,7 +324,7 @@ public final class TurretHits {
 			round.setProjectileMass((float) r.mass);
 		}
 		if (broken) {
-			h.ring.breakBlock(h.cell, h.world, !auto, level.getRandom().nextDouble());
+			h.ring.breakBlock(h.part, h.cell, h.world, !auto, level.getRandom().nextDouble());
 			SoundType sound = state.getSoundType();
 			level.playSound(null, h.world.x, h.world.y, h.world.z, sound.getBreakSound(), SoundSource.BLOCKS, sound.getVolume(), sound.getPitch());
 		}

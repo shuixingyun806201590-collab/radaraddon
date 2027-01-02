@@ -43,6 +43,15 @@ public final class CannonImpactFx {
                 && (distant || light || !hit.gun().rapid() || hit.tracer() || hit.debris());
         var ammo=hit.ammo();
         var material=hit.material();
+        if(light && hit.id()<0){
+            var point=hit.point();
+            CannonTraces.stop(hit.id(),new Vec3(point.wx,point.wy,point.wz));
+            if(!visible)return;
+            if(distant){
+                level.addParticle(net.minecraft.core.particles.ParticleTypes.POOF,at.x,at.y,at.z,0,.015,0);
+            }else contact(level,at,hit.flight(),hit.normal(),CannonAmmo.APDS,material,hit.kind(),.55);
+            return;
+        }
         boolean armor = HitSfxRules.armor(hit.domain());
         if (armor) {
             HitSfxClient.armor(hit.domain(), hit.kind(), CannonImpact.caliber(hit.gun().caliberMm), at, 1);

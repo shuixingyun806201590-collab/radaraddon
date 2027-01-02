@@ -40,6 +40,7 @@ final class TankSeatSession {
     private BlockPos station;
     private int primaryMask=1,secondaryMask=1;
     private boolean layoutDirty=true;
+    private final TankOptics optics=new TankOptics();
     private TankMountControl mountDrive;
     private long acceptAfter;
     private double projectileSpeed=160;
@@ -93,7 +94,16 @@ final class TankSeatSession {
         if(be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity st &&
            com.yourname.radaraddon.rcws.RcwsCrewControl.manual(st))return false;
         if(CannonScopeAim.isMount(be) && !CannonScopeAim.isAssembled(be))return false;
-        if(!CannonScopeOccupancy.tryOccupy(level,p,rider.getUUID()))return false;
+        var bank=rig.bank(be);
+        if(bank!=null){
+            for(var other:bank.mounts()){
+                var at=other.getBlockPos();
+                var owner=CannonScopeOccupancy.occupant(level,at);
+                if(owner!=null && !owner.equals(rider.getUUID()) || !rig.valid(other)
+                    || !CannonScopeAim.isAssembled(other) || com.yourname.radaraddon.crew.CrewGun.crewHolds(level,at))return false;
+            }
+            for(var other:bank.mounts())CannonScopeOccupancy.tryOccupy(level,other.getBlockPos(),rider.getUUID());
+        }else if(!CannonScopeOccupancy.tryOccupy(level,p,rider.getUUID()))return false;
         if(be instanceof TurretRingBlockEntity r && !r.active()){
             r.assemble();
             if(!r.active()){CannonScopeOccupancy.release(level,p,rider.getUUID());return false;}
@@ -104,7 +114,7 @@ final class TankSeatSession {
     private void unlock(){
         releaseRing();
         secondary.release();
-        if(mountDrive!=null){mountDrive.idle();mountDrive=null;}
+        if(mountDrive!=null){mountDrive.release(level,rider.getUUID());mountDrive=null;}
         if(station!=null)CannonScopeOccupancy.release(level,station,rider.getUUID());
         station=null;
     }
@@ -114,7 +124,7 @@ final class TankSeatSession {
         station=next.getBlockPos().immutable();
         rig.select(next);
         if(TankTopology.rank(next)==1 || next instanceof com.yourname.radaraddon.ordnance.OrdinanceTelBlockEntity)
-            mountDrive=new TankMountControl(next);
+            mountDrive=new TankMountControl(next,rig.bank(next));
         selectedRing=selectedGun=null;
         primaryMask=secondaryMask=1;
         primaryIdx=secondaryIdx=0;
@@ -145,7 +155,7 @@ final class TankSeatSession {
     private void inspect(Object ship,boolean first) {
         rig=new TankTopology(level,pos,ship,false,handheld);
         if(first){
-            BlockEntity preferred=handheld!=null?handheld:rig.ring;
+            BlockEntity preferred=handheld!=null?rig.primary(handheld):rig.ring;
             if(preferred!=null && claim(preferred))select(preferred);
             else {
                 var next=TankSelection.next(rig.stations,preferred,this::claim);
@@ -162,6 +172,9 @@ final class TankSeatSession {
             if(target==null || !rig.stations.contains(target) || !ownsStation() ||
                 target instanceof TurretRingBlockEntity r && !r.active()){
                 unlock();rig.select(null);
+            }else if(mountDrive!=null && !mountDrive.matches(target,rig.bank(target))){
+                unlock();
+                if(claim(target))select(target);else rig.select(null);
             }else rig.select(target);
         }
         rescanAt=level.getGameTime()+(rig.gun==null && (rig.ring==null || !rig.ring.active())?5:20);
@@ -171,6 +184,7 @@ final class TankSeatSession {
         if(held!=rig.ring) releaseRing();
     }
     private void releaseRing() {
+        if(held!=null)held.releaseAircraft(rc->false);
         letGo(held);
         held=null;
     }
@@ -254,19 +268,14 @@ final class TankSeatSession {
             Vec3 local=TurretFrames.directionToBuilt(level,rig.panorama.getBlockPos(),toLocal(rotation,view),1);
             rig.panorama.aim(bearing(local)-rig.panorama.getBlockState().getValue(TankStationBlock.FACING).toYRot());
         }
-        Vec3 optic;
-        if(hasGun) {
-            double roofLift = rig.ring != null ? Math.max(0.95, rig.ring.turretRoofHeight() - 0.35) : 0.95;
-            optic=gun.pivotWorld().add(up.scale(roofLift)).add(direction.scale(.85));
-        } else if(horizontal) {
-            optic=mount.add(up.scale(Math.max(.68,rig.ring.turretRoofHeight()+.2-centerLocal.y+rig.ring.getBlockPos().getY()))).add(forward.scale(.65));
-        } else if(hasRing) {
-            Vec3 ringCenter=TankTopology.center(level,rig.ring.getBlockPos(),ship);
-            double roofLift = rig.ring.turretRoofHeight() + 0.45;
-            optic=(ringCenter!=null?ringCenter:world).add(up.scale(roofLift)).add(direction.scale(.85));
-        } else {
-            optic=separate==null?world.add(up):separate.add(up.scale(1.45));
-        }
+        int first=TankSelection.first(primaryMask);
+        TankWeaponScan catalog=TurretWeaponCatalog.scan(level,rig,hasGun,hasRing,first);
+        var ref=first<0 || first>=catalog.primaries().size()?null:catalog.primaries().get(first);
+        String pk=ref==null?"":ref.key();
+        Vec3 centre=hasGun?gun.pivotWorld():horizontal?mount:hasRing?
+                TankTopology.center(level,rig.ring.getBlockPos(),ship):separate;
+        Vec3 optic=optics.choose(level,ship,rig,hasRing?rig.ring:null,independent,pk,
+                centre==null?world:centre,hasGun?gun.directionWorld():horizontal?forward:direction,up);
         Vec3 panorama=optic;
         if(sighted) {
             var center=TankTopology.center(level,rig.panorama.getBlockPos(),ship);
@@ -295,7 +304,7 @@ final class TankSeatSession {
             Vec3 axis=compensatedBearing(solution,kind,gun.caliber(),laser.range);
             float command=ringCommand(rotation,axis,gun.facing().toYRot());
             if(Math.abs(Mth.wrapDegrees(yaw-command))<.5) boostUntil=now;
-            hasGun=rig.ring.command(TurretLease.HAND,command,boostUntil>now?TurretRingBlockEntity.SLEW_MAX:drive.slew());
+            hasGun=rig.ring.command(TurretLease.HAND,command,rig.ring.controlSpeed(boostUntil>now?90:drive.slew()));
             hasRing=hasGun;
             if(hasGun) {
                 held=rig.ring;
@@ -310,17 +319,13 @@ final class TankSeatSession {
             relative=Mth.wrapDegrees(previousYaw+ringBaseYRot-bearing(hull));
             float command=ringCommand(rotation,solution,ringBaseYRot);
             if(Math.abs(Mth.wrapDegrees(yaw-command))<.5) boostUntil=now;
-            hasRing=rig.ring.command(TurretLease.HAND,command,boostUntil>now?TurretRingBlockEntity.SLEW_MAX:drive.slew());
+            hasRing=rig.ring.command(TurretLease.HAND,command,rig.ring.controlSpeed(boostUntil>now?90:drive.slew()));
             if(hasRing) {
                 held=rig.ring;
                 selectedRing=rig.ring.getBlockPos();
             }
         }
         if(!hasRing) releaseRing();
-        int first=TankSelection.first(primaryMask);
-        TankWeaponScan catalog=TurretWeaponCatalog.scan(level,rig,hasGun,hasRing,first);
-        var ref=first<0 || first>=catalog.primaries().size()?null:catalog.primaries().get(first);
-        String pk=ref==null?"":ref.key();
         if(!hasGun)laser.updateExternal(now,projectileSpeed);
         if((hasRing || independent!=null) && (keys&LASE)!=0){
             boolean panoramic=sighted && (keys&CITV)!=0;
@@ -351,11 +356,13 @@ final class TankSeatSession {
                     changed|=group.slew(elevation);
             }
             if(changed)ring.pitchChanged();
-            if(a||b)ring.fireMountedCannons(rc->{
+            java.util.function.Predicate<com.yourname.radaraddon.turret.RingMountedCannon> trigger=rc->{
                 String key=TurretWeaponCatalog.key(ring,rc);
                 return a && TankSelection.has(catalog.primaries(),primaryMask,key)
                     || b && TankSelection.has(catalog.secondaries(),secondaryMask,key);
-            });
+            };
+            ring.releaseAircraft(trigger);
+            if(a||b)ring.fireMountedCannons(trigger);
             if(hasGun){
                 var g=ring.groupAt(rig.mount.getBlockPos());
                 String key=g==null?"main_gun_"+gun.caliber():"g/"+g.name;
@@ -378,8 +385,7 @@ final class TankSeatSession {
             if((keys&SECONDARY)!=0 && secondaryMask!=0 && !dual.quad())dual.fireGl();
         }else if(independent!=null && mountDrive!=null){
             if(!control || primaryMask==0)mountDrive.idle();
-            else if(mountDrive.command(level,bearing(localAim),elevation) && (keys&FIRE)!=0)
-                ScopeTaovBridge.tryFire(rider,level,station);
+            else mountDrive.drive(rider,bearing(localAim),elevation,(keys&FIRE)!=0);
         }
         if(independent instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity && primaryMask!=0 && control){
             secondary.step(rig,rider,(keys&~SECONDARY)|((keys&FIRE)!=0 && primaryMask!=0?SECONDARY:0),point,now,"rcws",false);
@@ -408,6 +414,10 @@ final class TankSeatSession {
         } else {
             bore=hull;
         }
+        if(!hasGun && optics.axis!=null){
+            bore=optics.axis;
+            if(optics.origin!=null)muzzle=optics.origin;
+        }
         if(layoutDirty){
             TankNetwork.send(rider,TankBlueprintPacket.make(token,stationId,rig));
             layoutDirty=false;
@@ -417,7 +427,8 @@ final class TankSeatSession {
                 reload==null?0:index(reload.chambered()),reload==null?0:index(reload.selected()),reload==null?0:reload.remaining(),
                 reload==null?0:(float)reload.progress(),reload==null?0:reload.reloadSeconds(),secondary.heat,laser.range,laser.lead,
                 laser.sequence,damaged,reload!=null && reload.limited(),sighted,!catalog.secondaries().isEmpty(),hasRing && horizontal,
-                0,rig.wheels.size(),catalog.primaries(),catalog.secondaries(),primaryIdx,secondaryIdx,catalog.loadedShell()));
+                0,rig.wheels.size(),catalog.primaries(),catalog.secondaries(),primaryIdx,secondaryIdx,catalog.loadedShell(),
+                optics.pivot,optics.radius,mountDrive==null?optics.cooling:mountDrive.cooling()));
     }
 
     private static int index(TankAmmoKind kind) { return kind==null?0:kind.ordinal()+1; }

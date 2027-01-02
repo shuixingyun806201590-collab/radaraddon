@@ -59,6 +59,32 @@ public final class TurretBallastLoad {
 	 * still on the hull). {@code live}: the live blocks' positions, {@code pivot} the turret's pivot cell.
 	 */
 	public static int blocks(@Nullable CranePartEntity part, BlockPos pivotCell, Collection<BlockPos> live) {
+		return blocks(part,pivotCell,live,null);
+	}
+
+	// Initial mass and centre are measured across the complete removal, including all children.
+	// Apply only the change of first moment caused by rotation, with the same per-cell share as damage.
+	static int weigh(TurretRingBlockEntity ring, CranePartEntity part, double[] shift) {
+		var pivot=TurretAssembler.pivot(ring.getBlockPos());
+		var live=ring.liveCells();
+		int n=blocks(part,pivot,live);
+		double[] sum=new double[3];
+		for(var group:ring.groups()){
+			if(group.partId==null)continue;
+			if(group.child()==null || !group.child().isAlive())return -1;
+			double[] xyz=new double[3];
+			int weight=blocks(group.child(),pivot,live,xyz);
+			if(weight==0)continue;
+			Vec3 start=new Vec3(xyz[0],xyz[1],xyz[2]).scale(1d/weight);
+			Vec3 delta=group.turn(start).subtract(start).scale(weight);
+			sum[0]+=delta.x; sum[1]+=delta.y; sum[2]+=delta.z;
+			n+=weight;
+		}
+		for(int i=0;i<3;i++)shift[i]=sum[i]/Math.max(1,n);
+		return n;
+	}
+
+	private static int blocks(CranePartEntity part, BlockPos pivotCell, Collection<BlockPos> live, double[] moment) {
 		Contraption c = part == null ? null : part.getContraption();
 		if (c == null) {
 			return 0;
@@ -66,6 +92,11 @@ public final class TurretBallastLoad {
 		int n = 0;
 		for (Map.Entry<BlockPos, StructureBlockInfo> e : c.getBlocks().entrySet()) {
 			if (!e.getValue().state().isAir() && !live.contains(pivotCell.offset(e.getKey()))) {
+				if(moment!=null){
+					moment[0]+=e.getKey().getX();
+					moment[1]+=e.getKey().getY();
+					moment[2]+=e.getKey().getZ();
+				}
 				n++;
 			}
 		}

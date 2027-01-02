@@ -111,6 +111,12 @@ final class ScopeTaovBridgeInner {
         if (!(mountBe instanceof ICannonAccess access) || access.taov$isRemoved()) return false;
         if (!access.taov$isAssembled()) return false;
 
+        var entity=access.taov$getContraption();
+        if(entity!=null && entity.getContraption() instanceof MountedAircraftCannonContraption aircraft
+                && com.yourname.radaraddon.tank.TankSeatSessions.token(player)!=0){
+            if(!aircraft.triggerPowered()) aircraft.onRedstoneUpdate(level,entity,true,15,entity.getController());
+            return true;
+        }
         access.taov$fire(15, true);
         access.taov$fire(0, true);
         return true;

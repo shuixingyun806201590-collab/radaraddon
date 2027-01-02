@@ -70,9 +70,13 @@ public final class CraneRigFollow {
 	 */
 	public void onPacket(CraneRigServo server, long gt, long nanos) {
 		pace(gt, nanos);
-		shadow = server;
+		boolean continuous = shadow != null && shadow.size()==1 && server.size()==1
+                && shadow.wraps(0) && server.wraps(0)
+                && CraneRigMath.wrap(shadow.target(0)-shadow.value(0))
+                * CraneRigMath.wrap(server.target(0)-server.value(0))>0;
+        shadow = server;
 		shadow.capFromHere(CAP_TICKS);
-		wait = DELAY_TICKS;
+		wait = continuous ? 0 : DELAY_TICKS;
 	}
 
 	/** One client tick of {@code shown}: the prediction steps, the shown servo follows it. */

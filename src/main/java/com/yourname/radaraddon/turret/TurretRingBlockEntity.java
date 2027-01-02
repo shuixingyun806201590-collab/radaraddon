@@ -11,6 +11,7 @@ import com.yourname.radaraddon.crane.rig.CraneRigMath;
 import com.yourname.radaraddon.crane.rig.CraneRigServo;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import java.lang.ref.WeakReference;
+import com.yourname.radaraddon.cannon.MountedAircraftCannonContraption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -51,7 +52,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			NBT_STOW = "TurretStow", NBT_LOST = "TurretLost", NBT_DMG = "TurretDmg", NBT_TIME = "TurretTime", NBT_LIVE = "TurretLiveCells",
 			NBT_BALLAST_MASS = "TurretBallastMass", NBT_BALLAST_REL = "TurretBallastRel", NBT_BALLAST_BLOCKS = "TurretBallastBlocks";
 	/** Default traverse (deg/s) and the fastest a command may ask for. */
-	public static final double SLEW_DEFAULT = 24.0, SLEW_MAX = 90.0;
+	public static final double SLEW_DEFAULT = 24.0, SLEW_MAX = 120.0;
 	static final int SYNC_TICKS = 10, REBIND_TICKS = 10;
 	static final double REBIND_REACH = 2.0;
 	static final int PARTIAL_HEAL_TICKS = 20, PARTIAL_HEAL = 3;
@@ -121,6 +122,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	private double ballastMass;
 	private double[] ballastRel = new double[3];
 	private int ballastBlocks, ballastNow;
+	private final double[] pitchShift=new double[3];
 	/** Transient: this ring has a load said on its ship; since when the part is missing (−1: it is there). */
 	private boolean ballastSaid;
 	private long ballastMissing = -1L;
@@ -153,7 +155,12 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
                 if(group.cells.contains(local.offset(cell)))return true;
         return false;
     }
-    public void pitchChanged(){setChanged();sendData();}
+    long nextCharge;
+    float turretSlewDps;
+    public double controlSpeed(double fallback){return turretSlewDps>0?turretSlewDps:fallback;}
+    private boolean pitchPending;
+    private long lastMotionSync = -100;
+    public void pitchChanged(){setChanged();pitchPending=true;}
     public boolean crewAutomatic() { return crewAutomatic; }
 
 	public boolean active() {
@@ -177,7 +184,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	 * which is what is drawn, becomes {@code state} too (Create tells the clients). Nothing for a cell that is not live.
 	 */
 	public void refreshStandIn(BlockPos real, BlockState state) {
-		CranePartEntity p = part();
+		CranePartEntity p = bodyAt(real);
 		if (p == null || !active || !live.contains(real) || p.getContraption() == null) {
 			return;
 		}
@@ -451,7 +458,12 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		}
 		s.setTarget(0, s.value(0) + CraneRigMath.wrap(yawDeg - s.value(0)));
 		if (Math.abs(s.target(0) - before) > 1.0e-6 || Math.abs(s.speed(0) - speedBefore) > 1.0e-6) {
-			commanded();
+            double oldDelta=CraneRigMath.wrap(before-s.value(0));
+            double delta=CraneRigMath.wrap(s.target(0)-s.value(0));
+            long elapsed=level.getGameTime()-lastMotionSync;
+            if(elapsed>=3 || oldDelta*delta<0 || Math.abs(s.speed(0)-speedBefore)>.01
+                    || Math.abs(CraneRigMath.wrap(delta-oldDelta))>30) commanded();
+            else pitchPending=true;
 		}
 		return true;
 	}
@@ -469,6 +481,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	}
 
 	private void commanded() {
+        if(level!=null)lastMotionSync=level.getGameTime();
+        pitchPending=false;
 		syncAge = 0;
 		setChanged();
 		sendData();
@@ -610,6 +624,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	}
 
 	private void putBack(ServerLevel sl, boolean force, @Nullable ServerPlayer player) {
+		if(!PitchParts.canRestore(sl,worldPosition,part(),groups)){
+			stowing=false;
+			if(player!=null)player.displayClientMessage(TurretAssembler.msg("part_missing"),true);
+			return;
+		}
 		TurretAssembly o;
 		try {
             TurretBearings.disassemble(this);
@@ -675,7 +694,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (p != null) {
 			ballastMissing = -1L;
 			if (ballastBlocks <= 0 || now % 5L == 0L || ballastNow <= 0) {
-				ballastNow = TurretBallastLoad.blocks(p, TurretAssembler.pivot(worldPosition), live);
+				int weight=TurretBallastLoad.weigh(this,p,pitchShift);
+				if(weight>=0)ballastNow=weight;
 				if (ballastBlocks <= 0 && ballastNow > 0) {
 					ballastBlocks = ballastNow;
 					setChanged();
@@ -690,7 +710,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		// the part not bound yet (just activated, just loaded): whole; missing for 10 s: no longer said
 		boolean whole = ballastBlocks <= 0 || p == null;
 		boolean say = TurretBallast.say(p != null, ballastMissing < 0L ? 0L : now - ballastMissing);
-		if (say && TurretBallastLoad.say(sl, worldPosition, worldPosition.asLong(), ballastMass, ballastRel, whole ? 1 : ballastNow, whole ? 1 : ballastBlocks, yaw())) {
+		double[] centre=ballastRel;
+		if(!whole && !groups.isEmpty())centre=new double[]{centre[0]+pitchShift[0],centre[1]+pitchShift[1],centre[2]+pitchShift[2]};
+		if (say && TurretBallastLoad.say(sl, worldPosition, worldPosition.asLong(), ballastMass, centre, whole ? 1 : ballastNow, whole ? 1 : ballastBlocks, yaw())) {
 			ballastSaid = true;
 		} else if (ballastSaid) {
 			TurretBallastLoad.drop(sl, worldPosition, worldPosition.asLong());
@@ -735,7 +757,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	public void remove() {
 		super.remove();
 		if (level instanceof ServerLevel sl && active && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
-			if (TurretCookoff.byFire(hitTick, sl.getGameTime())) {
+			if (TurretCookoff.byFire(hitTick, sl.getGameTime()) && part()!=null) {
 				// §10 (user 11-18): the ring was shot away - with ammunition in the turret it goes off and the turret is
 				// blown off; without, the turret jams where it stands
 				try {
@@ -751,7 +773,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				for (TurretTrunnionBlockEntity t : trunnions()) {
 					t.disassembleGun();
 				}
-				PitchParts.restore(sl,worldPosition,part(),groups);
+				PitchParts.recover(sl,worldPosition,part(),groups);
                 disassembleMountedCannons(sl);
 				TurretAssembler.disassemble(sl, worldPosition, part(), glue, live, true);
 			} catch (RuntimeException e) {
@@ -785,7 +807,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	 * only with {@link TurretCookoff#storeChance} against {@code roll} (uniform in [0, 1)); otherwise it spills.
 	 */
 	public boolean breakBlock(BlockPos local, @Nullable Vec3 dropAt, boolean bigRound, double roll) {
-		CranePartEntity p = part();
+		return breakBlock(bodyAt(worldPosition.above().offset(local)),local,dropAt,bigRound,roll);
+	}
+
+	private CranePartEntity bodyAt(BlockPos real) {
+		var group=groupAt(real);
+		return group!=null && group.partId!=null ? group.child() : part();
+	}
+
+	boolean breakBlock(CranePartEntity p, BlockPos local, @Nullable Vec3 dropAt, boolean bigRound, double roll) {
 		if (p == null || level == null || level.isClientSide()) {
 			return false;
 		}
@@ -831,7 +861,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		BlockPos real = TurretAssembler.pivot(worldPosition).offset(local);
 		if (live.contains(real)) {
 			dropLive(real);
-			if (level.getBlockState(real).is(TurretRegistry.LIVE)) {
+			if (TurretRegistry.isLiveBlock(level.getBlockState(real))) {
 				level.destroyBlock(real, false);
 			}
 			sendData();
@@ -888,9 +918,10 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		BlockPos pivot = TurretAssembler.pivot(worldPosition);
 		for (BlockPos real : live) {
 			BlockPos local = real.subtract(pivot);
-			StructureBlockInfo info = p.getContraption().getBlocks().get(local);
+			var body=bodyAt(real);
+			StructureBlockInfo info = body==null?null:body.getContraption().getBlocks().get(local);
 			if (info != null && !info.state().isAir()) {
-				p.setBlock(local, new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
+				body.setBlock(local, new StructureBlockInfo(info.pos(), Blocks.AIR.defaultBlockState(), null));
 			}
 			BlockState st = sl.isLoaded(real) ? sl.getBlockState(real) : null;
 			if (st != null && st.hasProperty(TurretRegistry.CARRIED) && st.getValue(TurretRegistry.CARRIED)) {
@@ -902,6 +933,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		if (power <= 0.0) {
 			// P5: the wreck goes on carrying the turret's weight - handed over without a gap: the ring lets go of its
 			// figures first (so clearTable takes nothing back), jam() says the load in this very call
+			PitchParts.recover(sl,worldPosition,p,groups);
 			double mass = ballastMass;
 			double[] rel = ballastRel;
 			int blocks = ballastBlocks > 0 ? ballastBlocks : TurretBallastLoad.blocks(p, pivot, List.of());
@@ -917,6 +949,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		for (net.minecraftforge.items.IItemHandler h : racks) {
 			TurretAmmo.consume(h);
 		}
+		PitchParts.recover(sl,worldPosition,p,groups);
 		TurretWrecks.blowOff(sl, worldPosition, p, yaw, glue, sl.getGameTime() ^ worldPosition.asLong());
 		LOG.info("[turret] ring {}: {} units of ammunition went off, power {} at {}", worldPosition.toShortString(), units, power, centre);
 		TurretBlast.at(sl, centre, power);
@@ -1021,7 +1054,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			return;
 		}
 		for (BlockPos real : live) {
-			if (level.isLoaded(real) && !level.getBlockState(real).is(TurretRegistry.LIVE)) {
+			if (level.isLoaded(real) && !TurretRegistry.isLiveBlock(level.getBlockState(real))) {
 				dropLive(real);
 				CranePartEntity p = part();
 				BlockPos local = real.subtract(TurretAssembler.pivot(worldPosition));
@@ -1062,7 +1095,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 
 	@Override
 	public boolean bindPart(CranePartEntity part) {
-        if(mine(part))for(var g:groups)if(part.getUUID().equals(g.partId)){g.part=part;return true;}
+        if(active && mine(part))for(var g:groups)if(part.getUUID().equals(g.partId)){g.part=part;return true;}
 		if (active && partId != null && partId.equals(part.getUUID()) && mine(part)) {
 			bound = new WeakReference<>(part);
 			missingSince = -1L;
@@ -1200,7 +1233,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				} catch (RuntimeException e) {
 					LOG.error("[turret] cook-off at {} failed", worldPosition.toShortString(), e);
 				}
-				if (went && brokenLive != null && level.isLoaded(brokenLive) && level.getBlockState(brokenLive).is(TurretRegistry.LIVE)) {
+				if (went && brokenLive != null && level.isLoaded(brokenLive) && TurretRegistry.isLiveBlock(level.getBlockState(brokenLive))) {
 					level.destroyBlock(brokenLive, false);   // the store that was shot through, now empty of ammunition
 				}
 				if (!went) {
@@ -1232,7 +1265,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			e.beforePose();
 			e.setPose(partAnchor(s.value(0)), partRotation(s.value(0)));
 		}
-		PitchParts.pose(this,s.value(0));
+		for(var group:groups)group.advance();
+        PitchParts.pose(this,s.value(0));
         poseMountedCannons(s.value(0), false);
 		if (!client) {
 			tickMountedCannons((ServerLevel) level);
@@ -1253,7 +1287,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			putBack(sl, false, null);
 			return;
 		}
-		if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving) {
+		if (moving && ++syncAge >= SYNC_TICKS || !moving && wasMoving || pitchPending && sl.getGameTime()-lastMotionSync>=3) {
+            pitchPending=false;lastMotionSync=sl.getGameTime();
 			// turning: the client's follower is told at least every SYNC_TICKS; stopped: saved where it stopped, told once
 			syncAge = 0;
 			setChanged();
@@ -1278,6 +1313,7 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	@Override
 	protected void write(CompoundTag compound, boolean clientPacket) {
 		super.write(compound, clientPacket);
+        compound.putFloat("TurretSlewDps",turretSlewDps);
         if(!groups.isEmpty())compound.put("PitchGroups",PitchGroup.save(groups,active));
 		if (clientPacket && level != null) {
 			compound.putLong(NBT_TIME, level.getGameTime());
@@ -1365,8 +1401,13 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	@Override
 	protected void read(CompoundTag compound, boolean clientPacket) {
 		super.read(compound, clientPacket);
+        turretSlewDps=PitchGroup.yawSpeed(compound.getFloat("TurretSlewDps"));
         var loadedGroups=PitchGroup.read(compound,net.minecraft.world.level.block.Rotation.NONE);
-        for(var g:loadedGroups)if(g.partId!=null)for(var old:groups)if(g.partId.equals(old.partId))g.part=old.part;
+        for(var g:loadedGroups)for(var old:groups)if(g.name.equals(old.name) && java.util.Objects.equals(g.partId,old.partId)){
+            g.part=old.part;
+            if(clientPacket && active && partId!=null && compound.hasUUID(NBT_PART) && partId.equals(compound.getUUID(NBT_PART)))g.receive(old);
+            break;
+        }
         groups=loadedGroups;
 		UUID before = partId;
 		partId = compound.hasUUID(NBT_PART) ? compound.getUUID(NBT_PART) : null;
@@ -1534,13 +1575,9 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			if (!sl.isLoaded(at)) {
 				continue;
 			}
-			net.minecraft.world.level.block.Block blk = sl.getBlockState(at).getBlock();
-			if (!(blk instanceof rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock provider)) {
-				continue;
-			}
 			try {
-				rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption cannon = provider.getCannonContraption();
-				if (cannon == null || !cannon.assemble(sl, at)) {
+                var cannon = TurretRingWeaponCheck.create(sl.getBlockState(at));
+                if (cannon == null || !cannon.assemble(sl, at)) {
 					continue;
 				}
 				net.minecraft.core.Direction along = cannon.initialOrientation();
@@ -1563,7 +1600,15 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 				rc.entity = new WeakReference<>(e);
 				mountedCannons.add(rc);
 				poseMountedCannon(rc, e, yaw(), true);
-				sl.addFreshEntity(e);
+				if (!sl.addFreshEntity(e)) {
+                    mountedCannons.remove(rc);
+                    e.yaw=e.prevYaw=along.toYRot();
+                    e.pitch=e.prevPitch=0;
+                    e.setPos(Vec3.atBottomCenterOf(at));
+                    e.disassemble();
+                    LOG.warn("[turret] restored rejected assembly at {}",at);
+                    continue;
+                }
 				LOG.info("[turret] ring {}: mounted live horizontal CBC cannon {} (lance={}, auto={}) at rel {}", worldPosition.toShortString(),
 						cannon.getClass().getSimpleName(), isLance, isAuto, rc.relAnchor.toShortString());
 			} catch (Exception ex) {
@@ -1631,6 +1676,10 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 			if (g == null) {
 				continue;
 			}
+			if (g.getContraption() instanceof MountedAircraftCannonContraption aircraft) {
+                if (now >= rc.triggerUntil && aircraft.triggerPowered()) aircraft.releaseTrigger(sl,g,this);
+                continue;
+            }
 			if (rc.isLance && rc.lanceHeld && now >= rc.triggerUntil
 					&& g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption big) {
 				rc.lanceHeld = false;
@@ -1668,7 +1717,11 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 					|| !(g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption cannon)) {
 				continue;
 			}
-			if (rc.isLance) {
+			if (cannon instanceof MountedAircraftCannonContraption aircraft) {
+                rc.triggerUntil = now + TurretTrunnionBlockEntity.TRIGGER_TICKS;
+                if (!aircraft.triggerPowered()) aircraft.onRedstoneUpdate(sl,g,true,15,this);
+                fired = true;
+            } else if (rc.isLance) {
 				rc.triggerUntil = now + 4L;
 				if (!rc.lanceHeld) {
 					rc.lanceHeld = true;
@@ -1687,14 +1740,28 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		return fired;
 	}
 
-	private void ceaseFireMountedCannons(ServerLevel sl) {
+	public void releaseAircraft(java.util.function.Predicate<RingMountedCannon> keep) {
+        if(!(level instanceof ServerLevel sl))return;
+        for(var rc:mountedCannons){
+            var g=rc.entity();
+            if(g!=null && g.getContraption() instanceof MountedAircraftCannonContraption aircraft
+                    && aircraft.triggerPowered() && !keep.test(rc)){
+                rc.triggerUntil=Long.MIN_VALUE;
+                aircraft.releaseTrigger(sl,g,this);
+            }
+        }
+    }
+
+    private void ceaseFireMountedCannons(ServerLevel sl) {
 		for (RingMountedCannon rc : mountedCannons) {
 			rc.triggerUntil = Long.MIN_VALUE;
 			var g = rc.entity();
 			if (g == null) {
 				continue;
 			}
-			if (rc.isLance && rc.lanceHeld
+			if (g.getContraption() instanceof MountedAircraftCannonContraption aircraft) {
+                aircraft.releaseTrigger(sl,g,this);
+            } else if (rc.isLance && rc.lanceHeld
 					&& g.getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption big) {
 				rc.lanceHeld = false;
 				big.onRedstoneUpdate(sl, g, true, 0, this);
@@ -1705,13 +1772,14 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 	}
 
 	private void disassembleMountedCannons(ServerLevel sl) {
+        ceaseFireMountedCannons(sl);
 		for (RingMountedCannon rc : mountedCannons) {
 			var g = rc.entity.get();
 			if (g == null) {
 				BlockPos anchor = worldPosition.offset(rc.relAnchor);
 				for (var e : sl.getEntitiesOfClass(
 						rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity.class,
-						new AABB(anchor).inflate(48.0), c -> c.isAlive() && c.getController() == this)) {
+						new AABB(anchor).inflate(48.0), c -> c.isAlive() && c.getUUID().equals(rc.entityId) && c.getController() == this)) {
 					g = e;
 					break;
 				}
@@ -1807,7 +1875,8 @@ public class TurretRingBlockEntity extends SmartBlockEntity implements CranePart
 		List<AABB> savedGlue = List.copyOf(glue);
 		putBack(sl, true, null);
 		BlockPos pivot = TurretAssembler.pivot(worldPosition);
-		BlockPos rotorMaster = TurretRotorBlock.resolveMaster(sl, pivot);
+		if(active)return null;
+        BlockPos rotorMaster = TurretRotorBlock.resolveMaster(sl, pivot);
 		if (rotorMaster == null) {
 			rotorMaster = pivot;
 		}

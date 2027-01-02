@@ -23,7 +23,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /** A loaded component snapshot. Turret live cells may be outside the hull bounding box. */
-final class TankTopology {
+public final class TankTopology {
     final List<SmokeLauncherBlockEntity> smoke=new ArrayList<>();
     final List<BlockEntity> secondaries=new ArrayList<>();
     final List<TankPanoramicSightBlockEntity> sights=new ArrayList<>();
@@ -36,6 +36,19 @@ final class TankTopology {
     final BlockPos anchor;
     final WheelVec heading;
     final long id;
+    private final java.util.Map<BlockEntity,TankMountBank> banks=new java.util.HashMap<>();
+    TankMountBank bank(BlockEntity be){return banks.get(be);}
+    BlockEntity primary(BlockEntity be){return banks.containsKey(be)?banks.get(be).primary():be;}
+    private void register(TankMountBank bank){
+        if(bank==null || !bank.mounts().stream().allMatch(this::valid))return;
+        for(var mount:bank.mounts())banks.put(mount,bank);
+    }
+    public static boolean groupedOptic(ServerLevel level,BlockEntity be){
+        if(!com.yourname.radaraddon.cannon.CannonScopeAim.isMount(be))return false;
+        var gun=com.yourname.radaraddon.cannon.CannonScopeAim.contraptionOf(be);
+        return gun!=null && (gun.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption
+            || TankMountBank.find(level,be)!=null);
+    }
     TankPanoramicSightBlockEntity panorama;
     TurretRingBlockEntity ring;
     BlockEntity mount;
@@ -53,7 +66,7 @@ final class TankTopology {
         id=VsPhysics.shipId(ship);
         Direction dir=handheld!=null?Direction.NORTH:level.getBlockState(pos).getValue(TankStationBlock.FACING);
         heading=new WheelVec(dir.getStepX(),0,dir.getStepZ());
-        if(handheld!=null){add(handheld);}
+        if(handheld!=null){register(TankMountBank.find(level,handheld));add(primary(handheld));}
         else if(ship!=null) {
             CrewShipScan.forEach(level,ship,this::add);
         } else {
@@ -72,6 +85,7 @@ final class TankTopology {
                 (be instanceof ITankMainGun || be instanceof BreadHmgGun || be instanceof RcwsStationBlockEntity))add(be);
         }
         stations.addAll(rings);
+        stations.removeIf(be->primary(be)!=be);
         stations.removeIf(be->TurretFrames.ringAt(level,be.getBlockPos())!=null && !(be instanceof TurretRingBlockEntity));
         stations.sort(Comparator.comparingInt(TankTopology::rank).thenComparing(BlockEntity::getBlockPos));
         panorama=sights.stream().min(Comparator.comparingDouble(this::distance)).orElse(null);
@@ -108,7 +122,8 @@ final class TankTopology {
     }
     private void add(BlockEntity be) {
         if(be==null || be.isRemoved()) return;
-        if(rank(be)>0 && rank(be)<4)stations.add(be);
+        if(be instanceof com.verr1.taov.blocks.cannon_companion.CannonCompanionBlockEntity c)register(TankMountBank.of(level,c));
+        if(rank(be)>0 && rank(be)<4 && !stations.contains(be))stations.add(be);
         if(be instanceof TurretRingBlockEntity r) rings.add(r);
         else if(be instanceof ITankMainGun) guns.add(be);
         else if(be instanceof TankPanoramicSightBlockEntity sight) sights.add(sight);

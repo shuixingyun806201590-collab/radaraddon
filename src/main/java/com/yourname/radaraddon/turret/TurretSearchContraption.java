@@ -58,7 +58,7 @@ public class TurretSearchContraption extends Contraption {
 	public boolean search(Level level) throws AssemblyException {
 		this.anchor = includeAnchor ? base : base.above();
 		// Create resets anchor on each search. Seed all contacts in one traversal.
-		if (!searchMovedStructure(level, anchor, null) || blocks.isEmpty()) {
+		if (!searchMovedStructure(level, anchor, null) || blocks.isEmpty() && weaponCells.isEmpty()) {
 			return false;
 		}
 		if (includeAnchor) {
@@ -100,7 +100,7 @@ public class TurretSearchContraption extends Contraption {
 		BlockPos pos = frontier.peek();
 		if (pos != null && world.isLoaded(pos)) {
 			BlockState state = world.getBlockState(pos);
-			if (TurretRingWeaponCheck.isCbcCannonBlock(state)) {
+			if (TurretRingWeaponCheck.isCbcOrModWeaponBlock(state)) {
 				// Traverse CBC cannon blocks and record them for CBC's own live PitchOrientedContraptionEntity assembly
 				// (so they rotate AND load/fire natively on the horizontal turret ring), while still following glued neighbors.
 				frontier.poll();
@@ -115,35 +115,13 @@ public class TurretSearchContraption extends Contraption {
 						continue;
 					}
 					if (SuperGlueEntity.isGlued(world, pos, d, null)
-							|| TurretRingWeaponCheck.isCbcCannonBlock(world.getBlockState(next))) {
+							|| TurretRingWeaponCheck.isCbcCannonBlock(state) && TurretRingWeaponCheck.isCbcCannonBlock(world.getBlockState(next))) {
 						frontier.add(next);
 					}
 				}
 				return true;
 			}
-			if (TurretRingWeaponCheck.isModWeaponBlock(state)) {
-				// Capture CBC-assemblable mod weapons directly instead of letting Create reject them as unmovable.
-				frontier.poll();
-				visited.add(pos);
-				BlockPos local = pos.subtract(anchor);
-				BlockEntity be = world.getBlockEntity(pos);
-				CompoundTag nbt = be == null ? null : be.saveWithFullMetadata();
-				blocks.put(local, new StructureBlockInfo(local, state, nbt));
-				for (Direction d : Direction.values()) {
-					BlockPos next = pos.relative(d);
-					if (visited.contains(next) || isAnchoringBlockAt(next)) {
-						continue;
-					}
-					if (!world.isLoaded(next) || world.getBlockState(next).isAir()) {
-						continue;
-					}
-					if (SuperGlueEntity.isGlued(world, pos, d, null)
-							|| TurretRingWeaponCheck.isModWeaponBlock(world.getBlockState(next))) {
-						frontier.add(next);
-					}
-				}
-				return true;
-			}
+
 		}
 		return super.moveBlock(world, forcedDirection, frontier, visited);
 	}

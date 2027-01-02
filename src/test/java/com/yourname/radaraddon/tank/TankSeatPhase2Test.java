@@ -56,7 +56,8 @@ public class TankSeatPhase2Test {
             for (double speed : new double[]{.1,2,4}) {
                 var drive=step(solver,pedal|key,dir*speed,81);
                 double inside=dir*((key==RIGHT)==(dir>0)?drive.right():drive.left());
-                assertTrue(inside>=0 && inside<speed);
+                assertTrue(inside>=-.7 && inside<speed);
+                if(speed==.1)assertTrue(inside<0);
                 assertTrue(Math.max(dir*drive.left(),dir*drive.right())>speed);
                 assertEquals(key==RIGHT,drive.left()>drive.right());
             }
@@ -64,14 +65,14 @@ public class TankSeatPhase2Test {
     }
 
     @Test public void massGearsDamageAndPivot() {
-        for(double[] row:new double[][]{{29999,20,8.5,48,45},{30000,16.5,6.5,36,36},
-                {65000,16.5,6.5,36,36},{65001,12.5,4.5,26,28}}) {
+        for(double[] row:new double[][]{{29999,22,10,65,45},{30000,19.5,8,54,36},
+                {65000,19.5,8,54,36},{65001,16.5,6,44,28}}) {
             TankDriveSolver solver=new TankDriveSolver(row[0],6,null);
             assertEquals(row[1],solver.forward(),0);
             assertEquals(row[2],solver.reverse(),0);
             assertEquals(row[3],solver.pivot(),0);
             assertEquals(row[4],solver.slew(),0);
-            GroundDriveOverride pivot=step(solver,RIGHT,.95,1);
+            GroundDriveOverride pivot=step(solver,RIGHT,1.95,1);
             assertFalse(pivot.ai());
             assertEquals(-pivot.right(),pivot.left(),1e-6);
             assertEquals(row[3],Math.toDegrees((pivot.left()-pivot.right())/4),1e-6);
@@ -93,7 +94,7 @@ public class TankSeatPhase2Test {
         TankDriveSolver intact=new TankDriveSolver(72000,6,tuning);
         TankDriveSolver damaged=new TankDriveSolver(72000,2,tuning);
         assertEquals(17,intact.forward(),0);
-        assertEquals(4.5,intact.reverse(),0);
+        assertEquals(6,intact.reverse(),0);
         assertTrue(step(intact,FORWARD,0,0).left()>step(damaged,FORWARD,0,0).left());
         GroundDriveOverride car=intact.step(FORWARD|LEFT,4,4,false,true,SOUTH,WheelVec.ZERO,1);
         assertTrue(!car.ai() && car.car() && car.left()<car.right() && car.steer()<0);
@@ -108,7 +109,7 @@ public class TankSeatPhase2Test {
         step(solver,UP,0,1);
         for(int tick=2;tick<=40;tick++) step(solver,0,8,tick);
         assertEquals(2,solver.gear());
-        assertEquals(11,step(solver,0,11,41).left(),.001);
+        assertEquals(13,step(solver,0,13,41).left(),.001);
         GroundDriveOverride park=TankDriveSolver.park(SOUTH,41);
         assertTrue(park.parking());
         assertFalse(park.ai());
@@ -240,7 +241,7 @@ public class TankSeatPhase2Test {
                 var packet=new TankStatePacket(555,334,4294967297L,seat,seat.add(0,1,0),seat.add(.1,2,2),seat.add(4,0,0),
                         new Vec3(.6,0,.8),126,90,36,-6,-1,-2,100,80,125,4,2,19,.42f,3.4f,.81f,1200,12,3,true,false,optic,true,!optic,2,16,
                         java.util.List.of(new TankWeaponEntry("a","主",1,1),new TankWeaponEntry("b","主",1,1)),
-                        java.util.List.of(new TankWeaponEntry("c","副",2,2)),1,0,"HE");
+                        java.util.List.of(new TankWeaponEntry("c","副",2,2)),1,0,"HE",seat.add(1,4,-2),6.5f,78);
                 TankStatePacket.encode(packet,buf);
                 assertTrue(buf.readableBytes()<200);
                 var decoded=TankStatePacket.decode(buf);
@@ -248,6 +249,9 @@ public class TankSeatPhase2Test {
                 assertEquals(packet.primaryWeapons(),decoded.primaryWeapons());
                 assertEquals(packet.secondaryWeapons(),decoded.secondaryWeapons());
                 assertEquals("HE",decoded.loadedShell());
+                assertEquals(packet.chasePivot(),decoded.chasePivot());
+                assertEquals(6.5f,decoded.chaseRadius(),0);
+                assertEquals(78,decoded.coolingPercent());
                 assertEquals(1,decoded.primaryIdx());
                 assertEquals(packet.seat(),decoded.seat());
                 assertTrue((optic?packet.panorama():packet.optic()).distanceTo(decoded.panorama())<1e-5);

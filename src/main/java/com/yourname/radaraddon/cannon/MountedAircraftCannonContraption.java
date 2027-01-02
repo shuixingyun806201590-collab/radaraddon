@@ -119,6 +119,19 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
         powered = next;
     }
 
+    public boolean triggerPowered() { return powered; }
+
+    public int coolingPercent() {
+        var gun = gun();
+        return gun == null || gun.cooling() <= 0 ? 0 :
+                Math.max(1, (int)Math.ceil(100.0 * gun.cooling() / Math.max(1, gun.profile.cooldown)));
+    }
+
+    public void releaseTrigger(ServerLevel level, PitchOrientedContraptionEntity mount, ControlPitchContraption controller) {
+        if (powered) onRedstoneUpdate(level, mount, true, 0, controller);
+        pulse = false;
+    }
+
     @Override public void fireShot(ServerLevel level, PitchOrientedContraptionEntity mount) {
         if (fired == level.getGameTime()) return;
         pulse = true;

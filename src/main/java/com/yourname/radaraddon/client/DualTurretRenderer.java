@@ -77,6 +77,8 @@ public final class DualTurretRenderer implements BlockEntityRenderer<DualTurretE
         }
         RcwsGroupedModel.draw(parts[0], pose, out, light);
         pose.pushPose();
+        var turn=com.yourname.radaraddon.turret.TurretFrames.renderTurn(be.getLevel(),be.getBlockPos(),partial);
+        if(turn!=null)com.yourname.radaraddon.tank.client.GroupPose.apply(pose,turn);
         try {
             pose.translate(.5, DualTurretEntity.AXIS, .5);
             pose.mulPose(Axis.YP.rotationDegrees(-be.heading()));

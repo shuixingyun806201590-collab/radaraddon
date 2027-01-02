@@ -13,9 +13,9 @@ public final class TankDriveSolver {
 
     public TankDriveSolver(double kg,int usableWheels,CompoundTag tuning) {
         int tier=kg>65000?2:kg>=30000?1:0;
-        forward=setting(tuning,"Forward",tier==0?20:tier==1?16.5:12.5,60);
-        reverse=setting(tuning,"Reverse",tier==0?8.5:tier==1?6.5:4.5,30);
-        pivot=setting(tuning,"Pivot",tier==0?48:tier==1?36:26,90);
+        forward=setting(tuning,"Forward",tier==0?22:tier==1?19.5:16.5,60);
+        reverse=setting(tuning,"Reverse",tier==0?10:tier==1?8:6,30);
+        pivot=setting(tuning,"Pivot",tier==0?65:tier==1?54:44,90);
         slew=setting(tuning,"Slew",tier==0?45:tier==1?36:28,90);
         // Fewer working drive stations limit acceleration. Top speed remains the calibrated governor.
         ramp=(tier==0?.076:tier==1?.060:.046)*Math.min(1,Math.max(.35,usableWheels/6.0));
@@ -47,14 +47,14 @@ public final class TankDriveSolver {
         boolean brake=(keys&BRAKE)!=0 || (keys&(FORWARD|BACK))==(FORWARD|BACK);
         if(brake || manual!=0) gear=0;
         double demanded=manual!=0?manual:gear>0?gear/3d:gear/2d;
-        boolean pivoting=tracks && !brake && demanded==0 && turn!=0 && Math.abs(speed)<1;
+        boolean pivoting=tracks && !brake && demanded==0 && turn!=0 && Math.abs(speed)<2;
         boolean reversing=demanded*speed<0 && Math.abs(speed)>1;
         if(brake || pivoting || reversing) throttle=0;
         else throttle+=Math.copySign(Math.min(Math.abs(demanded-throttle),ramp*(demanded==0?2:1)),demanded-throttle);
         double velocity=throttle*(throttle<0?reverse:forward);
         double rate=Math.toRadians(pivot)*turn;
         if(!pivoting) {
-            double scale=tracks?Math.max(.55,1-Math.abs(speed)*.02):Math.min(1,Math.abs(velocity)*.25);
+            double scale=tracks?Math.max(.70,1-Math.abs(speed)*.012):Math.min(1,Math.abs(velocity)*.25);
             rate*=scale;
             if(!tracks && velocity<0) rate=-rate;
         }
@@ -64,7 +64,7 @@ public final class TankDriveSolver {
         if(tracks && !brake && !reversing && !pivoting && turn!=0 && velocity*speed>0) {
             double d=Math.abs(delta);
             double outer=Math.copySign(Math.max(Math.abs(velocity),Math.abs(speed)+d),velocity);
-            double inner=Math.copySign(Math.max(0,Math.abs(speed)-d),velocity);
+            double inner=Math.signum(velocity)*Math.max(-d*.45,Math.abs(speed)-d);
             left=delta*velocity>0?outer:inner;
             right=delta*velocity>0?inner:outer;
         }

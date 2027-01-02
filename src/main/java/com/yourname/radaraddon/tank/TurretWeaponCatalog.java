@@ -63,11 +63,12 @@ public final class TurretWeaponCatalog {
 			boolean hasRotary = false;
 			for (StructureBlockInfo info : ent.getContraption().getBlocks().values()) {
 				Block blk = info.state().getBlock();
-				if (FlameLauncherOps.isLauncher(blk)) {
+				if(blk instanceof com.yourname.radaraddon.cannon.AircraftCannonBlock) return "heavy_auto";
+                if (FlameLauncherOps.isLauncher(blk)) {
 					hasFlame = true;
 				} else if (blk instanceof MountableAaLauncher || FarRocketOps.canAssemble(info.state())
 						|| MountedRackContraption.canAssemble(info.state())
-						|| MountedRackContraption.aircraftMount(info.state()) != null) {
+						) {
 					hasMissile = true;
 				} else if (mc.isAutocannon) {
 					ResourceLocation rl = ForgeRegistries.BLOCKS.getKey(blk);

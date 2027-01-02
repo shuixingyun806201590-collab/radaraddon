@@ -273,7 +273,7 @@ public final class RcwsRoundService {
             var material = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
             if (RcwsRound.dual(round.weapon)) {
                 if (round.weapon == RcwsRound.DUAL_MG) RcwsGuns.chipSoft(level, p0, hit);
-                hitSfx(level, round, hit, material);
+                if (round.weapon != RcwsRound.DUAL_MG) hitSfx(level, round, hit, material);
                 dualImpact(level, round, hit.location(), hit, material);
                 return false;
             }

@@ -24,6 +24,19 @@ public final class TurretRingWeaponCheck {
 
 	private TurretRingWeaponCheck() {}
 
+    static rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption create(BlockState state) {
+        if (state.getBlock() instanceof CannonContraptionProviderBlock provider) return provider.getCannonContraption();
+        var aircraft=MountedRackContraption.aircraftMount(state);
+        if(aircraft!=null)return aircraft;
+        if(MountedRackContraption.canAssemble(state))return new MountedRackContraption();
+        if(state.getBlock() instanceof MountableAaLauncher)return new com.yourname.radaraddon.bread.cannon.MountedAntiairLauncherContraption();
+        if(FlameLauncherOps.isLauncher(state.getBlock()))return new com.yourname.radaraddon.bread.cannon.MountedFlameLauncherContraption();
+        if(FarRocketOps.canAssemble(state))return new com.yourname.radaraddon.bread.cannon.MountedFarRocketContraption();
+        if(OrdinanceRailAssembly.canAssemble(state))return new com.yourname.radaraddon.bread.cannon.MountedOrdinanceContraption();
+        if(TargetPointerOps.canAssemble(state))return new com.yourname.radaraddon.bread.cannon.MountedTargetPointerContraption();
+        return null;
+    }
+
 	public static boolean isCbcCannonBlock(BlockState state) {
 		return state != null && !state.isAir() && state.getBlock() instanceof CannonContraptionProviderBlock;
 	}

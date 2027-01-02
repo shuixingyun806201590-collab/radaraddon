@@ -2693,6 +2693,7 @@ public class RadarAddonMod {
                   ArmInteractionPointType.register(new RocketRackArmInteractionPointType(new ResourceLocation("radaraddon", "rocket_rack")));
                   ArmInteractionPointType.register(new com.yourname.radaraddon.munition.MunitionRackArmInteractionPointType(new ResourceLocation("radaraddon", "munition_rack")));
                   ArmInteractionPointType.register(new com.yourname.radaraddon.rcws.DualTurretArmType());
+                  ArmInteractionPointType.register(new com.yourname.radaraddon.turret.TurretRingArmInteractionPointType());
                   ArmInteractionPointType.register(new com.yourname.radaraddon.block.CiwsArmInteractionPointType(new ResourceLocation("radaraddon", "ciws")));
                   com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairWorldEntityHandler(ORDINANCE_MISSILE.get());
                   com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairWorldEntityHandler(com.yourname.radaraddon.quad.QuadRegistry.MISSILE.get());

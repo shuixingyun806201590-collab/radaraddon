@@ -52,7 +52,17 @@ public final class TurretGroupTool extends Item {
                    be instanceof com.yourname.radaraddon.rcws.RcwsStationBlockEntity)lower++;
                 else if(net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(level.getBlockState(cell).getBlock()).getNamespace().equals("createbigcannons"))upper++;
             }
-            TankNetwork.send(p,new GroupSetupPacket(hit.asLong(),lower>upper));
+            var base=ExistingBlockEntities.get(level,BlockPos.of(tag.getLong("Base")));
+            var rates=new java.util.LinkedHashMap<String,Integer>();
+            float yawRate;
+            if(base instanceof TurretRotorBlockEntity r){
+                yawRate=r.turretSlewDps;
+                for(var g:r.groups)rates.put(g.name,Math.round(g.slewDps));
+            }else if(base instanceof TurretRingBlockEntity r){
+                yawRate=r.turretSlewDps;
+                for(var g:r.groups())rates.put(g.name,Math.round(g.slewDps));
+            }else return InteractionResult.FAIL;
+            TankNetwork.send(p,new GroupSetupPacket(hit.asLong(),lower>upper,Math.round(yawRate),rates));
         }else if(!tag.contains("Corner")){
             tag.putLong("Corner",hit.asLong());
             hint(p,"起点已选 · 再右键对角");
@@ -134,6 +144,9 @@ public final class TurretGroupTool extends Item {
             }
             groups.add(new PitchGroup(name,msg.lower(),cells,Vec3.atLowerCornerOf(pivot).add(msg.dx()*.5,msg.dy()*.5,msg.dz()*.5),
                 msg.min(),msg.max(),face));
+            groups.get(groups.size()-1).slewDps=PitchGroup.pitchSpeed(msg.pitchRate());
+            if(rotor!=null)rotor.turretSlewDps=PitchGroup.yawSpeed(msg.yawRate());
+            else ring.turretSlewDps=PitchGroup.yawSpeed(msg.yawRate());
         }
         if(rotor!=null)rotor.groups=List.copyOf(groups);
         else ring.groups=List.copyOf(groups);

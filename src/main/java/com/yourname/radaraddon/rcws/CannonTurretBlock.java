@@ -99,4 +99,10 @@ public class CannonTurretBlock extends BaseEntityBlock {
         sp.displayClientMessage(Component.literal("§e机炮吊舱只打机炮"), true);
         return InteractionResult.CONSUME;
     }
+    @Override public net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(
+            net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter world,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+        return com.yourname.radaraddon.turret.TurretFrames.live(world,pos)
+                ? net.minecraft.world.phys.shapes.Shapes.empty() : super.getCollisionShape(state,world,pos,context);
+    }
 }
