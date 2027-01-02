@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- cannon1230 · Codex · 坦克一期合线，范围注册、主炮、乘员、战役与测试，保留双联与四联，仅交包。
+- cannon1230 · Codex · [坦克一期与座圈](docs/ai/tasks/2027-01-02-dual.md) eab6a61b53a1 正式包 97F10B6E 未覆盖，2a90091501c2 半格与整格座圈仅静态资源，已实拍。
 - 海猴 · Codex / integrate-cannon-1230 · [双联与四联塔](docs/ai/tasks/2027-01-02-dual.md) a896b3d49824，rcws 6，包 32B02BCC 仅交付待双端实测。
 - [渲染、节点与供弹](docs/ai/tasks/2027-01-01-render-perf.md) ab5e718154a6 包70206146、[履带垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 待实测。
 - [手动开伞](工作经验/lessons/2027-01-01-ejection-reserve.md) f4ebe7dd41df、[战损](工作经验/lessons/2027-01-01-native-airframes.md) 069e9bd5bfc1、[创造页](工作经验/lessons/2027-01-01-tab-snapshot.md) 11189303d1a2、[红石](工作经验/lessons/2026-12-30-cannon-contact.md) bd510d2c5d12、[电台](docs/ai/tasks/2027-01-01-daily.md) 9473699d3ce4。parachute 3 专服用户同步，复连实听实弹开伞待验。
